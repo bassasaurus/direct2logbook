@@ -492,6 +492,8 @@ def _build_pdf(user):
     logbook_rows = []
     for f in flight_objects:
         date_str = display_date(f.date)
+        if getattr(f, 'pk', None) is not None:
+            date_str = Paragraph(f'<font size="8" color="#64748b">{f.pk}</font><br/>{escape(date_str)}', approach_style)
         approach_lines = [escape(f'{approach.approach_type or "Unspecified"} × {approach.number}')
                           for approach in f.approach_set.all()]
         appr = Paragraph('<br/>'.join(approach_lines), approach_style) if approach_lines else ''
@@ -578,6 +580,7 @@ def _build_pdf(user):
     for col in numeric_cols:
         total_width_row[col] = display_cell(sum((row[col] for row in logbook_rows), Decimal('0')), col)
     natural_widths = [None] * len(logbook_header)
+    natural_widths[0] = 90
     natural_widths[10] = 100
     # Running totals can have more digits than an individual flight.
     proto_table = Table(all_data + [total_width_row], colWidths=natural_widths, repeatRows=1, hAlign='LEFT')

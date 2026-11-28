@@ -41,6 +41,14 @@ class EmailRequiredUserAdmin(UserAdmin):
 
     def get_deleted_objects(self, objs, request):
         deleted, counts, permissions, protected = super().get_deleted_objects(objs, request)
+        # Account deletion is a separate authorized cascade with its own billing
+        # and external-resource checks; read-only views block individual deletion.
+        from operations.admin_utils import ReadOnlyRecordAdmin
+        if self.has_delete_permission(request):
+            permissions.difference_update(
+                model._meta.verbose_name for model, model_admin in self.admin_site._registry.items()
+                if isinstance(model_admin, ReadOnlyRecordAdmin)
+            )
         for user in objs:
             try:
                 resources = account_deletion_resources(user, user._state.db or 'default')
@@ -225,3 +233,21 @@ admin.site.register(Regs, RegAdmin)
 admin.site.register(AircraftAttributeTotal)
 admin.site.register(Weight, WeightAdmin)
 admin.site.register(MapData, MapDataAdmin)
+
+from operations.admin_utils import ReadOnlyRecordAdmin
+from .models import AirportCode, AircraftCategory, AircraftClass
+
+
+@admin.register(AirportCode)
+class AirportCodeAdmin(ReadOnlyRecordAdmin):
+    list_display = ('code', 'kind', 'airport')
+
+
+@admin.register(AircraftCategory)
+class AircraftCategoryAdmin(ReadOnlyRecordAdmin):
+    list_display = ('aircraft_category',)
+
+
+@admin.register(AircraftClass)
+class AircraftClassAdmin(ReadOnlyRecordAdmin):
+    list_display = ('aircraft_class',)

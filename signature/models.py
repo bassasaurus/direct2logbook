@@ -1,8 +1,10 @@
+import uuid
 from django.db import models
 from signature_pad import SignaturePadField
 from django.contrib.auth.models import User
 from .encryption import encrypt_payload, decrypt_payload
 from .strokes import validate_strokes
+from .catalog import CHOICES
 
 
 class Signature(models.Model):
@@ -51,20 +53,26 @@ class Signature(models.Model):
 class Endorsement(models.Model):
     """A separately signed, immutable snapshot; the flight index is only a reference."""
     user = models.ForeignKey(User, on_delete=models.CASCADE)
-    flight = models.ForeignKey('flights.Flight', on_delete=models.SET_NULL, null=True, related_name='endorsements')
-    flight_index = models.PositiveBigIntegerField()
+    flight = models.ForeignKey('flights.Flight', on_delete=models.SET_NULL, null=True, blank=True, related_name='endorsements')
+    flight_index = models.PositiveBigIntegerField(null=True, blank=True)
     submission_id = models.UUIDField()
-    kind = models.CharField(max_length=3, choices=[('BFR', 'Flight Review (BFR)'), ('IPC', 'IPC')])
+    kind = models.CharField(max_length=3, choices=CHOICES)
     completed_date = models.DateField()
     encrypted_data = models.TextField(editable=False)
     fingerprint = models.CharField(max_length=64, editable=False)
     request_fingerprint = models.CharField(max_length=64, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    supersedes = models.OneToOneField('self', null=True, blank=True, on_delete=models.RESTRICT, related_name='replacement')
 
     class Meta:
         ordering = ['-completed_date', '-pk']
         constraints = [models.UniqueConstraint(fields=['user', 'submission_id'], name='endorsement_user_submission_unique'),
-                       models.CheckConstraint(condition=models.Q(kind__in=['BFR', 'IPC']), name='endorsement_kind_valid')]
+                       models.CheckConstraint(condition=models.Q(kind__in=[key for key, _ in CHOICES]), name='endorsement_kind_valid'),
+                       models.CheckConstraint(condition=models.Q(flight__isnull=True) | models.Q(flight_index__isnull=False, flight_index=models.F('flight_id')), name='endorsement_flight_index_matches')]
+
+    def get_kind_display(self):
+        from .catalog import display_label
+        return display_label(self.kind)
 
     def save(self, *args, **kwargs):
         if self.pk:
@@ -83,6 +91,20 @@ class Endorsement(models.Model):
         return payload
 
 
+class EndorsementInvalidation(models.Model):
+    """An appended custody event; the original signed snapshot stays intact."""
+    endorsement = models.OneToOneField(Endorsement, on_delete=models.CASCADE, related_name='invalidation')
+    actor_id = models.PositiveBigIntegerField(editable=False)
+    reason = models.TextField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            from django.core.exceptions import ValidationError
+            raise ValidationError('Invalidation records cannot be edited.')
+        super().save(*args, **kwargs)
+
+
 class EndorsementDelivery(models.Model):
     endorsement = models.ForeignKey(Endorsement, on_delete=models.CASCADE, related_name='deliveries')
     recipient = models.CharField(max_length=10, choices=[('pilot', 'Pilot'), ('instructor', 'Instructor')])
@@ -93,3 +115,31 @@ class EndorsementDelivery(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['endorsement', 'recipient'], name='endorsement_recipient_unique')]
+
+
+class InstructorEmailChallenge(models.Model):
+    """Short-lived, single-use proof of mailbox access; never stores the code."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    submission_id = models.UUIDField()
+    details_digest = models.CharField(max_length=64)
+    code_hash = models.CharField(max_length=256)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+
+
+class EndorsementInvitation(models.Model):
+    flight = models.ForeignKey('flights.Flight', null=True, on_delete=models.SET_NULL, related_name='signing_invitations')
+    last_sent_at = models.DateTimeField(null=True, blank=True)
+    send_count = models.PositiveSmallIntegerField(default=1)
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    submission_id = models.UUIDField(unique=True)
+    token_digest = models.CharField(max_length=64, unique=True)
+    encrypted_data = models.TextField(editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    endorsement = models.OneToOneField(Endorsement, null=True, blank=True, on_delete=models.SET_NULL)

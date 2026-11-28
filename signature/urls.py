@@ -1,9 +1,19 @@
 from django.urls import path
 from .views import SignatureCreateView, SignatureDeleteView, SignatureUpdateView
 
-from .endorsement_views import create_endorsement, endorsement_detail, download_endorsement, resend_endorsement
+from .endorsement_views import endorsement_list, create_endorsement, endorsement_detail, download_endorsement, resend_endorsement, endorsement_audit, revoke_invitation, sign_invitation, preview_endorsement, resend_signing_invitation, invalidate_endorsement
 
 urlpatterns = [
+    path('endorsements/<int:pk>/invalidate/', invalidate_endorsement, name='endorsement_invalidate'),
+    path('training/invitations/<int:pk>/resend/',resend_signing_invitation,name='endorsement_invitation_resend'),
+    path('training/endorsements/preview/', preview_endorsement, name='endorsement_preview'),
+    path('training/sign/<str:token>/', sign_invitation, name='endorsement_sign_invitation'),
+    path('training/endorsements/<int:corrects_id>/correct/', create_endorsement, name='endorsement_correct'),
+    path('training/invitations/<int:pk>/cancel/', revoke_invitation, name='endorsement_invitation_cancel'),
+    path('endorsements/<int:pk>/audit/', endorsement_audit, name='endorsement_audit'),
+    path('training/', endorsement_list, name='training'),
+    path('training/endorsements/add/', create_endorsement, name='endorsement_new'),
+    path('endorsements/', endorsement_list, name='endorsement_list'),
     path('flights/logbook/<int:flight_id>/endorsements/add/', create_endorsement, name='endorsement_create'),
     path('endorsements/<int:pk>/', endorsement_detail, name='endorsement_detail'),
     path('endorsements/<int:pk>/pdf/', download_endorsement, name='endorsement_pdf'),

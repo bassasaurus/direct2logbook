@@ -273,6 +273,7 @@ a:link:active, a:visited:active {
 
 /* Keep the footer full width and at the bottom of short pages. */
 body.app-layout {
+  --page-surface-outset: 1rem;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -448,7 +449,7 @@ body.app-layout {
 }
 
 .page-breadcrumb {
-  --breadcrumb-outset: 1rem;
+  --breadcrumb-outset: var(--page-surface-outset, 1rem);
   margin-inline: calc(-1 * var(--breadcrumb-outset));
   padding-block: .75rem;
   padding-inline: var(--breadcrumb-outset);
@@ -464,7 +465,7 @@ body.app-layout {
 }
 .page-action-row .detail-record-actions { margin-inline-start: auto; }
 @media (max-width: 575.98px) {
-  .page-breadcrumb { --breadcrumb-outset: .5rem; }
+  body.app-layout { --page-surface-outset: .5rem; }
   .page-action-row .detail-record-actions { min-height: 44px; }
   .page-action-row .detail-record-actions a { padding-block: .5rem; }
 }
@@ -885,11 +886,11 @@ form fieldset.required-choice-empty { border-color: var(--bs-danger, #dc3545) !i
   min-width: 0;
 }
 .app-layout .card:not(.reminder-banner) { border: 1px solid var(--bs-border-color, #dee2e6); }
-.app-layout .card > .card-body { padding: 24px; min-width: 0; }
-.home-overview-column > section.card { margin-bottom: 12px; }
-.site-summary-card { margin-bottom: 16px; }
+.app-layout .card > .card-body { padding: 16px; min-width: 0; }
+.home-overview-column > section.card { margin-bottom: 8px; }
+.site-summary-card { margin-bottom: 8px; }
 @media (max-width: 575px) {
-  .app-layout .card > .card-body { padding: 16px; }
+  .app-layout .card > .card-body { padding: 12px; }
 }
 
 #logbook tbody > tr > td:nth-child(-n+2) { z-index: 2; }
@@ -898,4 +899,47 @@ form fieldset.required-choice-empty { border-color: var(--bs-danger, #dc3545) !i
 /* Calendar popovers must stay above frozen logbook cells. */
 #ui-datepicker-div { z-index: 1060 !important; }
 
-.app-layout .site-page-card { width: 100%; max-width: none; }
+.app-layout .site-page-card {
+  width: calc(100% + var(--page-surface-outset) + var(--page-surface-outset));
+  max-width: none;
+  margin-inline: calc(-1 * var(--page-surface-outset));
+}
+
+/* Endorsement types stay beside their form/records on wide screens. */
+@media (min-width: 992px) {
+  .endorsement-catalog-shell { position: sticky; top: 7rem; }
+  .endorsement-catalog-nav { max-height: calc(100vh - 9rem); overflow-y: auto; padding-right: 1rem; padding-bottom: 2.75rem; }
+}
+
+.endorsement-catalog-more {
+  position: absolute; bottom: .25rem; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2.5rem; height: 2.5rem; border-radius: 50%;
+  border: 1px solid var(--bs-border-color, #dee2e6);
+  background: var(--bs-body-bg, #fff); color: var(--bs-link-color, #2865bd);
+  box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: pointer;
+}
+.endorsement-catalog-more[hidden] { display: none; }
+.endorsement-catalog-more span { font-size: 1.35rem; }
+.endorsement-catalog-more:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Compact shared card rhythm without shrinking controls or tap targets. */
+.app-layout .card:is(.mb-3,.mb-4) { margin-bottom: .5rem !important; }
+.app-layout .card:is(.mt-3,.mt-4) { margin-top: .5rem !important; }
+.app-layout .card:is(.my-3,.my-4) { margin-top: .5rem !important; margin-bottom: .5rem !important; }
+.app-layout .card > :is(.card-header,.card-footer) { padding: .625rem 1rem; }
+.app-layout .row:has(> [class*="col"] > .card) { --bs-gutter-x: 1rem; --bs-gutter-y: .75rem; }
+
+/* Full-page cards and multi-column card rows share the breadcrumb/action edges. */
+.app-layout .page-content-surface {
+  width: calc(100% + var(--page-surface-outset) + var(--page-surface-outset));
+  margin-inline: calc(-1 * var(--page-surface-outset));
+  min-width: 0;
+}
+.app-layout .page-content-surface .site-page-card {
+  width: 100%;
+  margin-inline: 0;
+}
+.endorsement-catalog-nav summary { list-style: none; }
+.endorsement-catalog-nav summary::-webkit-details-marker { display: none; }
+.endorsement-catalog-nav details[open] > summary .endorsement-group-arrow { transform: rotate(180deg); }

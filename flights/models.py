@@ -361,6 +361,7 @@ class Flight(models.Model):
     hold = models.BooleanField(
         default=False, blank=True, verbose_name="Hold")
     intercepting_tracking = models.BooleanField(default=False, blank=True, verbose_name="Intercepting and Tracking")
+    night_full_stop_count = models.PositiveIntegerField(null=True, blank=True, default=None, verbose_name='Night Full Stops')
     night_landings_full_stop = models.BooleanField(null=True, blank=True, default=None)
     route_airport_choices = models.JSONField(default=dict, blank=True, editable=False)
     route_data = PickledObjectField(null=True, blank=True)
@@ -388,6 +389,7 @@ class Flight(models.Model):
             models.Index(fields=['route', 'date', 'duration']),
         ]
         constraints = [
+            models.CheckConstraint(condition=models.Q(night_full_stop_count__isnull=True) | models.Q(night_full_stop_count=0) | (models.Q(landings_night__isnull=False, night__isnull=False, night__gt=0, night_full_stop_count__lte=models.F('landings_night'))), name='flight_night_full_stops_valid'),
             models.CheckConstraint(condition=models.Q(simulator=True, simulator__isnull=False) | ~models.Q(route__regex=r'^\s*$'), name='flight_route_nonempty'),
             models.CheckConstraint(condition=models.Q(simulator=True, simulator__isnull=False) | models.Q(registration__isnull=False), name='flight_registration_required'),
             models.CheckConstraint(condition=models.Q(training_program__in=['', '141', '142']), name='flight_training_program_valid'),

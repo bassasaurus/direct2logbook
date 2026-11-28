@@ -10,12 +10,12 @@ from dal import autocomplete, forward
 
 
 class InspectForm(forms.Form):
-    file = forms.FileField(label='CSV file')
+    file = forms.FileField(label='Logbook file')
 
     def clean_file(self):
         upload = self.cleaned_data['file']
         if upload.size > MAX_BYTES:
-            raise forms.ValidationError(f'The CSV must be no larger than {MAX_BYTES // (1024 * 1024)} MB.')
+            raise forms.ValidationError(f'The file must be no larger than {MAX_BYTES // (1024 * 1024)} MB.')
         return upload
 
 

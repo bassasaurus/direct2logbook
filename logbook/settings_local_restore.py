@@ -1,4 +1,4 @@
-"""Opt-in settings for an intact production backup restored on this computer."""
+"""Local restored database, with opt-in live email and temporary signing URLs."""
 import os
 from pathlib import Path
 
@@ -21,18 +21,22 @@ LOCAL_RESTORE_MODE = True
 if not STRIPE_SECRET_KEY.startswith('sk_test_') or not STRIPE_PUBLISHABLE_KEY.startswith('pk_test_'):
     raise ImproperlyConfigured('Local restore settings require Stripe test secret and publishable keys.')
 
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+ENDORSEMENT_PUBLIC_BASE_URL = config('LOCAL_ENDORSEMENT_PUBLIC_URL', default='')
+LOCAL_RESTORE_LIVE_EMAIL = config('LOCAL_RESTORE_LIVE_EMAIL', default=False, cast=bool)
+if not LOCAL_RESTORE_LIVE_EMAIL:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+    ANYMAIL = {}
 EMAIL_HOST = 'localhost'
 EMAIL_HOST_USER = ''
 EMAIL_HOST_PASSWORD = ''
 EMAIL_USE_TLS = False
 EMAIL_USE_SSL = False
-ANYMAIL = {}
 SENTRY_DSN = ''
 SENTRY_ENVIRONMENT = 'local-restore'
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]', '10.0.2.2'] + config(
     'LOCAL_RESTORE_ALLOWED_HOSTS', default='', cast=lambda value: [host.strip() for host in value.split(',') if host.strip()],
 )
+CSRF_TRUSTED_ORIGINS = config('LOCAL_RESTORE_CSRF_TRUSTED_ORIGINS', default='', cast=lambda value:[item.strip() for item in value.split(',') if item.strip()])
 CSRF_COOKIE_DOMAIN = None
 SESSION_COOKIE_DOMAIN = None
 SESSION_COOKIE_NAME = 'd2l_local_restore_session'
@@ -54,8 +58,12 @@ CELERY_BROKER_URL = 'amqp://guest:guest@127.0.0.1:5672//'
 CELERY_TASK_DEFAULT_QUEUE = 'd2l-local-restore-' + DATABASES['default']['NAME']
 CELERY_TASK_DEFAULT_EXCHANGE = CELERY_TASK_DEFAULT_QUEUE
 CELERY_TASK_DEFAULT_ROUTING_KEY = CELERY_TASK_DEFAULT_QUEUE
-CELERY_TASK_QUEUES = (Queue(CELERY_TASK_DEFAULT_QUEUE, routing_key=CELERY_TASK_DEFAULT_ROUTING_KEY),)
-CELERY_TASK_ROUTES = {}
+CELERY_ENDORSEMENT_QUEUE = CELERY_TASK_DEFAULT_QUEUE + '-endorsements'
+CELERY_TASK_QUEUES = (
+    Queue(CELERY_TASK_DEFAULT_QUEUE, routing_key=CELERY_TASK_DEFAULT_ROUTING_KEY),
+    Queue(CELERY_ENDORSEMENT_QUEUE, routing_key=CELERY_ENDORSEMENT_QUEUE),
+)
+CELERY_TASK_ROUTES = {'signature.tasks.deliver_endorsement': {'queue': CELERY_ENDORSEMENT_QUEUE}}
 CELERY_TASK_CREATE_MISSING_QUEUES = False
 CELERY_TASK_ALWAYS_EAGER = False
 CELERY_BEAT_SCHEDULE = {}

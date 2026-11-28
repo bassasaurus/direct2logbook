@@ -3,6 +3,7 @@ from django.urls import path
 from csv_app.views import *
 
 urlpatterns = [
+    path('csv/inspect/<uuid:batch_id>/worksheet/', csv_workbook_view, name='csv_workbook'),
     path('csv/inspect/<uuid:batch_id>/preview/', csv_preview_view, name='csv_preview'),
     path('csv/inspect/<uuid:batch_id>/overlaps/', csv_overlaps_view, name='csv_overlaps'),
     path('csv/inspect/<uuid:batch_id>/rows/', csv_rows_view, name='csv_rows'),

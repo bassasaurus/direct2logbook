@@ -136,7 +136,7 @@ def csv_download_view(request):
             int(flight.instrument_credit_eligible), flight.launch_method,
             'Yes' if flight.hold or any(item.hold for item in flight.holding_set.all()) else 'No',
             '; '.join(f'{item.approach_type or "Unspecified"}: {item.number}' for item in flight.approach_set.all() if item.number),
-            '' if flight.night_landings_full_stop is None else 'Yes' if flight.night_landings_full_stop else 'No',
+            '' if flight.night_full_stop_count is None else flight.night_full_stop_count,
         ])
 
     return response
@@ -164,29 +164,16 @@ def csv_inspect_view(request):
         request.session.pop('file', None)
         if form.is_valid():
             try:
-                raw = form.cleaned_data['file'].read(MAX_BYTES + 1)
-                if len(raw) > MAX_BYTES:
-                    raise CSVValidationError(f'The CSV must be no larger than {MAX_BYTES // (1024 * 1024)} MB.')
-                original = raw.decode('utf-8-sig')
-                digest = upload_digest(original)
-                previous = submitted_copy(request.user, digest)
-                if previous is not None:
-                    context.update(latest_import=previous, duplicate_upload=(
-                        'This file has already been imported. No flights were added.' if previous.completed else
-                        'This file is already being imported. Check its progress below.'))
-                    return render(request, 'csv_app/inspect_csv.html', context)
-                try:
-                    _, content = prepare_csv(original)
-                except ColumnsNeedMapping:
-                    table = read_source(original, user=request.user)
-                    batch = CSVImportBatch.objects.create(user=request.user, content=original, source_digest=digest,
-                        row_count=table.row_count, mapping_complete=False, records_complete=False, rows_complete=False)
-                    context.update(mapping_context(batch, ColumnMappingForm(table=table)))
+                from .workbooks import read_upload
+                upload = form.cleaned_data['file']
+                tables = read_upload(upload.read(MAX_BYTES + 1), upload.name)
+                if len(tables) > 1:
+                    batch = CSVImportBatch.objects.create(user=request.user, content='', row_count=0,
+                        mapping_complete=False, records_complete=False, rows_complete=False,
+                        source_metadata={'workbook_tables': tables, 'filename': upload.name})
+                    context.update(workbook_context(batch))
                 else:
-                    table = read_source(original, user=request.user)
-                    source_form = ColumnMappingForm(table=table)
-                    notes = [row['label'] + ': ' + row['conversion'] for row in source_form.rows() if row['conversion']]
-                    context.update(resolve_preview(request.user, content, filename=form.cleaned_data['file'].name, source_digest=digest, source_metadata={'time_units': 'hours', 'conversion_notes': notes, 'record_choices': source_record_choices(table)}))
+                    context.update(review_source(request, tables[0]['content'], upload.name))
             except UnicodeDecodeError:
                 form.add_error('file', 'Save the CSV with UTF-8 encoding.')
             except CSVValidationError as exc:
@@ -194,8 +181,68 @@ def csv_inspect_view(request):
     return render(request, 'csv_app/inspect_csv.html', context)
 
 
+def workbook_context(batch, error=''):
+    return {'workbook_batch': batch, 'workbook_tables': [
+        {'value': index, 'name': table['name']} for index, table in enumerate(batch.source_metadata['workbook_tables'])],
+        'workbook_error': error}
+
+
+def review_source(request, original, filename='', batch=None):
+    digest = upload_digest(original)
+    previous = submitted_copy(request.user, digest)
+    if previous is not None:
+        return {'latest_import': previous, 'duplicate_upload': (
+            'This file has already been imported. No flights were added.' if previous.completed else
+            'This file is already being imported. Check its progress below.')}
+    try:
+        _, content = prepare_csv(original)
+    except ColumnsNeedMapping:
+        table = read_source(original, user=request.user)
+        batch = batch or CSVImportBatch(user=request.user)
+        batch.content, batch.source_digest, batch.row_count = original, digest, table.row_count
+        batch.mapping_complete = batch.records_complete = batch.rows_complete = False
+        batch.source_metadata = {}
+        batch.save()
+        return mapping_context(batch, ColumnMappingForm(table=table))
+    table = read_source(original, user=request.user)
+    source_form = ColumnMappingForm(table=table)
+    notes = [row['label'] + ': ' + row['conversion'] for row in source_form.rows() if row['conversion']]
+    return resolve_preview(request.user, content, batch=batch, filename=filename, source_digest=digest,
+        source_metadata={'time_units': 'hours', 'conversion_notes': notes, 'record_choices': source_record_choices(table)})
+
+
+@login_required
+@csrf_protect
+@require_http_methods(['POST'])
+@transaction.atomic
+def csv_workbook_view(request, batch_id):
+    batch = get_object_or_404(CSVImportBatch.objects.select_for_update(), pk=batch_id, user=request.user,
+                             status=CSVImportBatch.Status.PREVIEW, completed=False)
+    context = inspect_context(request)
+    tables = batch.source_metadata.get('workbook_tables')
+    if batch.is_expired:
+        context['wizard_error'] = 'This preview expired. Choose the file again.'
+    elif not tables:
+        context['wizard_error'] = 'This worksheet has already been selected. Continue with the current preview.'
+    else:
+        try:
+            selected = int(request.POST.get('worksheet', ''))
+            if selected < 0 or selected >= len(tables):
+                raise ValueError()
+        except (ValueError, TypeError):
+            context.update(workbook_context(batch, 'Choose a worksheet or table.'))
+        else:
+            try:
+                context.update(review_source(request, tables[selected]['content'], batch.source_metadata.get('filename', ''), batch=batch))
+            except CSVValidationError as exc:
+                context.update(workbook_context(batch, str(exc)))
+    return render(request, 'csv_app/inspect_csv.html', context)
+
+
 def resolve_preview(user, content, batch=None, filename='', check_rows=True, source_digest='', source_metadata=None):
     batch = batch or CSVImportBatch(user=user, source_digest=source_digest, records_complete=False, rows_complete=False)
+    if source_digest:
+        batch.source_digest = source_digest
     if source_metadata is not None:
         batch.source_metadata = source_metadata
     if check_rows:

@@ -22,3 +22,11 @@ class ProfileAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Profile, ProfileAdmin)
+
+from operations.admin_utils import ReadOnlyRecordAdmin
+from .models import Reminder
+
+
+@admin.register(Reminder)
+class ReminderAdmin(ReadOnlyRecordAdmin):
+    list_display = ('__str__', 'user', 'kind')

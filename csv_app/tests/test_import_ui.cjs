@@ -50,7 +50,7 @@ test('multiple files do not replace an existing choice', () => {
 test('oversized or unsupported drops are rejected without selecting a file', () => {
   const page = playground();
   page.drop([{name: 'picture.png', size: 10}]);
-  assert.match(page.status.textContent, /CSV, TSV or TXT/);
+  assert.match(page.status.textContent, /Excel, Numbers, CSV, TSV or TXT/);
   page.drop([{name: 'large.csv', size: 2 * 1024 * 1024 + 1}]);
   assert.match(page.status.textContent, /2 MB/);
   assert.equal(page.changes(), 0);
@@ -294,4 +294,11 @@ test('drop validation uses the server-provided byte limit', () => {
   page.drop([{name:'too-large.csv',size:20*1024*1024+1}]);
   assert.match(page.status.textContent,/20 MB/);
   assert.equal(page.changes(),1);
+});
+
+test('Excel and Numbers files use the same drag/drop workflow', () => {
+  for (const extension of ['xls','xlsx','xlxs','numbers']) {
+    const page=playground();const file={name:'logbook.'+extension,size:128};page.drop([file]);
+    assert.equal(page.input.files[0],file);assert.equal(page.changes(),1);
+  }
 });

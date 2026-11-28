@@ -618,3 +618,43 @@ Do not raise worker concurrency or production import ceilings without a new
 capacity review. The 5,000-row ceiling is a user-selected intermediate limit,
 not a measured production memory guarantee. Wide files can reach 2 MiB before
 5,000 rows. No worker concurrency increase or server resize is included.
+
+## Exact qualifying night full stops
+
+The optional `night full stops` column is a nonnegative integer subset of
+`night landing`. It is preserved through preview, import, export and mobile sync.
+ForeFlight `NightLandingsFullStop` and MyFlightbook `FS Night Landings` preserve
+their numeric values. When a total night-landings column is present it remains
+separate from full stops. Django validates the subset and requires logged night
+time for positive counts; the database also enforces those constraints.
+
+The old nullable `night_landings_full_stop` flag is retained as historical
+information but does not establish an exact count. No count is inferred from it.
+Legacy checked records need user confirmation before contributing to night
+passenger currency. Older clients submitting only the checked flag receive a
+field error rather than silently crediting all night landings. Mobile stores and
+syncs the count; passenger-currency calculations remain on Django.
+
+## Excel and Apple Numbers uploads
+
+`workbooks.py` extracts `.xls`, `.xlsx` (including `.xlxs` spelling), and modern
+`.numbers` documents into the same CSV staging/matching/validation pipeline.
+Excel uses xlrd/openpyxl; Numbers uses numbers-parser. Binary workbooks are not
+retained. Multiple nonempty worksheets or Numbers tables require an explicit,
+account-owned selection before preview. Selections expire after ten minutes,
+use CSRF-protected POST and do not create flights or reference records.
+
+Only cell values are extracted. Formulas are not evaluated or stored; XLSX and
+Numbers formulas without saved results require recalculation in the source app.
+Macros and external workbook links are never executed. Macro-enabled OOXML
+content is rejected even under an XLSX filename. Password-protected, malformed,
+oversized or excessively expanded archives fail before flight creation. Upload,
+extracted-text, row, column and cell limits bound normal workbook processing.
+
+Dates are represented as ISO dates; explicit clock and duration values retain
+HH:MM semantics for the existing time conversion/confirmation step. Excel's
+1900/1904 date systems are handled by the readers. Text identifiers and simple
+zero-padded Excel number formats preserve leading zeros. Saved cell values
+should be reviewed in the wizard, particularly for formulas that may be stale.
+A workbook/table retry uses the extracted table digest, maintaining the existing
+per-account duplicate-upload protection. Existing CSV/TSV behavior is unchanged.

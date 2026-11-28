@@ -37,10 +37,10 @@ test('solo landings and positive duration receive inline feedback', () => {
 });
 
 
-test('Full Stop requires Night landings and Night duration', () => {
-  const selected = {...valid,night_landings_full_stop:true};
-  assert.equal(flightEntryErrors(selected, simulatorEntryErrors).night_landings_full_stop,'Enter Night landings.');
-  assert.equal(flightEntryErrors({...selected,landings_night:1}, simulatorEntryErrors).night,'Night time required for Full Stop.');
+test('positive full-stop count requires Night landings and Night duration', () => {
+  const selected = {...valid,night_full_stop_count:1};
+  assert.equal(flightEntryErrors(selected, simulatorEntryErrors).night_full_stop_count,'Full stops cannot exceed Night landings.');
+  assert.equal(flightEntryErrors({...selected,landings_night:1}, simulatorEntryErrors).night,'Night time required for Full Stops.');
   assert.deepEqual(flightEntryErrors({...selected,landings_night:1,night:'.1'}, simulatorEntryErrors),{});
 });
 
@@ -52,4 +52,12 @@ test('commas and tabs anywhere in Remarks block submission until corrected', () 
     assert.equal(flightEntryErrors({...valid,remarks},simulatorEntryErrors).remarks,'Remove tabs to prevent export corruption.');
   assert.equal(flightEntryErrors({...valid,remarks:'one, two\tthree'},simulatorEntryErrors).remarks,'Remove commas to prevent export corruption. Remove tabs to prevent export corruption.');
   assert.deepEqual(flightEntryErrors({...valid,remarks:'Corrected notes'},simulatorEntryErrors),{});
+});
+
+test('night full-stop count stays separate from all night landings', () => {
+  const mixed = {...valid, night:'.5',landings_night:'3',night_full_stop_count:'1'};
+  assert.deepEqual(flightEntryErrors(mixed, simulatorEntryErrors), {});
+  assert.equal(flightEntryErrors({...mixed,night_full_stop_count:'4'}, simulatorEntryErrors).night_full_stop_count,'Full stops cannot exceed Night landings.');
+  assert.equal(flightEntryErrors({...mixed,night_full_stop_count:'1.5'}, simulatorEntryErrors).night_full_stop_count,'Use a whole number of zero or more.');
+  assert.equal(flightEntryErrors({...mixed,night:'0'}, simulatorEntryErrors).night,'Night time required for Full Stops.');
 });

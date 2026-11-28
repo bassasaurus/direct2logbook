@@ -83,3 +83,18 @@ urllib3==2.8.0
 vine==5.1.0
 wcwidth==0.2.13
 zipp==4.1.2
+
+# Spreadsheet import readers (no Excel/Numbers application required).
+openpyxl==3.1.5
+xlrd==2.0.2
+numbers-parser==4.18.5
+compact-json==1.8.2
+enum-tools==0.13.0
+et-xmlfile==2.0.0
+importlib-resources==7.1.0
+protobuf==7.36.2
+python-snappy==0.7.3
+sigfig==1.4.0
+setuptools==84.2.1
+cramjam==2.14.0
+Pygments==2.21.0

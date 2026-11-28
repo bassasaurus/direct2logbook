@@ -1,0 +1,49 @@
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.querySelector('[data-instructor-sign]');
+  if (!form) return;
+  const button = form.querySelector('button[type="submit"]');
+  const feedback = form.querySelector('[data-signing-error]');
+  let saving = false;
+  function valid() {
+    let strokes;
+    try { strokes = JSON.parse(form.elements.strokes.value); } catch { strokes = []; }
+    return form.elements.consent.checked && (form.dataset.signatureValid === 'true' || Array.isArray(strokes) && strokes.some(s => s.length > 1));
+  }
+  const update = () => { button.disabled = saving || !valid(); };
+  const finished = () => {
+    form.dispatchEvent(new Event('form-saved'));
+    window.location.replace(window.location.href);
+  };
+  const request = options => fetch(window.location.href, {credentials:'same-origin', cache:'no-store', ...options,
+    headers:{Accept:'application/json'}}).then(async response => {
+      let result;
+      try { result = await response.json(); }
+      catch { throw new Error('Unable to confirm saving. Your signature is still here. Try again.'); }
+      if (!response.ok) throw new Error(result.error || 'Unable to save. Your signature is still here.');
+      return result;
+    });
+  form.addEventListener('form-validation', update);
+  form.addEventListener('input', update);
+  form.addEventListener('change', update);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (saving || !valid()) return;
+    // Preserve the same request fingerprint when a response is interrupted.
+    if (!form.elements.signed_at.value) form.elements.signed_at.value = new Date().toISOString();
+    saving = true; update(); feedback.hidden = true;
+    button.textContent = 'Saving Endorsement…';
+    try {
+      const result = await request({method:'POST', body:new FormData(form)});
+      if (result.signed) { finished(); return; }
+      throw new Error(result.error || 'Unable to confirm saving. Your signature is still here. Try again.');
+    } catch (error) {
+      // A dropped response can follow a successful commit. Check the receipt
+      // before asking the instructor to retry the unchanged signature.
+      try { if ((await request({method:'GET'})).signed) { finished(); return; } } catch {}
+      feedback.textContent = error.message === 'Failed to fetch' ? 'Unable to confirm saving. Your signature is still here. Try again.' : error.message;
+      feedback.hidden = false;
+    }
+    saving = false; button.textContent = 'Sign & Save Endorsement'; update();
+  });
+  update();
+});

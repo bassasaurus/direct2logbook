@@ -1,16 +1,30 @@
-{% extends 'layouts/card_page.html' %}
+{% extends 'base.html' %}
 {% load date_display %}
-{% block card_content %}
+{% block content %}
+<section class="card site-page-card mb-3" aria-label="Signed Endorsement"><div class="card-body">
 <h4>{{ endorsement.get_kind_display }}</h4>
-<p class="small text-muted">Logbook reference: {% if endorsement.flight_id %}<a href="{% url 'flight_detail' endorsement.flight_id %}">Flight {{ endorsement.flight_index }}</a>{% else %}Flight {{ endorsement.flight_index }} (entry removed){% endif %}</p>
+{% if endorsement.invalidation %}<div class="alert alert-danger" role="status">Invalidated by Record Owner {{ endorsement.invalidation.created_at|date:'M j, Y H:i' }} UTC · {{ endorsement.invalidation.reason }}<br>Original signed record retained.</div>{% endif %}
+{% if endorsement.replacement %}<p class="text-danger">Replaced by <a href="{% url 'endorsement_detail' endorsement.replacement.pk %}">Endorsement {{ endorsement.replacement.pk }}</a>. Original retained.</p>{% endif %}
+{% if endorsement.supersedes_id %}<p>Corrects <a href="{% url 'endorsement_detail' endorsement.supersedes_id %}">Endorsement {{ endorsement.supersedes_id }}</a>: {{ signed.signing_audit.correction_reason }}</p>{% endif %}
+{% if endorsement.flight_index %}<p class="small text-muted">Logbook index: {% if endorsement.flight_id %}<a href="{% url 'flight_detail' endorsement.flight_id %}">Flight {{ signed.flight_reference|default:endorsement.flight_index }}</a>{% else %}Flight {{ signed.flight_reference|default:endorsement.flight_index }} (entry removed){% endif %}</p>{% endif %}
 <p>{{ signed.body }}</p>
-<p>{{ signed.document.instructor_name }} · CFI {{ signed.document.instructor_certificate }}<br>{{ signed.document.instructor_date_type }} {{ signed.document.instructor_end_date|display_date }}</p>
+{% if signed.document.authorization_endorsement_date or signed.document.authorization_training_date %}<p>Authorization Until {{ signed.document.authorization_expires|display_date }}</p>{% endif %}
+{% for index,record in signed.document.supporting_records.items %}<p class="small text-muted">Supporting flight {{ index }} · {{ record.date|display_date }} · {{ record.route }}</p>{% endfor %}
+<p>{{ signed.document.instructor_name }} · Certificate {{ signed.document.instructor_certificate }}{% if show_signer_date and signed.document.instructor_end_date %}<br>{{ signed.document.instructor_date_type }} {{ signed.document.instructor_end_date|display_date }}{% endif %}</p>
+{% if signed.document.details.signer_organization %}<p>{{ signed.document.details.signer_organization }}</p>{% endif %}
+{% if signed.document.details.signer_position %}<p>{{ signed.document.details.signer_position }}{% if signed.document.details.designation_expiration %}<br>Designation Expiration {{ signed.document.details.designation_expiration|display_date }}{% endif %}</p>{% endif %}
 <img src="{{ signature_image }}" alt="Instructor signature" class="profile-signature-image">
 <p>Signed electronically {{ signed_at|date:'M j, Y H:i' }} UTC</p>
-<p><a href="{% url 'endorsement_pdf' endorsement.pk %}">Download / Print PDF</a></p>
-<p class="small text-muted text-break">SHA-256: {{ endorsement.fingerprint }}</p>
-<h5>Copies</h5>
-{% for delivery in endorsement.deliveries.all %}<p class="mb-1">{{ delivery.get_recipient_display }}: {% if delivery.sent_at %}Email accepted {{ delivery.sent_at|date:'M j, Y H:i' }} UTC{% elif delivery.failed %}Delivery needs retry{% else %}Delivery pending{% endif %}</p>{% endfor %}
+<p class="d-print-none"><a href="{% url 'endorsement_pdf' endorsement.pk %}">Download / Print PDF</a></p>
+</div></section>
+<section class="card site-page-card mb-3 d-print-none" aria-labelledby="endorsement-copies-heading"><div class="card-body">
+<h5 id="endorsement-copies-heading">Copies</h5>
+{% if signed.signing_audit %}<p class="small">Instructor email verified {{ signed.signing_audit.verified_at }}<br>Received {{ signed.signing_audit.server_received_at }}</p>{% else %}<p class="small text-muted">Historic signature: email verification was not recorded.</p>{% endif %}
+<p><a href="{% url 'endorsement_audit' endorsement.pk %}">Download Signing Audit</a>{% if not endorsement.replacement %} · <a href="{% url 'endorsement_correct' endorsement.pk %}">Create Correction</a>{% endif %}</p>
+{% if not endorsement.invalidation %}<p><a href="{% url 'endorsement_invalidate' endorsement.pk %}">Invalidate Endorsement</a></p>{% endif %}
+{% for delivery in endorsement.deliveries.all %}<p class="mb-1">{{ delivery.get_recipient_display }}: {% if delivery.sent_at %}Email sent {{ delivery.sent_at|date:'M j, Y H:i' }} UTC{% elif delivery.failed %}Delivery needs retry{% else %}Delivery pending{% endif %}</p>{% endfor %}
 <form method="post" action="{% url 'endorsement_resend' endorsement.pk %}" class="mt-2">{% csrf_token %}<button class="btn btn-link p-0">Retry Pending Copies</button></form>
 <p class="small text-muted mt-3">{{ responsibility }}</p>
+<p class="small text-muted text-break mb-0">Signature Hash: {{ endorsement.fingerprint }}</p>
+</div></section>
 {% endblock %}

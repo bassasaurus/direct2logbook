@@ -1,21 +1,57 @@
 {% extends 'layouts/card_page.html' %}
 {% load static widget_tweaks %}
 {% block card_content %}
-<h4>Add Endorsement</h4>
-<p>Flight reference {{ flight.pk }} · {{ flight.date|date:'M j, Y' }} · {{ flight.aircraft_type }}</p>
-<form method="post" data-unsaved-changes data-endorsement data-completed="{{ completed_iso }}" data-platform="{{ platform }}">
-{% csrf_token %}{{ form.media }}{{ form.non_field_errors }}
-{{ form.submission_id }}{{ form.expected_body }}{{ form.signed_at }}{{ form.strokes }}{{ form.stroke_aspect_ratio }}
-<div class="row g-3">{% for field in form.visible_fields %}{% if field.name != 'signature' and field.name != 'consent' %}
-<div class="col-12 col-md-6"><label class="visually-hidden" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>
-{% endif %}{% endfor %}</div>
+<div class="row g-4">{% if not flight %}<aside class="col-12 col-lg-4 col-xl-3">{% include 'signature/endorsement_catalog_nav.html' %}</aside>{% endif %}<div class="{% if flight %}col-12{% else %}col-12 col-lg-8 col-xl-9{% endif %}">
+<h4 id="endorsement-title" tabindex="-1">{{ endorsement_title }}</h4>
+{% if flight %}<p class="small text-muted">Flight {{ flight.pk }} · {{ flight.date }} · {{ flight.aircraft_type }} · {{ flight.route }}</p>{% endif %}
+<form method="post" data-unsaved-changes data-endorsement data-catalog-preview="{% url 'endorsement_preview' %}" data-origin-flight="{{ flight.pk|default:'' }}">
+{% csrf_token %}{{ form.non_field_errors }}
+{{ form.supersedes }}{{ form.flight_index }}{{ form.flight_index.errors }}{{ form.submission_id }}{{ form.expected_body }}{{ form.signed_at }}{{ form.strokes }}{{ form.stroke_aspect_ratio }}
+<div class="row g-3 mb-3">
+  <div class="col-12">{{ form.kind }}{{ form.kind.errors }}<div id="endorsement-designator" class="small text-muted">{{ endorsement_designator }}</div></div>
+  <div id="endorsement-test-field" class="col-12 col-md-6" hidden></div>
+  <div class="col-12 col-md-6">{% include 'signature/endorsement_field.html' with field=form.completed_date %}</div>
+  <div class="col-12 col-md-6">{% include 'signature/endorsement_field.html' with field=form.aircraft_model %}</div>
+  <div class="col-12 col-md-6">{% include 'signature/endorsement_field.html' with field=form.platform %}</div>
+  <div class="col-12 col-md-6" data-ipc-fields hidden>{% include 'signature/endorsement_field.html' with field=form.category %}</div>
+</div>
+<div id="endorsement-specific-fields" class="row g-3 mb-3">{% for field in form %}{% if field.name in form.detail_names %}<div class="col-12 col-md-6">{% include 'signature/endorsement_field.html' %}</div>{% endif %}{% endfor %}</div>
+
+<p id="endorsement-authorization" aria-live="polite" hidden></p>
+<div class="row g-3">
+  <section class="col-12 col-md-6" aria-labelledby="endorsement-pilot-heading">
+    <h5 id="endorsement-pilot-heading">Pilot / Student</h5>
+    <div class="d-grid gap-3">
+      {% for field in form.visible_fields %}{% if field.name|slice:':6' == 'pilot_' %}
+        <div{% if field.name == 'pilot_grade' %} data-pilot-grade{% endif %}>{% include 'signature/endorsement_field.html' %}</div>
+      {% endif %}{% endfor %}
+    </div>
+  </section>
+  <section class="col-12 col-md-6" aria-labelledby="endorsement-instructor-heading">
+    <h5 id="endorsement-instructor-heading">Instructor</h5>
+    <div class="d-grid gap-3">
+      <div>{% include 'signature/endorsement_field.html' with field=form.instructor_name %}</div>
+      <div>{% include 'signature/endorsement_field.html' with field=form.instructor_certificate %}</div>
+      <div><div id="endorsement-instructor-qualification"></div><p id="endorsement-guidance" class="small text-muted mt-2 mb-0"></p></div>
+      <div>{% include 'signature/endorsement_field.html' with field=form.instructor_date_type %}</div>
+      <div>{% include 'signature/endorsement_field.html' with field=form.instructor_end_date %}</div>
+      <div>{% include 'signature/endorsement_field.html' with field=form.instructor_email %}</div>
+    </div>
+  </section>
+</div>
 <section class="card my-3"><div class="card-body"><h5>Review Endorsement</h5><p id="endorsement-preview" aria-live="polite">Complete the details above to review the endorsement before signing.</p><p id="endorsement-credentials" class="mb-0"></p></div></section>
-<h5>Instructor Signature</h5>{{ form.signature.errors }}{{ form.signature }}
-<p class="small text-muted">The signature is stored as encrypted data and converted to an image for display or PDF copies. A SHA-256 fingerprint records the signed content.</p>
-<div class="form-check my-3">{{ form.consent }}<label class="form-check-label" for="id_consent">{{ form.consent.label }}</label>{{ form.consent.errors }}</div>
+{% if correcting %}<p>Correcting <a href="{% url 'endorsement_detail' correcting.pk %}">Endorsement {{ correcting.pk }}</a>. The original will be preserved.</p><div class="mb-3">{% include 'signature/endorsement_field.html' with field=form.correction_reason %}</div>{% endif %}
+<p class="small text-muted">The instructor receives a private link to review and sign on their own device. No account is required. The invitation expires in 24 hours.</p>
 <p class="small text-muted">{{ responsibility }}</p>
-<button type="submit" class="btn btn-primary">Sign &amp; Save Endorsement</button>
-</form>
-<script src="{% static 'js/endorsement_capture.js' %}" defer></script>
-{% include 'flights/datepicker.html' with datepicker_id='id_instructor_end_date' %}
+<p id="endorsement-errors" class="text-danger" aria-live="polite"></p>
+<button type="submit" data-validation-request class="btn btn-primary">Email Instructor to Sign</button>
+</form></div></div>
+{{ catalog|json_script:'endorsement-catalog' }}
+<link rel="stylesheet" href="{% static 'vendor/flatpickr/flatpickr.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=month-grid-1">
+<script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
+<script src="{% static 'js/endorsement_calendar.js' %}" defer></script>
+<script src="{% static 'js/endorsement_month.js' %}?v=month-grid-1" defer></script>
+<script src="{% static 'js/endorsement_catalog.js' %}?v=a78-category-class-16" defer></script>
+
 {% endblock %}

@@ -32,7 +32,7 @@ class PassengerCurrencyTests(TestCase):
         return passenger_currency(self.user, today=self.today)
 
     def test_three_night_full_stop_landings_satisfy_both_day_and_night(self):
-        self.flight(days=10, landings_night=3, night_landings_full_stop=True, night='.5')
+        self.flight(days=10, landings_night=3, night_full_stop_count=3, night='.5')
         row = self.snapshot()['categories'][0]
         for status in (row['day'], row['night']):
             self.assertEqual(status['count'], 3)
@@ -49,6 +49,29 @@ class PassengerCurrencyTests(TestCase):
         self.assertEqual(row['night']['count'], 0)
         self.assertFalse(row['night']['current'])
 
+    def test_mixed_night_landings_count_only_the_exact_full_stops(self):
+        self.flight(days=5, landings_night=3, night_full_stop_count=1, night='.5')
+        row = self.snapshot()['categories'][0]
+        self.assertEqual(row['day']['count'], 3)
+        self.assertTrue(row['day']['current'])
+        self.assertEqual(row['night']['count'], 1)
+        self.assertFalse(row['night']['current'])
+        self.assertEqual(row['night']['last_dates'], [self.today-timedelta(days=5)])
+        self.assertIsNone(row['night']['valid_through'])
+        self.flight(days=10, landings_night=4, night_full_stop_count=2, night='.5')
+        status = self.snapshot()['categories'][0]['night']
+        self.assertEqual(status['count'], 3)
+        self.assertTrue(status['current'])
+        self.assertEqual(status['last_dates'], [self.today-timedelta(days=5), self.today-timedelta(days=10), self.today-timedelta(days=10)])
+        self.assertEqual(status['valid_through'], self.today+timedelta(days=80))
+
+    def test_legacy_true_is_not_an_exact_full_stop_count(self):
+        self.flight(landings_night=3, night_landings_full_stop=True, night='.5')
+        row = self.snapshot()['categories'][0]
+        self.assertEqual(row['day']['count'], 3)
+        self.assertEqual(row['night']['count'], 0)
+        self.assertFalse(row['night']['current'])
+
     def test_last_three_use_earliest_of_the_latest_three_not_the_oldest_flight(self):
         self.flight(days=80, landings_day=4)
         self.flight(days=20, landings_day=2)
@@ -59,7 +82,7 @@ class PassengerCurrencyTests(TestCase):
         self.assertEqual(status['count'], 7)
 
     def test_expired_rows_keep_the_last_three_dates_and_their_expiry(self):
-        self.flight(days=100, landings_night=3, night_landings_full_stop=True)
+        self.flight(days=100, landings_night=3, night_full_stop_count=3, night='.5')
         row = self.snapshot()['categories'][0]
         for status in (row['day'], row['night']):
             self.assertEqual(status['count'], 0)

@@ -25,7 +25,7 @@
   <!-- google icons -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
   <!-- custom css -->
-  <link rel="stylesheet" type="text/css" href="{% static 'css/custom.css' %}?v=endorsement-cards-1" />
+  <link rel="stylesheet" type="text/css" href="{% static 'css/custom.css' %}?v=compact-cards-endorsement-groups-3" />
   <!-- animate.css -->
   <link rel="stylesheet" type="text/css" href="{% static 'css/animate.css' %}" />
   <!-- sweetalert2 -->
@@ -56,8 +56,10 @@
         {% endfor %}
         {% include 'blocks/breadcrumb.html' %}
         {% load page_navigation %}{% page_actions %}
-        {% block content %}
-        {% endblock %}
+        <div class="page-content-surface">
+          {% block content %}
+          {% endblock %}
+        </div>
       </div>
     </div>
   </div>
@@ -66,7 +68,7 @@
   {% include 'blocks/navbar.html' %}
   <div class="app-main" style="margin-top:130px;">
     <div class="row mx-0 justify-content-center align-items-center">
-      <div class="col-6">
+      <div class="{% block account_container_class %}col-6{% endblock %}">
         {% block account_content %}
         {% endblock %}
       </div>
@@ -84,6 +86,7 @@
   <script src="{% static 'js/unsaved_changes.js' %}" defer></script>
   <script src="{% static 'js/form_feedback.js' %}?v=create-delete-fade" defer></script>
   <script src="{% static 'js/form_validity.js' %}?v=2" defer></script>
+  <script src="{% static 'js/title_case.js' %}?v=1" data-rules="{% static 'js/title_case_rules.json' %}" defer></script>
   <script src="{% static 'js/table_interactions.js' %}?v=5" defer></script>
 </body>
 

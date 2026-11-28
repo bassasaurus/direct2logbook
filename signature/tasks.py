@@ -3,6 +3,7 @@ import logging
 from datetime import timedelta
 from celery import shared_task
 from django.core.mail import EmailMessage
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -15,7 +16,10 @@ logger = logging.getLogger(__name__)
 
 def queue_endorsement_delivery(pk):
     try:
-        deliver_endorsement.delay(pk)
+        # Broker outages must not leave the instructor waiting on a committed
+        # signature. Persisted delivery rows are picked up by the retry sweep.
+        with deliver_endorsement.app.connection_for_write(connect_timeout=2) as connection:
+            deliver_endorsement.apply_async(args=[pk], connection=connection, retry=False, timeout=2)
     except Exception:
         # Signing remains successful even if the mail queue is unavailable.
         logger.warning('Endorsement delivery queue unavailable for record %s', pk)
@@ -35,7 +39,8 @@ def deliver_endorsement(self, pk):
             delivery.attempts += 1
             delivery.last_attempt = timezone.now()
             try:
-                message = EmailMessage(subject=f"Your signed {endorsement.get_kind_display()} endorsement",
+                record = 'lesson record' if endorsement.kind == 'LES' else 'endorsement'
+                message = EmailMessage(subject=f"Your signed {endorsement.get_kind_display()} {record}",
                     body='Your signed printable PDF is attached. ' + RESPONSIBILITY,
                     to=[payload['document'][recipient + '_email']],
                     headers={'Message-ID': f'<endorsement-{endorsement.pk}-{recipient}@direct2logbook.com>'})

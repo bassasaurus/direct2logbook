@@ -24,6 +24,19 @@
 </nav>
 {% if duplicate_upload %}<div class="alert alert-info" role="status">{{ duplicate_upload }} <a href="{% url 'flight_list' %}">View logbook</a></div>{% endif %}
 {% if wizard_error %}<div class="alert alert-danger" role="alert">{{ wizard_error }}</div>{% endif %}
+{% if workbook_batch %}
+<section class="card mb-3"><div class="card-body">
+  <h5>Choose Worksheet or Table</h5>
+  <p class="small text-muted">Choose the table containing flights. You can import another table separately.</p>
+  {% if workbook_error %}<p class="text-danger">{{ workbook_error }}</p>{% endif %}
+  <form method="post" action="{% url 'csv_workbook' workbook_batch.pk %}">{% csrf_token %}
+    <div class="d-flex flex-wrap gap-2"><select class="form-select w-auto" name="worksheet" aria-label="Worksheet or Table" required>
+      <option value="">Choose Worksheet or Table</option>
+      {% for table in workbook_tables %}<option value="{{ table.value }}">{{ table.name }}</option>{% endfor %}
+    </select><button type="submit" class="btn btn-primary">Review Table</button></div>
+  </form>
+</div></section>
+{% endif %}
 {% if all_excluded %}
 <section class="card"><div class="card-body"><h5>Nothing to import</h5>
 <p>All incoming entries were excluded. Your existing logbook is unchanged.</p>
@@ -46,7 +59,8 @@
   {{ mapping_route_columns|json_script:"csv-route-columns" }}
   {{ mapping_hour_fields|json_script:"csv-hour-fields" }}
   {{ mapping_native_times|json_script:"csv-native-times" }}
-  <form method="post" action="{% url 'csv_mapping' batch.pk %}" id="csv-mapping-form">
+
+<form method="post" action="{% url 'csv_mapping' batch.pk %}" id="csv-mapping-form">
     {% csrf_token %}
     {% if mapping_form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ mapping_form.non_field_errors }}</div>{% endif %}
     <div class="csv-mapping-row" data-time-units{% if not show_time_units %} hidden{% endif %}>
@@ -142,8 +156,8 @@
     {% if csv_filename %}<p class="small text-muted text-truncate csv-selected-file mb-2">{{ csv_filename }}</p>{% endif %}
     {% include 'csv_app/import_summary.html' %}
   {% else %}
-    <p class="text-muted mb-2">Upload your logbook CSV or tab-separated export. We’ll match the columns, dates, aircraft and tailnumbers before adding any flights.</p>
-    <p class="small text-muted mb-3">UTF-8 CSV / TSV · Up to {{ csv_max_mb }} MB · Up to {{ csv_max_rows_label }} flights</p>
+    <p class="text-muted mb-2">Upload your logbook spreadsheet or text export. We’ll match the columns, dates, aircraft and tailnumbers before adding any flights.</p>
+    <p class="small text-muted mb-3">Excel / Numbers / CSV / TSV · Up to {{ csv_max_mb }} MB · Up to {{ csv_max_rows_label }} flights</p>
   {% endif %}
   {% if inspect_form.errors %}<div class="alert alert-danger" role="alert">{{ inspect_form.errors }}</div>{% endif %}
   <div class="csv-toolbar d-flex flex-wrap align-items-center">
@@ -156,11 +170,11 @@
       </div>
     {% else %}
       <div class="csv-file-drop" data-file-drop data-max-bytes="{{ csv_max_bytes }}" data-max-mb="{{ csv_max_mb }}">
-        <p class="mb-2">Drag and Drop a CSV or TSV here, or choose a file.</p>
+        <p class="mb-2">Drop an Excel, Numbers, CSV or TSV file here, or choose a file.</p>
       <div class="csv-upload-controls">
       <div class="csv-file-picker">
-        {{ inspect_form.file|add_class:"form-control"|attr:"accept:.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" }}
-        <label class="visually-hidden" for="{{ inspect_form.file.id_for_label }}">Choose CSV file</label>
+        {{ inspect_form.file|add_class:"form-control"|attr:"accept:.csv,.tsv,.txt,.xls,.xlsx,.xlxs,.numbers" }}
+        <label class="visually-hidden" for="{{ inspect_form.file.id_for_label }}">Choose logbook file</label>
       </div>
         <button class="btn csv-primary-action btn-primary" id="csv-inspect-submit" type="submit" disabled><span class="spinner-border spinner-border-sm me-2 d-none" data-review-spinner aria-hidden="true"></span><span data-review-label>Review file</span></button>
       </div>
@@ -212,7 +226,7 @@
           <th class="text-end">Solo</th>
           <th class="text-end">Sim</th>
           <th class="text-center">Remarks</th>
-          <th>Device Type</th><th>Device ID</th><th>ATD Type</th><th>Instrument Credit Eligible</th><th>Launch Method</th><th>Holding</th><th>Approach Types</th><th>Night Full Stop</th>
+          <th>Device Type</th><th>Device ID</th><th>ATD Type</th><th>Instrument Credit Eligible</th><th>Launch Method</th><th>Holding</th><th>Approach Types</th><th>Night Full Stops</th>
         </tr>
       </thead>
       <tbody>

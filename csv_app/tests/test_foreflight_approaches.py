@@ -16,6 +16,17 @@ def structured_file(approaches):
 
 
 class ForeFlightApproachTests(SimpleTestCase):
+    def test_structured_night_full_stops_preserve_one_of_three(self):
+        text = source(['ForeFlight Logbook Import'], [[], ['Aircraft Table'],
+            ['AircraftID','EquipmentType','TypeCode'], ['N12345','aircraft','C172'], [],
+            ['Flights Table'], ['Date','AircraftID','From','To','TotalTime','PIC','Night','NightLandings','NightLandingsFullStop'],
+            ['2026-10-20','N12345','IAH','IAH','1.2','1.2','.5','3','1']])
+        table=read_source(text)
+        mapping={name:{'column':index} for name,index in table.suggestions().items()}
+        parsed,_=parse_csv(normalize_mapping(table,mapping))
+        self.assertEqual(parsed[0]['landings_night'],3)
+        self.assertEqual(parsed[0]['night_full_stop_count'],1)
+
     def test_combine_types_counts_and_preserve_source_details(self):
         table = read_source(structured_file(['2;ILS;12L;KIAH;Broke out at 350 AGL',
             '1;RNAV (GPS);18;KAXH;;Circle', '1;ILS CAT III;;;;']))

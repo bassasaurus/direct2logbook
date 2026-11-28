@@ -14,13 +14,14 @@
       <a href="{% url 'flight_detail' next_flight.pk %}" class="text-primary d-inline-flex align-items-center gap-1">
         Next<span class="material-icons fs-6" aria-hidden="true">chevron_right</span>
       </a>
-      <a class="ms-auto" href="{% url 'endorsement_create' flight.pk %}">Add Endorsement</a>
+      <a class="ms-auto" href="{% url 'endorsement_create' flight.pk %}">Add Lesson Details</a>
     </div>
   </div>
 </div>
 <hr>
 <div class="row">
   <div class="col-12">
+    <div class="small text-muted">Flight Index {{ flight.pk }}</div>
     <h4>{{ flight.date|date:"M j, Y"}} {{ flight.aircraft_type }} | {% if flight.simulator %}{{ flight.device_type|default:"Sim" }} {{ flight.device_id }}{% else %}{{ flight.registration }}{% endif %} | {{ flight.duration }}</h4>
     {% if flight.simulator %}<p>Aircraft Represented: {{ flight.aircraft_type }} · Simulator time (excluded from aircraft flight totals){% if flight.training_program %} · {{ flight.get_training_program_display }}{% endif %}</p>{% endif %}
     {% if flight.launch_method %}<p class="mb-1">Launch Method: {{ flight.get_launch_method_display }}</p>{% endif %}
@@ -37,7 +38,7 @@
       {% if flight.hold %}| Hold {% endif %}
 
       {% if flight.landings_day %}| {{flight.landings_day}} D{% endif %}
-      {% if flight.landings_night %}| {{flight.landings_night}} N{% if flight.night_landings_full_stop %} Full Stop{% endif %}{% endif %}
+      {% if flight.landings_night %}| {{flight.landings_night}} N{% if flight.night_full_stop_count != None %} ({{ flight.night_full_stop_count }} Full Stops){% endif %}{% endif %}
       {% if flight.simulated_instrument %}Hood |{{flight.simulated_instrument}}{% endif %}
       {% if flight.instructor %}| CFI{% endif %}
       {% if flight.dual %}| Dual{% endif %}
@@ -62,9 +63,8 @@
 </div>
 
 
-<section class="card mt-3"><div class="card-body"><h5>Endorsements</h5>
-<p class="small text-muted">Flight reference {{ flight.pk }}</p>
-{% for item in flight.endorsements.all %}<p class="mb-1"><a href="{% url 'endorsement_detail' item.pk %}">{{ item.get_kind_display }} — {{ item.completed_date|date:'M j, Y' }}</a></p>{% empty %}<p class="text-muted mb-0">No endorsements recorded.</p>{% endfor %}
+<section class="card mt-3"><div class="card-body"><h5>Lesson Details</h5>
+{% for item in flight.endorsements.all %}<p class="mb-1"><a href="{% url 'endorsement_detail' item.pk %}">{{ item.get_kind_display }} — {{ item.completed_date|date:'M j, Y' }}</a>{% if item.invalidation %}<span class="text-danger"> · Invalidated</span>{% endif %}{% if item.replacement %}<span class="text-muted"> · Replaced</span>{% endif %}</p>{% empty %}<p class="text-muted mb-0">No endorsements recorded.</p>{% endfor %}
 </div></section>
 {% include 'tablefixer.html' %}
 

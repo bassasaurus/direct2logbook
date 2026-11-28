@@ -1,0 +1,43 @@
+"""Read-only restore drill against an isolated restored database and key backup."""
+import stat
+import os
+from pathlib import Path
+from django.core.management.base import BaseCommand, CommandError
+from django.test.utils import override_settings
+from signature.encryption import decrypt_payload, cipher
+from signature.models import Signature, Endorsement
+from signature.endorsement_pdf import endorsement_pdf
+
+
+class Command(BaseCommand):
+    help = 'Read-only verification of backed-up keys against stored signatures, hashes and PDF exports. Never prints keys or signature contents.'
+
+    def add_arguments(self, parser):
+        parser.add_argument('--key-file', required=True, help='Private restored key file (all historical keys, newest first).')
+
+    def handle(self, *args, **options):
+        path = Path(options['key_file']).expanduser()
+        try:
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+                raise CommandError('Use an owner-only regular key file (chmod 600), not a symlink.')
+            with override_settings(SIGNATURE_ENCRYPTION_KEYS=[], SIGNATURE_ENCRYPTION_KEY_FILE=str(path)):
+                cipher()
+                count = 0
+                for item in Signature.objects.exclude(encrypted_data='').iterator():
+                    decrypt_payload(item.encrypted_data, item.user_id)
+                    if not item.rendered_signature:
+                        raise ValueError('Signature rendering failed.')
+                    count += 1
+                endorsements = 0
+                for item in Endorsement.objects.iterator():
+                    item.signed_data  # Authenticated decryption and bound SHA-256 check.
+                    if not endorsement_pdf(item).startswith(b'%PDF-'):
+                        raise ValueError('PDF rendering failed.')
+                    endorsements += 1
+        except CommandError:
+            raise
+        except Exception:
+            # Exception details could contain secrets, user data, or key paths.
+            raise CommandError('Recovery verification failed. Check the restored database and complete historical key set; no records were changed.') from None
+        self.stdout.write(f'Verified {count} encrypted signatures and {endorsements} endorsements (integrity and PDF exports). No records changed.')

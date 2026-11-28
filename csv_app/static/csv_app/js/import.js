@@ -423,7 +423,7 @@
     zone.classList.remove('is-drop-target');
     const files = event.dataTransfer.files;
     if (files.length !== 1) { status.textContent = 'Choose one file at a time.'; return; }
-    if (!/\.(csv|tsv|txt)$/i.test(files[0].name)) { status.textContent = 'Choose a CSV, TSV or TXT file.'; return; }
+    if (!/\.(csv|tsv|txt|xls|xlsx|xlxs|numbers)$/i.test(files[0].name)) { status.textContent = 'Choose an Excel, Numbers, CSV, TSV or TXT file.'; return; }
     if (files[0].size > maxBytes) { status.textContent = 'Choose a file no larger than ' + maxMB + ' MB.'; return; }
     try {
       input.files = files;
