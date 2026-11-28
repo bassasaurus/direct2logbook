@@ -221,8 +221,6 @@ admin.site.register(Aircraft, AircraftAdmin)
 admin.site.register(Holding, HoldingAdmin)
 admin.site.register(Approach, ApproachAdmin)
 
-# admin.site.register(AircraftCategory)
-# admin.site.register(AircraftClass)
 admin.site.register(TailNumber, TailnumberAdmin)
 
 admin.site.register(Imported)
@@ -235,19 +233,9 @@ admin.site.register(Weight, WeightAdmin)
 admin.site.register(MapData, MapDataAdmin)
 
 from operations.admin_utils import ReadOnlyRecordAdmin
-from .models import AirportCode, AircraftCategory, AircraftClass
+from .models import AirportCode
 
 
 @admin.register(AirportCode)
 class AirportCodeAdmin(ReadOnlyRecordAdmin):
     list_display = ('code', 'kind', 'airport')
-
-
-@admin.register(AircraftCategory)
-class AircraftCategoryAdmin(ReadOnlyRecordAdmin):
-    list_display = ('aircraft_category',)
-
-
-@admin.register(AircraftClass)
-class AircraftClassAdmin(ReadOnlyRecordAdmin):
-    list_display = ('aircraft_class',)

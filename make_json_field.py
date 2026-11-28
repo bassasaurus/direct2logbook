@@ -1,6 +1,6 @@
 from django.core.exceptions import ObjectDoesNotExist
 import re
-from flights.models import AircraftCategory, Flight, MapData
+from flights.models import Flight, MapData
 from django.contrib.auth.models import User
 import os
 import sys

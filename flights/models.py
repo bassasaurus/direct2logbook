@@ -514,25 +514,6 @@ class Holding(models.Model):
     hold = models.BooleanField(blank=True, default=False)
 
 
-class AircraftCategory(models.Model):
-    aircraft_category = models.CharField(max_length=30)
-
-    class Meta:
-        verbose_name_plural = "Aircraft Categories"
-
-    def __str__(self):
-        return self.aircraft_category
-
-
-class AircraftClass(models.Model):
-    aircraft_class = models.CharField(max_length=30)
-
-    class Meta:
-        verbose_name_plural = "Aircraft Classes"
-
-    def __str__(self):
-        return self.aircraft_class
-
 
 class Imported(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
