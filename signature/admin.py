@@ -1,4 +1,8 @@
 from django.contrib import admin
+from django.db import transaction
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils.html import format_html
 from .models import Signature
 
@@ -18,7 +22,7 @@ class SignatureAdmin(admin.ModelAdmin):
     signature_preview.short_description = "Signature"
 
 from operations.admin_utils import ReadOnlyRecordAdmin
-from .models import Endorsement, EndorsementInvalidation, EndorsementDelivery, InstructorEmailChallenge, EndorsementInvitation
+from .models import Endorsement, EndorsementInvalidation, EndorsementDelivery, InstructorEmailChallenge, EndorsementInvitation, EndorsementTestingSettings
 
 
 @admin.register(Endorsement)
@@ -26,6 +30,40 @@ class EndorsementAdmin(ReadOnlyRecordAdmin):
     list_display = ('id', 'user', 'kind', 'completed_date', 'flight_index', 'created_at')
     list_filter = ('kind', 'completed_date')
     search_fields = ('user__username', 'user__email', 'fingerprint')
+
+    def has_delete_permission(self, request, obj=None):
+        user = getattr(request, 'user', None)
+        return bool(user and user.is_active and user.is_staff and user.is_superuser
+                    and EndorsementTestingSettings.objects.filter(pk=1, allow_endorsement_deletion=True).exists())
+
+    def get_actions(self, request):
+        if not self.has_delete_permission(request):
+            return {}
+        action = self.get_action('delete_selected')
+        return {'delete_selected': action} if action else {}
+
+    def get_deleted_objects(self, objs, request):
+        deleted, counts, permissions, protected = super().get_deleted_objects(objs, request)
+        if self.has_delete_permission(request):
+            # Delete the endorsement's dependent test records in the same
+            # confirmed operation; their individual Admin views stay read-only.
+            permissions.difference_update(model._meta.verbose_name for model in
+                                          (EndorsementDelivery, EndorsementInvalidation))
+        return deleted, counts, permissions, protected
+
+    def delete_model(self, request, obj):
+        from .endorsements import reset_corrected_reminder
+        with transaction.atomic():
+            obj.delete()
+            reset_corrected_reminder(obj.user, obj)
+
+    def delete_queryset(self, request, queryset):
+        from .endorsements import reset_corrected_reminder
+        with transaction.atomic():
+            records = list(queryset.select_related('user'))
+            queryset.delete()
+            for obj in records:
+                reset_corrected_reminder(obj.user, obj)
 
     def get_readonly_fields(self, request, obj=None):
         return (*super().get_readonly_fields(request, obj), 'signed_text')
@@ -53,3 +91,36 @@ class InstructorEmailChallengeAdmin(ReadOnlyRecordAdmin):
 @admin.register(EndorsementInvitation)
 class EndorsementInvitationAdmin(ReadOnlyRecordAdmin):
     list_display = ('id', 'user', 'created_at', 'expires_at', 'consumed_at', 'revoked_at')
+
+
+@admin.register(EndorsementTestingSettings)
+class EndorsementTestingSettingsAdmin(admin.ModelAdmin):
+    fields = ('allow_endorsement_deletion', 'updated_at', 'updated_by')
+    readonly_fields = ('updated_at', 'updated_by')
+    actions = None
+
+    def has_module_permission(self, request):
+        user = request.user
+        return user.is_active and user.is_staff and user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        obj, _ = EndorsementTestingSettings.objects.get_or_create(pk=1)
+        return redirect(reverse('admin:signature_endorsementtestingsettings_change', args=[obj.pk]))
+
+    def save_model(self, request, obj, form, change):
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)

@@ -143,3 +143,21 @@ class EndorsementInvitation(models.Model):
     revoked_at = models.DateTimeField(null=True, blank=True)
     consumed_at = models.DateTimeField(null=True, blank=True)
     endorsement = models.OneToOneField(Endorsement, null=True, blank=True, on_delete=models.SET_NULL)
+
+
+class EndorsementTestingSettings(models.Model):
+    """One per database; production testing does not need an environment restart."""
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    allow_endorsement_deletion = models.BooleanField(
+        default=False, verbose_name='Allow Endorsement Deletion',
+        help_text='Temporarily allow superusers to permanently delete test endorsements in Admin. Turn off when testing ends.')
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, editable=False)
+
+    class Meta:
+        verbose_name = 'Endorsement Testing'
+        verbose_name_plural = 'Endorsement Testing'
+        constraints = [models.CheckConstraint(condition=models.Q(pk=1), name='endorsement_testing_settings_singleton')]
+
+    def __str__(self):
+        return 'Endorsement Testing'

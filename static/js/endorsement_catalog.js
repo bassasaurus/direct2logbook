@@ -112,7 +112,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const result=await response.json();if(ticket!==generation)return;
         const authorization=document.getElementById('endorsement-authorization');
         authorization.textContent=result.authorization_preview?.text || '';authorization.hidden=!result.authorization_preview;
-        document.getElementById('endorsement-preview').textContent=result.body || 'Complete the required details to review the endorsement.';
+        document.getElementById('endorsement-preview').textContent=result.preview_body || result.body || '';
+        document.getElementById('endorsement-credentials').textContent=result.preview_credentials || '';
         form.elements.expected_body.value=result.body || '';
         for(const control of form.elements) {
           if(!control.name)continue;
@@ -122,7 +123,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const feedback=document.getElementById('endorsement-errors');
         feedback.textContent=Object.values(result.errors).flat().map(error=>error.message).filter((value,index,all)=>all.indexOf(value)===index).join(' ');
         button.disabled=!result.valid;
-      } catch(error) {if(error.name!=='AbortError' && ticket===generation)document.getElementById('endorsement-preview').textContent='Connect to review the endorsement. Your entries are still here.';}
+      } catch(error) {if(error.name!=='AbortError' && ticket===generation)document.getElementById('endorsement-errors').textContent='Connect to update the preview. Your entries are still here.';}
     },300);
   }
   document.querySelectorAll('[data-endorsement-kind]').forEach(link=>link.addEventListener('click',event=>{

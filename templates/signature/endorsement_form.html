@@ -39,7 +39,7 @@
     </div>
   </section>
 </div>
-<section class="card my-3"><div class="card-body"><h5>Review Endorsement</h5><p id="endorsement-preview" aria-live="polite">Complete the details above to review the endorsement before signing.</p><p id="endorsement-credentials" class="mb-0"></p></div></section>
+<section class="card my-3"><div class="card-body"><h5>Review Endorsement</h5><p id="endorsement-preview" aria-live="polite">{{ draft_preview.body }}</p><p id="endorsement-credentials" class="mb-0">{{ draft_preview.credentials }}</p></div></section>
 {% if correcting %}<p>Correcting <a href="{% url 'endorsement_detail' correcting.pk %}">Endorsement {{ correcting.pk }}</a>. The original will be preserved.</p><div class="mb-3">{% include 'signature/endorsement_field.html' with field=form.correction_reason %}</div>{% endif %}
 <p class="small text-muted">The instructor receives a private link to review and sign on their own device. No account is required. The invitation expires in 24 hours.</p>
 <p class="small text-muted">{{ responsibility }}</p>
@@ -52,6 +52,6 @@
 <script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
 <script src="{% static 'js/endorsement_calendar.js' %}" defer></script>
 <script src="{% static 'js/endorsement_month.js' %}?v=month-grid-1" defer></script>
-<script src="{% static 'js/endorsement_catalog.js' %}?v=a78-category-class-16" defer></script>
+<script src="{% static 'js/endorsement_catalog.js' %}?v=live-placeholder-preview-17" defer></script>
 
 {% endblock %}

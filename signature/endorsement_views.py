@@ -93,7 +93,9 @@ def create_endorsement(request, flight_id=None, corrects_id=None):
             form.add_error(None, error)
         except Exception:
             form.add_error(None, 'Invitation could not be emailed. Your details are still here; try again.')
-    return render(request, 'signature/endorsement_form.html', {'form': form, 'flight': flight, 'responsibility': RESPONSIBILITY,
+    from .draft_preview import draft_preview
+    draft = draft_preview(form)
+    return render(request, 'signature/endorsement_form.html', {'draft_preview':draft, 'form': form, 'flight': flight, 'responsibility': RESPONSIBILITY,
         'catalog': catalog, 'endorsement_title':endorsement_title, 'endorsement_designator':next((row['faa_designator'] for row in catalog['catalog'] if row['kind']==form['kind'].value()), ''), 'catalog_groups':groups, 'correcting': original, 'page_title':endorsement_title, 'title':'D-> | '+endorsement_title,
         'home_link': reverse('home'), 'parent_link': reverse('flight_detail',args=[flight.pk]) if flight else reverse('training'), 'parent_name': 'Flight Detail' if flight else 'Training'})
 

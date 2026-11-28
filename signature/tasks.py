@@ -27,7 +27,10 @@ def queue_endorsement_delivery(pk):
 
 @shared_task(bind=True, max_retries=5)
 def deliver_endorsement(self, pk):
-    endorsement = Endorsement.objects.get(pk=pk)
+    endorsement = Endorsement.objects.filter(pk=pk).first()
+    if endorsement is None:
+        # Account deletion or explicit Admin test cleanup can precede a queued task.
+        return
     payload = endorsement.signed_data
     pdf = endorsement_pdf(endorsement)
     failed = False

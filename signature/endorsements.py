@@ -46,15 +46,15 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, cls=DjangoJSONEncoder, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode()).hexdigest()
 
 
-def endorsement_text(document):
+def endorsement_text(document, *, partial=False):
     if document['kind'] not in ('BFR', 'IPC'):
-        return render_body(document)
+        return render_body(document, partial=partial)
     grade = f"{document['pilot_grade']}, " if document.get('pilot_grade') else ""
     base = f"I certify that {document['pilot_name']}, {grade}{document['pilot_certificate']}, has satisfactorily completed "
-    completed = display_date(document['completed_date'])
+    completed = document['completed_date'] if partial and str(document['completed_date']).startswith('[') else display_date(document['completed_date'])
     if document['kind'] == 'BFR':
         return base + f'a flight review of 14 CFR § 61.56(a) on {completed}.'
-    platform = 'aircraft' if document['platform'] == 'aircraft' else {'FFS': 'full flight simulator', 'FTD': 'flight training device'}[document['platform']]
+    platform = {'aircraft':'aircraft', 'FFS':'full flight simulator', 'FTD':'flight training device'}.get(document['platform'], document['platform'])
     return base + f"the instrument proficiency check of 14 CFR § 61.57(d) in a {document['aircraft_model']} {platform} on {completed}."
 
 

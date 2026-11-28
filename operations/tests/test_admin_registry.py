@@ -55,7 +55,8 @@ class AdminPageTests(TestCase):
         for app in project_apps():
             for model in app.get_models():
                 with self.subTest(model=model._meta.label):
-                    self.assertEqual(self.client.get(reverse(f'admin:{app.label}_{model._meta.model_name}_changelist')).status_code, 200)
+                    response=self.client.get(reverse(f'admin:{app.label}_{model._meta.model_name}_changelist'),follow=True)
+                    self.assertEqual(response.status_code, 200)
 
     def test_signed_endorsement_is_readable_but_cannot_be_edited_or_deleted(self):
         from signature.models import Endorsement

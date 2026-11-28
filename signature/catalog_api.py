@@ -27,7 +27,11 @@ def preview_response(user, data, flight=None):
     origin = None if data.get('supersedes') else 'flight' if flight else 'training'
     form = EndorsementForm(data, flight=flight, user=user, details_only=True, origin=origin)
     valid = form.is_valid()
+    from .draft_preview import draft_preview
+    draft = draft_preview(form)
     return {'valid':valid, 'errors':form.errors.get_json_data(),
             'body':form.cleaned_data['expected_body'] if valid else '',
+            'preview_body':form.cleaned_data['expected_body'] if valid else draft['body'],
+            'preview_credentials':draft['credentials'],
             'authorization_preview':form.authorization_preview(),
             'document':form.document() if valid else None}, form

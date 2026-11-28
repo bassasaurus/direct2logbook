@@ -156,15 +156,25 @@ def make_field(spec):
     return forms.CharField(**options, max_length=spec.get('max_length',1000), widget=forms.HiddenInput if spec.get('hidden') else forms.Textarea(attrs={'rows':2}) if spec['type']=='textarea' else forms.TextInput)
 
 
-def render_body(document):
+def render_body(document, *, partial=False):
     row = CATALOG[document['kind']]
     values = {**document, **document.get('details', {})}
-    completed = date.fromisoformat(document['completed_date'])
-    values['completed_date'] = display_date(completed)
+    def parsed_date(value):
+        if partial and str(value).startswith('['):
+            return None
+        return date.fromisoformat(str(value))
+
+    def expires(anchor, days):
+        if partial and (anchor is None or str(days).startswith('[')):
+            return '[Expiration Date]'
+        return display_date(anchor + timedelta(days=int(days)))
+
+    completed = parsed_date(document['completed_date'])
+    values['completed_date'] = display_date(completed) if completed else document['completed_date']
     if '{annual_review_date}' in row['body']:
-        values['annual_review_date'] = display_date(date(completed.year+1,completed.month,calendar.monthrange(completed.year+1,completed.month)[1]))
+        values['annual_review_date'] = display_date(date(completed.year+1,completed.month,calendar.monthrange(completed.year+1,completed.month)[1])) if completed else '[Annual Review Date]'
     for spec in row['fields']:
-        if spec['type'] == 'date': values[spec['name']] = display_date(values[spec['name']])
+        if spec['type'] == 'date' and not (partial and str(values[spec['name']]).startswith('[')): values[spec['name']] = display_date(values[spec['name']])
     if document['kind'] == 'A14':
         number=str(values.get('detail_2') or '').strip()
         values['document_number_clause'] = f' (Document Number {number})' if number else ''
@@ -176,17 +186,17 @@ def render_body(document):
     # Completion is evidence, not a future-flight authorization date.
     if '{completed_date}' not in row['body']:
         prefix='Endorsement dated' if presentation(document['kind'])['date_label']=='Endorsement Date' else 'Completed on'
-        body += f' {prefix} {display_date(completed)}.'
+        body += f' {prefix} {values["completed_date"]}.'
     if row.get('authorization_uses_endorsement_date'):
-        until = completed + timedelta(days=int(values['authorization_days']))
-        body += f' Authorization duration: {values["authorization_days"]} days from the endorsement date. Valid through {display_date(until)}; all other applicable solo requirements and limitations still apply.'
+        until = expires(completed, values['authorization_days'])
+        body += f' Authorization duration: {values["authorization_days"]} days from the endorsement date. Valid through {until}; all other applicable solo requirements and limitations still apply.'
     elif row.get('authorization_training_date_field') and authorization_applies(row,values):
-        training=date.fromisoformat(document['details'][row['authorization_training_date_field']])
-        until=training+timedelta(days=int(values['authorization_days']))
-        body += f' Authorization duration: {values["authorization_days"]} days from qualifying training. Valid through {display_date(until)}; all other applicable solo requirements and limitations still apply.'
+        training=parsed_date(document['details'][row['authorization_training_date_field']])
+        until=expires(training, values['authorization_days'])
+        body += f' Authorization duration: {values["authorization_days"]} days from qualifying training. Valid through {until}; all other applicable solo requirements and limitations still apply.'
     elif row['solo'] or values.get('authorization_days'):
-        until = completed + timedelta(days=int(values['authorization_days']))
-        body += f' Authorization duration: {values["authorization_days"]} days. Valid through {display_date(until)}; applicable training recency limits still apply.'
+        until = expires(completed, values['authorization_days'])
+        body += f' Authorization duration: {values["authorization_days"]} days. Valid through {until}; applicable training recency limits still apply.'
     if row['weather']:
         body += f' Weather limitations: {values["weather_limitations"].rstrip('. ')}. Applicable regulatory minima and all other limitations still apply.'
     return body

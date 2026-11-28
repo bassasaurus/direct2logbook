@@ -14,7 +14,7 @@ The pilot enters details and emails an expiring private invitation to the instru
 
 New encrypted snapshots include the exact consent/version, signing method, document digest, client signing time, server receipt time, and any original record/correction reason. The record hash covers the snapshot. Historical records retain their original wording, versions, and hashes without retroactively invented verification evidence. PostgreSQL update protection prevents normal SQL updates of signed content; a database administrator can still alter or disable that protection.
 
-Corrections require the same instructor email and a newly signed replacement. Originals, replacements, invalidations, and their reasons remain in the custody history. Signed records cannot be edited or deleted through Admin. PDF delivery to the pilot and instructor is queued after the signed transaction commits; persisted delivery rows support retries without losing the signature if the broker or email provider fails.
+Corrections require the same instructor email and a newly signed replacement. Originals, replacements, invalidations, and their reasons remain in the custody history. Signed records cannot be edited through Admin. Deletion is disabled by default and can be enabled temporarily using Admin → Signature → Endorsement Testing → Allow Endorsement Deletion; normal user-facing custody/invalidation behavior is unchanged. PDF delivery to the pilot and instructor is queued after the signed transaction commits; persisted delivery rows support retries without losing the signature if the broker or email provider fails.
 
 ## Solo authorization dates and restrictions
 
@@ -56,3 +56,13 @@ Pending invitations have Resend on web and mobile. Resending rotates the private
 Local restored development defaults to console email. Explicit `LOCAL_RESTORE_LIVE_EMAIL=True` uses the configured Mailgun backend; the developer has enabled it in the ignored local `.env`. Stripe remains in test mode. PDF delivery is always queued in Celery, including live local email; local development needs a worker attached to its isolated local queue. A broker outage leaves signed records saved and pending for retry. To run `restore_local_backup`, temporarily set `LOCAL_RESTORE_LIVE_EMAIL=False` for that command.
 
 A temporary signing tunnel can use `LOCAL_ENDORSEMENT_PUBLIC_URL` and the exact origin in `LOCAL_RESTORE_CSRF_TRUSTED_ORIGINS`. The current local gateway allows only private instructor-signing routes and static assets. No tunnel bearer link is committed to the repository.
+
+## Temporary Admin deletion during testing
+
+Use **Admin → Signature → Endorsement Testing → Allow Endorsement Deletion**. This checkbox defaults to off in every database, including production, and takes effect immediately after Save. No environment change or server restart is required. Only active superusers can view or change it; Admin records who changed it and when. Turn it off when testing ends. Training and endorsements remain available to all signed-in users; this control only affects Admin deletion.
+
+When enabled, active superusers can use Delete on an endorsement or the confirmed Delete Selected action. Related delivery and invalidation records are deleted together. Signed content remains read-only, other staff cannot delete endorsements, and the public Training pages continue to use corrections/invalidation. Existing protected replacement relationships still apply when deleting only part of a correction chain. Deletion is permanent and does not retract PDFs already emailed or downloaded.
+
+## Live form preview
+
+The web form displays its complete unsigned wording immediately, using bracketed field labels for missing values. Django replaces those placeholders with cleaned entries as fields are filled; unknown dates show placeholders rather than fabricated expiration dates. Instructor credentials are previewed separately from the certification body. Validation and signable wording remain separate: incomplete draft text cannot create an invitation or become a signed snapshot. Completed previews use the exact wording sent for instructor review.
