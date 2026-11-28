@@ -25,7 +25,7 @@ HEADERS = ['date', 'aircraft', 'registration', 'route', 'duration',
            'instrument', 'approaches', 'day landing', 'night landing',
            'simulated instrument', 'instructor', 'dual', 'solo', 'simulator', 'remarks']
 DEVICE_HEADERS = ['device type', 'device id', 'atd type', 'instrument credit eligible']
-OPTIONAL_HEADERS = DEVICE_HEADERS + ['launch method', 'holding', 'approach types', 'night full stop']
+OPTIONAL_HEADERS = DEVICE_HEADERS + ['launch method', 'holding', 'approach types', 'night full stops']
 ALIASES = {'type': 'aircraft', 'aircraft type': 'aircraft', 'reg': 'registration',
            'pic': 'pilot in command', 'sic': 'second in command', 'xc': 'cross country',
            'x country': 'cross country', 'ifr': 'instrument', 'appr': 'approaches',
@@ -152,10 +152,8 @@ def parse_csv(content):
                     'simulated_instrument': number(raw[13]), 'remarks': raw[18],
                 }
                 extra = dict(zip(normalized[len(HEADERS):], raw[len(HEADERS):])) if extended else {}
-                stop = extra.get('night full stop', '').strip().lower()
-                if stop not in ('','yes','no','true','false','1','0'):
-                    raise CSVValidationError('Night full stop: Use Yes or No.')
-                values['night_landings_full_stop'] = None if not stop else stop in ('yes','true','1')
+                stop = extra.get('night full stops', '').strip()
+                values['night_full_stop_count'] = number(stop, integer=True) if stop else None
                 selection_errors = role_hour_errors(raw, values['duration'])
                 if selection_errors:
                     field, message = next(iter(selection_errors.items()))
@@ -210,8 +208,8 @@ def parse_csv(content):
                 from .flight_rules import flight_errors
                 form_errors = flight_errors(values)
                 if form_errors:
-                    if 'night_landings_full_stop' in form_errors:
-                        raise CSVValidationError('Night full stop: ' + form_errors['night_landings_full_stop'])
+                    if 'night_full_stop_count' in form_errors:
+                        raise CSVValidationError('Night full stops: ' + form_errors['night_full_stop_count'])
                     if 'night' in form_errors:
                         raise CSVValidationError('Night: ' + form_errors['night'])
                     raise CSVValidationError('; '.join(form_errors.values()))

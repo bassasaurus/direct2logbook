@@ -1,0 +1,138 @@
+/* Server-rendered wording/expiry; the browser only renders fields and feedback. */
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.querySelector('form[data-catalog-preview]');
+  if (!form) return;
+  const catalog = JSON.parse(document.getElementById('endorsement-catalog').textContent).catalog;
+  const specific = document.getElementById('endorsement-specific-fields');
+  const testField=document.getElementById('endorsement-test-field');
+  const qualificationField=document.getElementById('endorsement-instructor-qualification');
+  const button = form.querySelector('button[type="submit"]');
+  let timer, controller, generation = 0;
+  const entry = () => catalog.find(row => row.kind === form.elements.kind.value);
+  const mark = (control, required, visible=true) => {
+    control.required = required && visible;
+    control.closest('.col-12')?.toggleAttribute('hidden', !visible);
+  };
+  function fields(preserve=false) {
+    const row = entry();
+    if (!row) return;
+    document.getElementById('endorsement-title').textContent=row.label;
+    document.title=`D-> | ${row.label}`;
+    const breadcrumb=document.getElementById('breadcrumb-current-title');
+    if(breadcrumb)breadcrumb.textContent=row.label;
+    document.getElementById('endorsement-designator').textContent=row.faa_designator;
+    document.querySelectorAll('[data-endorsement-kind]').forEach(link=>{
+      if(link.dataset.endorsementKind===row.kind)link.setAttribute('aria-current','true');else link.removeAttribute('aria-current');
+    });
+    const current = preserve ? Object.fromEntries(new FormData(form)) : {};
+    specific.querySelectorAll('input').forEach(input=>input._flatpickr?.destroy());
+    specific.replaceChildren();testField.replaceChildren();testField.hidden=true;qualificationField.replaceChildren();
+    for (const spec of row.fields) {
+      if(spec.hidden) {
+        const input=document.createElement('input');input.type='hidden';input.name=spec.name;
+        input.value=current[spec.name] || spec.initial || '';specific.append(input);continue;
+      }
+      const container = document.createElement('div'); container.className = 'col-12 col-md-6';
+      const label = document.createElement('label'); label.htmlFor = `id_${spec.name}`; label.textContent = spec.label; label.className='form-label';
+      const input = document.createElement(spec.type === 'choice' ? 'select' : spec.type === 'textarea' ? 'textarea' : 'input');
+      input.name=spec.name; input.id=label.htmlFor; input.required=spec.required;
+      input.className=spec.type==='choice' ? 'form-select' : 'form-control';
+      input.setAttribute('aria-label',spec.label);
+      if (spec.type==='choice') for(const [value,text] of [['',spec.label],...spec.choices]) { const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option); }
+      else { input.type=spec.type==='integer'?'number':'text';input.placeholder=spec.label; }
+      if(spec.min_value!=null)input.min=spec.min_value;
+      if(spec.max_value!=null)input.max=spec.max_value;
+      if(spec.max_length)input.maxLength=spec.max_length;
+      input.value=current[spec.name] || spec.initial || (spec.name==='issuer_role' ? spec.choices[0][0] : '');
+      container.append(label,input);
+      if(spec.type==='date')window.setupEndorsementCalendar?.(input);
+      if(spec.name==='issuer_role' || spec.placement==='issuer') {container.className='col-12';qualificationField.append(container);} else if(spec.placement==='test') {label.className='visually-hidden';container.className='';testField.hidden=false;testField.append(container);} else specific.append(container);
+    }
+    form.querySelector('[data-ipc-fields]').hidden=row.kind!=='IPC';
+    form.elements.category.required=row.kind==='IPC';
+    form.elements.pilot_certificate.required=row.needs_pilot_certificate;
+    const certificateLabel=row.pilot_certificate_label;
+    form.elements.pilot_certificate.placeholder=certificateLabel;
+    form.elements.pilot_certificate.setAttribute('aria-label',certificateLabel);
+    const certificateText=form.querySelector(`label[for="${form.elements.pilot_certificate.id}"]`);
+    if(certificateText)certificateText.textContent=certificateLabel;
+    form.querySelector('[data-pilot-grade]').hidden=!row.shows_pilot_grade;
+    mark(form.elements.aircraft_model,row.needs_aircraft,row.needs_aircraft);
+    for(const [name,label] of [['aircraft_model',row.aircraft_label],['completed_date',row.date_label],
+      ['instructor_name',row.signer_name_label],['instructor_certificate',row.signer_certificate_label],['instructor_email',row.signer_email_label]]) {
+      const control=form.elements[name];control.placeholder=label;control.setAttribute('aria-label',label);
+      const text=form.querySelector(`label[for="${control.id}"]`);if(text)text.textContent=label;
+    }
+    document.getElementById('endorsement-instructor-heading').textContent=row.signer_section_label;
+    if(row.endorsement_date_default && !preserve){
+      const control=form.elements.completed_date;
+      if(control._flatpickr)control._flatpickr.setDate(row.endorsement_date_default,true);else control.value=row.endorsement_date_default;
+    }
+    button.textContent='Email Instructor to Sign';
+    // A linked aircraft is a snapshot of the originating flight, not a selector.
+    form.elements.aircraft_model.readOnly=!!form.dataset.originFlight;
+    mark(form.elements.platform,['BFR','IPC'].includes(row.kind),['BFR','IPC'].includes(row.kind));
+    signerDate();
+    document.getElementById('endorsement-guidance').textContent=`${row.reference} · ${row.issuer_label}. ${row.guidance}`;
+    preview();
+  }
+  function signerDate() {
+    const needs = entry()?.needs_instructor_date || form.elements.issuer_role?.value==='flight_instructor';
+    for(const name of ['instructor_date_type','instructor_end_date']) {
+      const control=form.elements[name];
+      if(name==='instructor_end_date' && window.setEndorsementMonthRequired)window.setEndorsementMonthRequired(control,!!needs);
+      else control.required=!!needs;
+      control.parentElement.hidden=!(needs || entry()?.show_optional_signer_date);
+    }
+  }
+  async function preview() {
+    const row=entry();
+    form.elements.instructor_certificate.required=!(row?.signer_certificate_optional_for || []).includes(form.elements.issuer_role?.value);
+    for(const spec of row?.fields || []) {
+      if(spec.derived_from)form.elements[spec.name].value=spec.derived_from.values[form.elements[spec.derived_from.field]?.value] || '';
+      if(!spec.visible_when)continue;
+      const control=form.elements[spec.name];
+      const active=spec.visible_when.values.includes(form.elements[spec.visible_when.field]?.value);
+      mark(control,!!spec.required_when_visible,active);
+      if(!active)control.value='';
+      else if(control.dataset.conditionActive==='false' && !control.value)control.value=spec.initial || '';
+      control.dataset.conditionActive=String(active);
+    }
+    signerDate();
+    clearTimeout(timer); controller?.abort(); const ticket=++generation;
+    button.disabled=true;
+    timer=setTimeout(async()=> {
+      const data=Object.fromEntries(new FormData(form));
+      data.origin_flight_id=form.dataset.originFlight || null;
+      controller=new AbortController();
+      try {
+        const response=await fetch(form.dataset.catalogPreview,{method:'POST',credentials:'same-origin',signal:controller.signal,
+          headers:{'Content-Type':'application/json','X-CSRFToken':data.csrfmiddlewaretoken},body:JSON.stringify(data)});
+        if(!response.ok)throw new Error('Preview unavailable');
+        const result=await response.json();if(ticket!==generation)return;
+        const authorization=document.getElementById('endorsement-authorization');
+        authorization.textContent=result.authorization_preview?.text || '';authorization.hidden=!result.authorization_preview;
+        document.getElementById('endorsement-preview').textContent=result.preview_body || result.body || '';
+        document.getElementById('endorsement-credentials').textContent=result.preview_credentials || '';
+        form.elements.expected_body.value=result.body || '';
+        for(const control of form.elements) {
+          if(!control.name)continue;
+          const errors=result.errors[control.name];control.setCustomValidity?.(errors?.map(error=>error.message).join(' ') || '');
+          if(control.type!=='hidden')control.classList.toggle('is-invalid',!!errors);
+        }
+        const feedback=document.getElementById('endorsement-errors');
+        feedback.textContent=Object.values(result.errors).flat().map(error=>error.message).filter((value,index,all)=>all.indexOf(value)===index).join(' ');
+        button.disabled=!result.valid;
+      } catch(error) {if(error.name!=='AbortError' && ticket===generation)document.getElementById('endorsement-errors').textContent='Connect to update the preview. Your entries are still here.';}
+    },300);
+  }
+  document.querySelectorAll('[data-endorsement-kind]').forEach(link=>link.addEventListener('click',event=>{
+    if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+    event.preventDefault();form.elements.kind.value=link.dataset.endorsementKind;fields(false);window.history.replaceState(null,'',link.href);document.getElementById('endorsement-title').focus();
+  }));
+  form.elements.kind.addEventListener('change',()=>fields(false));
+  form.addEventListener('input',preview);form.addEventListener('change',preview);
+  if(window.jQuery)window.jQuery(form).on('changeDate.endorsement',preview);
+  form.addEventListener('submit',event=>{if(button.disabled)event.preventDefault();});
+  fields(true);
+});

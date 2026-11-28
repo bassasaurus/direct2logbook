@@ -107,7 +107,7 @@ class UserOwnedRelationsFormMixin:
 
 
 class FlightForm(UserOwnedRelationsFormMixin, forms.ModelForm):
-    night_landings_full_stop = forms.BooleanField(required=False, label='Full Stop')
+    night_full_stop_count = forms.IntegerField(required=False, min_value=0, label='Night Full Stops')
     date = forms.DateField(input_formats=DATE_INPUT_FORMATS, widget=NamedDateInput(format='%b %d, %Y'))
     owned_relation_fields = ('aircraft_type', 'registration')
 
@@ -200,7 +200,7 @@ class FlightForm(UserOwnedRelationsFormMixin, forms.ModelForm):
 
     class Meta:
         model = Flight
-        exclude = ['user']
+        exclude = ['user', 'night_landings_full_stop']
         fields = '__all__'
         widgets = {
             'remarks': forms.Textarea(attrs={'rows': 3, 'maxlength': 500}),

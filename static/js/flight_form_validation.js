@@ -8,9 +8,11 @@
     if (remarks.includes(',')) separators.push('Remove commas to prevent export corruption.');
     if (remarks.includes('\t')) separators.push('Remove tabs to prevent export corruption.');
     if (separators.length) errors.remarks = separators.join(' ');
-    if (values.night_landings_full_stop) {
-      if (!(Number(values.landings_night) > 0)) errors.night_landings_full_stop = 'Enter Night landings.';
-      if (!(Number(values.night) > 0)) errors.night = 'Night time required for Full Stop.';
+    if (values.night_full_stop_count !== '' && values.night_full_stop_count != null) {
+      const count = Number(values.night_full_stop_count);
+      if (!Number.isInteger(count) || count < 0) errors.night_full_stop_count = 'Use a whole number of zero or more.';
+      else if (count > Number(values.landings_night || 0)) errors.night_full_stop_count = 'Full stops cannot exceed Night landings.';
+      if (count > 0 && !(Number(values.night) > 0)) errors.night = 'Night time required for Full Stops.';
     }
     if (String(values.duration == null ? '' : values.duration).trim() && Number.isFinite(Number(values.duration)) && Number(values.duration) >= 0 && Number.isFinite(Number(values.night)) && Number(values.night) > Number(values.duration))
       errors.night = 'Night cannot exceed Duration.';

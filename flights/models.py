@@ -209,18 +209,18 @@ class Regs(models.Model):
         return title
 
 
-class Endorsement(models.Model):
+class AircraftAttributeTotal(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
-    endorsement = models.CharField(max_length=30, default='')
+    attribute = models.CharField(max_length=30, default='')
     total = models.DecimalField(
         decimal_places=1, max_digits=6, db_index=True, null=True, blank=True, default=0)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['user', 'endorsement'], name='endorsement_user_kind_unique')]
+        constraints = [models.UniqueConstraint(fields=['user', 'attribute'], name='aircraft_attribute_user_kind_unique')]
         ordering = ['user', '-total']
 
     def __str__(self):
-        title = str(self.endorsement) + ' ' + str(self.total)
+        title = str(self.attribute) + ' ' + str(self.total)
         return title
 
 
@@ -361,6 +361,7 @@ class Flight(models.Model):
     hold = models.BooleanField(
         default=False, blank=True, verbose_name="Hold")
     intercepting_tracking = models.BooleanField(default=False, blank=True, verbose_name="Intercepting and Tracking")
+    night_full_stop_count = models.PositiveIntegerField(null=True, blank=True, default=None, verbose_name='Night Full Stops')
     night_landings_full_stop = models.BooleanField(null=True, blank=True, default=None)
     route_airport_choices = models.JSONField(default=dict, blank=True, editable=False)
     route_data = PickledObjectField(null=True, blank=True)
@@ -388,6 +389,7 @@ class Flight(models.Model):
             models.Index(fields=['route', 'date', 'duration']),
         ]
         constraints = [
+            models.CheckConstraint(condition=models.Q(night_full_stop_count__isnull=True) | models.Q(night_full_stop_count=0) | (models.Q(landings_night__isnull=False, night__isnull=False, night__gt=0, night_full_stop_count__lte=models.F('landings_night'))), name='flight_night_full_stops_valid'),
             models.CheckConstraint(condition=models.Q(simulator=True, simulator__isnull=False) | ~models.Q(route__regex=r'^\s*$'), name='flight_route_nonempty'),
             models.CheckConstraint(condition=models.Q(simulator=True, simulator__isnull=False) | models.Q(registration__isnull=False), name='flight_registration_required'),
             models.CheckConstraint(condition=models.Q(training_program__in=['', '141', '142']), name='flight_training_program_valid'),

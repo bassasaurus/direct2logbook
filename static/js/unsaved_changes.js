@@ -45,6 +45,11 @@
       });
     });
     state.form.addEventListener('reset', function () { setTimeout(update, 0); });
+    state.form.addEventListener('form-saved', function () {
+      state.initial = snapshot(state.form);
+      state.submitting = true;
+      update();
+    });
   });
   window.addEventListener('pageshow', function () {
     states.forEach(function (state) { state.submitting = false; });

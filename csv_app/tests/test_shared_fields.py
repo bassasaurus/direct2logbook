@@ -24,6 +24,15 @@ def typed_row(types='ILS: 1; LPV: 1', holding='Yes', **changes):
 
 
 class SharedCSVFieldParsingTests(SimpleTestCase):
+    def test_exact_full_stop_count_round_trips_without_inflating_night_landings(self):
+        values = typed_row(**{'8':'.5','12':'3'}) + ['1']
+        parsed,_ = parse_csv(content([values]))
+        self.assertEqual(parsed[0]['landings_night'],3)
+        self.assertEqual(parsed[0]['night_full_stop_count'],1)
+        for value in ('4','-1','1.5','Yes'):
+            with self.subTest(value=value), self.assertRaises(CSVValidationError):
+                parse_csv(content([values[:-1]+[value]]))
+
     def test_holding_accepts_booleans_and_counts(self):
         for value, expected in [('Yes',True),('2',True),('true',True),('No',False),('0',False),('',False)]:
             with self.subTest(value=value):
@@ -85,6 +94,20 @@ class SharedCSVFieldImportTests(TestCase):
         self.aircraft,self.tail=seed_records(self.user)
         self.request=SimpleNamespace(user=self.user)
         self.client.force_login(self.user)
+
+    def test_exact_night_full_stop_count_survives_import_export_and_currency(self):
+        from home.passenger_currency import passenger_currency
+        values = typed_row(**{'8':'.5','12':'3'}) + ['1']
+        csv_import.run(self.request,content([values]))
+        flight=Flight.objects.get(user=self.user)
+        self.assertEqual((flight.landings_night,flight.night_full_stop_count),(3,1))
+        snapshot=passenger_currency(self.user,today=flight.date)['categories'][0]
+        self.assertEqual(snapshot['night']['count'],1)
+        self.assertFalse(snapshot['night']['current'])
+        exported=self.client.get(reverse('csv_download')).content.decode()
+        parsed,_=parse_csv(exported)
+        self.assertEqual(parsed[0]['night_full_stop_count'],1)
+        self.assertEqual(parsed[0]['landings_night'],3)
 
     def test_typed_approaches_and_holding_round_trip_without_loss(self):
         csv_import.run(self.request,content([typed_row()]))

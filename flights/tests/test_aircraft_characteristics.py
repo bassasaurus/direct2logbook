@@ -143,7 +143,7 @@ class AircraftCharacteristicsTests(TestCase):
 
     def test_retired_simple_metadata_and_hours_survive_normal_aircraft_edits(self):
         from types import SimpleNamespace
-        from flights.models import Endorsement, Total
+        from flights.models import AircraftAttributeTotal, Total
         aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172', aircraft_category='A',
             aircraft_class='SEL', piston=True, small=True, simple=True)
         tail = TailNumber.objects.create(user=self.user, aircraft=aircraft, registration='NLEGACY', is_91=True)
@@ -158,13 +158,13 @@ class AircraftCharacteristicsTests(TestCase):
             context={'request': SimpleNamespace(user=self.user)})
         self.assertTrue(serializer.is_valid(), serializer.errors)
         self.assertTrue(serializer.save().simple)
-        self.assertEqual(Endorsement.objects.get(user=self.user, endorsement='Simple').total, Decimal('1.3'))
+        self.assertEqual(AircraftAttributeTotal.objects.get(user=self.user, attribute='Simple').total, Decimal('1.3'))
         self.assertEqual(Total.objects.get(user=self.user, total='ASEL').total_time, Decimal('1.3'))
         from home.views import HomeView
         view = HomeView()
         view.request = SimpleNamespace(user=self.user)
         context = view.get_context_data()
-        self.assertFalse(context['endorsements'].filter(endorsement='Simple').exists())
+        self.assertFalse(context['aircraft_attributes'].filter(attribute='Simple').exists())
 
 
 class AircraftWakeMigrationTests(TransactionTestCase):

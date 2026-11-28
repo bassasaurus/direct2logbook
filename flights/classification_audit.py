@@ -12,7 +12,7 @@ import json
 from django.core.serializers.json import DjangoJSONEncoder
 from django.utils import timezone
 
-from flights.models import Aircraft, Endorsement, Flight, Imported, Power, Regs, Stat, TailNumber, Total, Weight
+from flights.models import Aircraft, AircraftAttributeTotal, Flight, Imported, Power, Regs, Stat, TailNumber, Total, Weight
 from flights.aircraft_classification import CLASSES_BY_CATEGORY, SUMMARY_CLASSIFICATIONS
 
 
@@ -70,7 +70,7 @@ def classification_baseline(database='default', user_id=None, as_of=None):
     """
     as_of = as_of or timezone.localdate()
     sources, snapshots = {}, {}
-    for model in (Aircraft, TailNumber, Flight, Imported, Total, Stat, Power, Regs, Weight, Endorsement):
+    for model in (Aircraft, TailNumber, Flight, Imported, Total, Stat, Power, Regs, Weight, AircraftAttributeTotal):
         rows = model.objects.using(database).order_by('pk')
         if user_id is not None:
             rows = rows.filter(user_id=user_id)
@@ -192,9 +192,9 @@ def classification_baseline(database='default', user_id=None, as_of=None):
         'comparison_policy': {'null_numeric_equals_zero': True, 'imported_balances_in_rolling_windows': False,
                               'simulator_time_in_flight_totals': False, 'cutoff_inclusive': True},
         'snapshots': snapshots, 'aircraft': aircraft_reports, 'users': owner_reports,
-        'stored_summaries': {name: sources[name] for name in ('Total', 'Stat', 'Power', 'Regs', 'Weight', 'Endorsement')},
+        'stored_summaries': {name: sources[name] for name in ('Total', 'Stat', 'Power', 'Regs', 'Weight', 'AircraftAttributeTotal')},
         'issues': issues,
         'finding_counts': dict(Counter(finding for row in aircraft_reports for finding in row['findings'])),
         'issue_counts': dict(Counter(issue['kind'] for issue in issues)),
-        'coverage': {'reconciled': ['Total', 'Stat'], 'snapshot_only': ['Power', 'Regs', 'Weight', 'Endorsement'],
+        'coverage': {'reconciled': ['Total', 'Stat'], 'snapshot_only': ['Power', 'Regs', 'Weight', 'AircraftAttributeTotal'],
                      'flight_fingerprint': 'Listed fields only; excludes remarks, map caches and error messages.'}}

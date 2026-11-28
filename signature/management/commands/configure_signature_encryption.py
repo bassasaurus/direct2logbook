@@ -34,6 +34,11 @@ class Command(BaseCommand):
                     cursor.execute("SELECT EXISTS (SELECT 1 FROM signature_signature WHERE encrypted_data <> '')")
                     if cursor.fetchone()[0]:
                         raise CommandError('Encrypted signatures exist. Restore their original key; no key was created.')
+            for table in ('signature_signedendorsement', 'signature_endorsement'):
+                if table in tables:
+                    cursor.execute(f"SELECT EXISTS (SELECT 1 FROM {table} WHERE encrypted_data <> '')")
+                    if cursor.fetchone()[0]:
+                        raise CommandError('Encrypted endorsements exist. Restore their original key; no key was created.')
         directory = Path.home() / '.config' / 'direct2logbook'
         if directory.is_symlink():
             raise CommandError('The signature key directory must not be a symbolic link.')

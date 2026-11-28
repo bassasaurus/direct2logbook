@@ -34,7 +34,7 @@ def _configuration():
             and settings.EMAIL_BACKEND == 'django.core.mail.backends.console.EmailBackend'
             and settings.STRIPE_SECRET_KEY.startswith('sk_test_')
             and settings.STRIPE_PUBLISHABLE_KEY.startswith('pk_test_')):
-        raise BackupError('restore_local_backup is local-only. Activate logbook.settings_local_restore before using this command.')
+        raise BackupError('restore_local_backup is local-only. Activate logbook.settings_local_restore and set LOCAL_RESTORE_LIVE_EMAIL=False while running this command.')
     # Revalidate the connection even if another settings module copied the flag.
     if database.get('ENGINE') != 'django.db.backends.postgresql' or database.get('HOST') not in ('localhost', '127.0.0.1', '::1'):
         raise BackupError('The restore destination must be a loopback PostgreSQL server.')

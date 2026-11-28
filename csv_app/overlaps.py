@@ -63,7 +63,7 @@ def possible_overlaps(batch, user):
             'hold': flight.hold or any(item.hold for item in flight.holding_set.all()),
             'approach_details': [{'approach_type':a.approach_type,'number':a.number} for a in flight.approach_set.all() if a.number]}
         row.update({name: getattr(flight, name) for name in ('pilot_in_command','second_in_command','solo','dual','instructor','cross_country')})
-        row['night_landings_full_stop'] = flight.night_landings_full_stop
+        row['night_full_stop_count'] = flight.night_full_stop_count
         grouped[signature(row)].append(row)
     results = []
     for line, row in zip(lines, typed):

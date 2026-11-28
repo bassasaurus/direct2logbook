@@ -15,7 +15,7 @@ PAGE_SIZE = 20
 NUMERIC = set(range(4, 18))
 COUNTS = {10, 11, 12}
 MODEL_FIELDS = {'night': 'night', 'instrument': 'instrument', 'simulated_instrument': 'simulated instrument',
-                'landings_day': 'day landing', 'landings_night': 'night landing',
+                'landings_day': 'day landing', 'landings_night': 'night landing', 'night_full_stop_count':'night full stops',
                 'launch_method': 'launch method', 'duration': 'duration'}
 
 

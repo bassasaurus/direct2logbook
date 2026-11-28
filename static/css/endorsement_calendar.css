@@ -1,0 +1,22 @@
+.endorsement-calendar {
+  background: var(--bs-body-bg, #fff); color: var(--bs-body-color, #212529);
+  border: 1px solid var(--bs-border-color, #dee2e6); border-radius: .75rem;
+  box-shadow: 0 .5rem 1.5rem rgba(0,0,0,.15); padding: .5rem 0;
+  font-family: inherit; font-size: .9rem;
+}
+.endorsement-calendar :is(.flatpickr-month,.flatpickr-weekday,.flatpickr-day,.flatpickr-current-month input.cur-year,.flatpickr-monthDropdown-months) {
+  background: transparent; color: inherit; fill: currentColor;
+}
+.endorsement-calendar .flatpickr-monthDropdown-months option { background: var(--bs-body-bg, #fff); color: var(--bs-body-color, #212529); }
+.endorsement-calendar :is(.flatpickr-prev-month,.flatpickr-next-month) { color: inherit; fill: currentColor; }
+.endorsement-calendar .flatpickr-day:hover { background: var(--bs-secondary-bg, #e9ecef); border-color: transparent; }
+.endorsement-calendar .flatpickr-day.selected { background: #2865bd; border-color: #2865bd; color: #fff; }
+.endorsement-calendar .flatpickr-day.today { border-color: #2865bd; }
+.endorsement-calendar :is(.flatpickr-disabled,.prevMonthDay,.nextMonthDay) { color: var(--bs-secondary-color, #6c757d); opacity: .45; }
+.endorsement-month-picker { position: relative; }
+.endorsement-month-popup { position: absolute; top: 100%; left: 0; z-index: 1050; width: 19rem; max-width: 100%; padding: .75rem; background: var(--bs-body-bg, #fff); color: var(--bs-body-color, #212529); border: 1px solid var(--bs-border-color, #dee2e6); border-radius: .5rem; box-shadow: 0 .5rem 1.5rem rgba(0,0,0,.15); }
+.endorsement-month-year { display: grid; grid-template-columns: 2.75rem minmax(0,1fr) 2.75rem; gap: .5rem; align-items: center; margin-bottom: .5rem; }
+.endorsement-month-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .25rem; }
+.endorsement-month-grid button { min-height: 2.75rem; }
+.endorsement-month-grid .is-current-month { box-shadow: inset 0 0 0 1px var(--bs-border-color, #dee2e6); }
+.endorsement-month-grid button[aria-pressed="true"] { background: #2865bd; color: #fff; border-radius: .25rem; }

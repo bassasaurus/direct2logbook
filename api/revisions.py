@@ -15,6 +15,8 @@ def flight_revision(flight):
     values = {name: getattr(flight, name) for name in names}
     if flight.night_landings_full_stop is not None:
         values['night_landings_full_stop'] = flight.night_landings_full_stop
+    if flight.night_full_stop_count is not None:
+        values['night_full_stop_count'] = flight.night_full_stop_count
     # Empty new metadata must not invalidate revisions queued by older clients.
     for name in ('device_type', 'device_id', 'atd_type', 'instrument_credit_eligible', 'launch_method', 'intercepting_tracking', 'training_program'):
         if getattr(flight, name, ''):

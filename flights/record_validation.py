@@ -26,12 +26,17 @@ def fields_changed(values, instance, normalize=lambda value: value):
 
 def validate_flight(data, instance):
     errors = {}
-    landing = effective_values(data, instance, ('night_landings_full_stop', 'landings_night', 'night'))
-    if landing['night_landings_full_stop']:
-        if not (landing['landings_night'] or 0) > 0:
-            errors['night_landings_full_stop'] = 'Enter Night landings.'
-        if not (landing['night'] or 0) > 0:
-            errors['night'] = 'Night time required for Full Stop.'
+    landing = effective_values(data, instance, ('night_full_stop_count', 'landings_night', 'night'))
+    count = landing['night_full_stop_count']
+    if data.get('night_landings_full_stop') and 'night_full_stop_count' not in data:
+        errors['night_full_stop_count'] = 'Enter the number of night full stops.'
+    if count is not None:
+        if count < 0 or int(count) != count:
+            errors['night_full_stop_count'] = 'Use a whole number of zero or more.'
+        elif count > (landing['landings_night'] or 0):
+            errors['night_full_stop_count'] = 'Full stops cannot exceed Night landings.'
+        if count > 0 and not (landing['night'] or 0) > 0:
+            errors['night'] = 'Night time required for Full Stops.'
     hours = effective_values(data, instance, ('night', 'duration'))
     try:
         night = Decimal(str(hours['night'] or 0))

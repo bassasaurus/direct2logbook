@@ -1,0 +1,4 @@
+{
+  "minorWords": ["a", "an", "and", "as", "at", "but", "by", "for", "from", "if", "in", "into", "nor", "of", "on", "onto", "or", "over", "per", "so", "than", "the", "to", "up", "via", "with", "yet"],
+  "acronyms": ["FAA", "CFI", "CFII", "MEI", "PIC", "SIC", "XC", "IFR", "VFR", "IPC", "BFR", "FIRC", "FFS", "FTD", "ATD", "BATD", "AATD", "IACRA", "CSV", "TSV", "PDF", "API", "UTC", "ICAO", "IATA", "GPS", "ILS", "LDA", "SDF", "VOR", "DME", "NDB", "RNAV", "RNP", "LPV", "LNAV", "VNAV", "CAT", "II", "III", "NVG", "NVGOs", "EFVS", "WINGS", "TSA", "FOI", "ATP", "AMEL", "ASEL", "ATC", "US", "USA", "EASA", "CASA", "D2LB", "LOA", "ID", "IDs", "OK", "HTTP", "HTTPS", "USB", "ADB", "CPU", "RAM", "DB", "IP", "URL", "SQL"]
+}

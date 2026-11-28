@@ -288,6 +288,12 @@ class FlightList(LoginRequiredMixin, ProfileNotActiveMixin, ListView):
     def get(self, request, *args, **kwargs):
         jump = request.GET.get('jump_month', '')
         self.jump_error = ''
+        index = request.GET.get('flight_index', '').strip()
+        if index:
+            target = self.get_queryset().filter(pk=int(index)).first() if index.isascii() and index.isdigit() and len(index) <= 18 else None
+            if target:
+                return redirect('flight_detail', pk=target.pk)
+            self.jump_error = 'No flights found.'
         if jump:
             try:
                 selected = date.fromisoformat(jump + '-01') if len(jump) == 7 else parse_date(jump)

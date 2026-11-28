@@ -22,7 +22,7 @@ class ContextLinkSpacingTests(SimpleTestCase):
             with self.subTest(name=name):
                 html = self.render(name)
                 self.assertLess(html.index('>Update</a>'), html.index('>Delete</a>'))
-                breadcrumb, action_row = html.split('<nav class="page-action-row"')
+                breadcrumb, action_row = html.split('aria-label="Page actions">')
                 self.assertNotIn('detail-record-actions', breadcrumb)
                 self.assertLess(action_row.index('>New Flight</a>'), action_row.index('>Update</a>'))
                 self.assertEqual(html.count('>New Flight</a>'), 1)
@@ -50,7 +50,9 @@ class ContextLinkSpacingTests(SimpleTestCase):
         self.assertEqual(html.count('>New Aircraft</a>'), 1)
         self.assertEqual(html.count('>New Tailnumber</a>'), 1)
         self.assertNotIn('>New Flight</a>', html)
-        self.assertEqual(html.count('class="page-action-divider"'), 1)
+        self.assertEqual(html.count('aria-label="Page actions"'), 1)
+        self.assertIn('card site-page-card', html)
+        self.assertNotIn('page-action-divider', html)
 
     def test_create_update_delete_pages_have_no_action_row_or_divider(self):
         for name in ('flight_create', 'aircraft_create', 'tailnumber_create', 'imported_create',
@@ -61,11 +63,14 @@ class ContextLinkSpacingTests(SimpleTestCase):
                 self.assertNotIn('aria-label="Page actions"', html)
                 self.assertNotIn('page-action-divider', html)
 
-    def test_visible_rows_have_exactly_one_divider(self):
+    def test_visible_action_rows_use_one_card_instead_of_a_divider(self):
         for name in ('home', 'flight_list', 'flight_detail', 'aircraft_detail',
                      'tailnumber_detail', 'aircraft_list', 'remarks', 'flight_by_date'):
             with self.subTest(name=name):
-                self.assertEqual(self.render(name).count('class="page-action-divider"'), 1)
+                html = self.render(name)
+                self.assertEqual(html.count('aria-label="Page actions"'), 1)
+                self.assertIn('card site-page-card', html)
+                self.assertNotIn('page-action-divider', html)
 
     def test_home_button_spelling_and_status_url(self):
         request = RequestFactory().get(reverse('home'))

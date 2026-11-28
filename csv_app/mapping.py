@@ -49,7 +49,7 @@ MATCHES.update({key(alias): name for name, aliases in {
     'instrument': ['Actual Instrument'],
     'device type': ['Training Device Type', 'Simulator Type'], 'device id': ['Training Device ID'],
     'simulator': ['Simulator / FTD'],
-    'night full stop': ['Full Stop', 'Night Full Stop Confirmed'],
+    'night full stops': ['Night Full Stops', 'Night Full Stop Count', 'NightLandingsFullStop', 'FS Night Landings'],
 }.items() for alias in aliases})
 
 
@@ -75,7 +75,7 @@ class SourceTable:
             'matchedaircrafttype': ('aircraftid', 'tailnumber'),
             'flightregistration': ('tailnumber', 'groundsimulator') if self.source_key == 'myflightbook' else ('aircraftid',), 'trainingdevicetype': ('aircraftid',),
             'trainingdeviceid': ('aircraftid',), 'atdlevel': ('aircraftid',),
-            'nightfullstopconfirmed': ('nightlandingsfullstop','fsnightlandings'),
+            'nightfullstops': ('nightlandingsfullstop','fsnightlandings'),
         }
         approach_names = tuple(name for name in lookup if re.fullmatch(r'approach[1-9]\d*', name))
         definitions.update({'structuredapproachcount': approach_names,
@@ -161,6 +161,9 @@ class SourceTable:
                 samples = self.samples(index)
                 if not samples or not all(re.fullmatch(r'[A-Za-z0-9]{2,5}', value) and re.search(r'[A-Za-z]', value) for value in samples):
                     continue  # These headings may refer to times rather than airports.
+            if (target == 'night landing' and key(header) in ('nightlandingsfullstop','fsnightlandings')
+                    and any(key(name) == 'nightlandings' for name in self.headers)):
+                continue  # Total night landings and the qualifying subset are separate values.
             if target:
                 candidates.setdefault(target, []).append(index)
         return candidates

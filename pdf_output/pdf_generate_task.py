@@ -2,7 +2,7 @@ from logbook.date_formats import display_date
 from decimal import ROUND_HALF_UP
 from xml.sax.saxutils import escape
 import logging
-from flights.models import Flight, Total, Stat, Regs, Power, Weight, Endorsement
+from flights.models import Flight, Total, Stat, Regs, Power, Weight, AircraftAttributeTotal
 from signature.models import Signature
 from urllib.parse import urlparse, unquote
 from decimal import Decimal
@@ -403,12 +403,12 @@ def _build_pdf(user):
     ]))
 
     # endorsement_table
-    endorsement_objects = Endorsement.objects.filter(user=user)
-    endorsements_that_exist = [e for e in endorsement_objects if e.total > 0.0 and e.endorsement != 'Simple']
-    endorsement_data = [[str(e.endorsement), str(e.total)]
+    attribute_objects = AircraftAttributeTotal.objects.filter(user=user)
+    endorsements_that_exist = [e for e in attribute_objects if e.total > 0.0 and e.attribute != 'Simple']
+    endorsement_data = [[str(e.attribute), str(e.total)]
                         for e in endorsements_that_exist]
-    endorsement_header = ['Endorsement', 'Total']
-    endorsement_data.insert(0, endorsement_header)
+    attribute_header = ['Aircraft Attribute', 'Total']
+    endorsement_data.insert(0, attribute_header)
     endorsement_table = Table(endorsement_data, hAlign='LEFT')
     endorsement_table.setStyle(TableStyle([
         ('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 10),
@@ -492,6 +492,8 @@ def _build_pdf(user):
     logbook_rows = []
     for f in flight_objects:
         date_str = display_date(f.date)
+        if getattr(f, 'pk', None) is not None:
+            date_str = Paragraph(f'<font size="8" color="#64748b">{f.pk}</font><br/>{escape(date_str)}', approach_style)
         approach_lines = [escape(f'{approach.approach_type or "Unspecified"} × {approach.number}')
                           for approach in f.approach_set.all()]
         appr = Paragraph('<br/>'.join(approach_lines), approach_style) if approach_lines else ''
@@ -578,6 +580,7 @@ def _build_pdf(user):
     for col in numeric_cols:
         total_width_row[col] = display_cell(sum((row[col] for row in logbook_rows), Decimal('0')), col)
     natural_widths = [None] * len(logbook_header)
+    natural_widths[0] = 90
     natural_widths[10] = 100
     # Running totals can have more digits than an individual flight.
     proto_table = Table(all_data + [total_width_row], colWidths=natural_widths, repeatRows=1, hAlign='LEFT')

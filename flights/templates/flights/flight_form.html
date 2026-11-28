@@ -116,7 +116,8 @@
 <div class="mb-3 col-12 col-md-6">
   <label class="form-label" for="id_landings_night">Night landings</label>
   {{ form.landings_night.errors }}
-  <div class="d-flex flex-wrap align-items-center gap-2"><div style="flex:1 1 9rem;min-width:5rem">{{ form.landings_night|attr:"placeholder:#"|add_class:"form-control" }}</div><div class="form-check mb-0" style="flex:0 0 auto;white-space:nowrap">{{ form.night_landings_full_stop|add_class:"form-check-input" }}<label class="form-check-label" for="id_night_landings_full_stop">Full Stop</label></div></div>{{ form.night_landings_full_stop.errors }}
+  <div class="d-flex flex-wrap align-items-center gap-2"><div style="flex:1 1 9rem;min-width:5rem">{{ form.landings_night|attr:"placeholder:#"|add_class:"form-control" }}</div><div style="flex:1 1 9rem;min-width:5rem">{{ form.night_full_stop_count|attr:"placeholder:Full Stops #"|attr:"aria-label:Night Full Stops"|add_class:"form-control" }}</div></div>{{ form.night_full_stop_count.errors }}
+  {% if form.instance.night_landings_full_stop and form.instance.night_full_stop_count == None %}<small>Confirm the full-stop count to include these landings in night currency.</small>{% endif %}
 
 </div>
 </div></fieldset>

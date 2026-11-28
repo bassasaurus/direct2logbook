@@ -1,5 +1,5 @@
 from flights.queryset_helpers import is_user_deletion
-from flights.models import Flight, TailNumber, Aircraft, Imported, Endorsement, Regs, Power, Weight
+from flights.models import Flight, TailNumber, Aircraft, Imported, AircraftAttributeTotal, Regs, Power, Weight
 from django.db.models.signals import post_save, post_delete
 from django.db import transaction
 from django.db.models import Q, Sum
@@ -137,65 +137,65 @@ def endorsement_update(sender, instance, dispatch_uid="endorsement_update", **kw
 
     if not flight.filter(simple_query) and not imported.filter(simple_query):
         try:
-            simple = Endorsement.objects.get(user=user, endorsement="Simple")
+            simple = AircraftAttributeTotal.objects.get(user=user, attribute="Simple")
             simple.delete()
 
         except ObjectDoesNotExist:
             pass
 
     else:
-        simple = Endorsement.objects.get_or_create(user=user, endorsement="Simple")[0]
+        simple = AircraftAttributeTotal.objects.get_or_create(user=user, attribute="Simple")[0]
         simple.total = avoid_none(flight.filter(simple_query), 'duration') + avoid_none(imported.filter(simple_query), 'total_time')
         simple.save()
 
     if not flight.filter(compleks_query) and not imported.filter(compleks_query):
         try:
-            compleks = Endorsement.objects.get(user=user, endorsement="Complex")
+            compleks = AircraftAttributeTotal.objects.get(user=user, attribute="Complex")
             compleks.delete()
 
         except ObjectDoesNotExist:
             pass
 
     else:
-        compleks = Endorsement.objects.get_or_create(user=user, endorsement="Complex")[0]
+        compleks = AircraftAttributeTotal.objects.get_or_create(user=user, attribute="Complex")[0]
         compleks.total = avoid_none(flight.filter(compleks_query), 'duration') + avoid_none(imported.filter(compleks_query), 'total_time')
         compleks.save()
 
     if not flight.filter(high_performance_query) and not imported.filter(high_performance_query):
         try:
-            high_performance = Endorsement.objects.get(user=user, endorsement="High Performance")
+            high_performance = AircraftAttributeTotal.objects.get(user=user, attribute="High Performance")
             high_performance.delete()
 
         except ObjectDoesNotExist:
             pass
 
     else:
-        high_performance = Endorsement.objects.get_or_create(user=user, endorsement="High Performance")[0]
+        high_performance = AircraftAttributeTotal.objects.get_or_create(user=user, attribute="High Performance")[0]
         high_performance.total = avoid_none(flight.filter(high_performance_query), 'duration') + avoid_none(imported.filter(high_performance_query), 'total_time')
         high_performance.save()
 
     if not flight.filter(tailwheel_query) and not imported.filter(tailwheel_query):
         try:
-            tailwheel = Endorsement.objects.get(user=user, endorsement="Tailwheel")
+            tailwheel = AircraftAttributeTotal.objects.get(user=user, attribute="Tailwheel")
             tailwheel.delete()
 
         except ObjectDoesNotExist:
             pass
 
     else:
-        tailwheel = Endorsement.objects.get_or_create(user=user, endorsement="Tailwheel")[0]
+        tailwheel = AircraftAttributeTotal.objects.get_or_create(user=user, attribute="Tailwheel")[0]
         tailwheel.total = avoid_none(flight.filter(tailwheel_query), 'duration') + avoid_none(imported.filter(tailwheel_query), 'total_time')
         tailwheel.save()
 
     if not flight.filter(type_rating_query) and not imported.filter(type_rating_query):
         try:
-            type_rating = Endorsement.objects.get(user=user, endorsement="Type Rating")
+            type_rating = AircraftAttributeTotal.objects.get(user=user, attribute="Type Rating")
             type_rating.delete()
 
         except ObjectDoesNotExist:
             pass
 
     else:
-        type_rating = Endorsement.objects.get_or_create(user=user, endorsement="Type Rating")[0]
+        type_rating = AircraftAttributeTotal.objects.get_or_create(user=user, attribute="Type Rating")[0]
         type_rating.total = avoid_none(flight.filter(type_rating_query), 'duration') + avoid_none(imported.filter(type_rating_query), 'total_time')
         type_rating.save()

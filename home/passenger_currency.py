@@ -14,17 +14,16 @@ def landing_status(rows, *, night=False, today=None):
     recorded = rows.exclude(simulator=True).filter(date__lte=today)
     rows = recorded.filter(date__gte=today - timedelta(days=90))
     if night:
-        rows = rows.filter(night_landings_full_stop=True)
-        totals = rows.aggregate(night=Sum('landings_night'))
+        totals = rows.aggregate(night=Sum('night_full_stop_count'))
         count = totals['night'] or 0
-        date_rows = recorded.filter(night_landings_full_stop=True, landings_night__gt=0)
+        date_rows = recorded.filter(night_full_stop_count__gt=0)
     else:
         totals = rows.aggregate(day=Sum('landings_day'), night=Sum('landings_night'))
         count = (totals['day'] or 0) + (totals['night'] or 0)
         date_rows = recorded.filter(Q(landings_day__gt=0) | Q(landings_night__gt=0))
     dates = []
-    for row in date_rows.order_by('-date', '-pk').values('date', 'landings_day', 'landings_night').iterator():
-        quantity = (row['landings_night'] or 0) + (0 if night else row['landings_day'] or 0)
+    for row in date_rows.order_by('-date', '-pk').values('date', 'landings_day', 'landings_night', 'night_full_stop_count').iterator():
+        quantity = (row['night_full_stop_count'] or 0) if night else (row['landings_night'] or 0) + (row['landings_day'] or 0)
         dates.extend([row['date']] * min(quantity, 3 - len(dates)))
         if len(dates) == 3:
             break

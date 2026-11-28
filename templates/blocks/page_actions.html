@@ -1,5 +1,5 @@
 {% if show_page_actions %}
-<nav class="page-action-row" aria-label="Page actions">
+<section class="card site-page-card mb-3"><div class="card-body p-3"><nav class="page-action-row mb-0" aria-label="Page actions">
   <span class="context-navigation-links">
     {% if aircraft_actions %}
     <a href="{% url 'aircraft_create' %}">New Aircraft</a>
@@ -8,7 +8,8 @@
     <a href="{% url 'flight_create' %}">New Flight</a>
     {% endif %}
     {% if show_remarks_action %}
-    <span class="context-navigation-item"><span aria-hidden="true">|</span><a href="{% url 'remarks' %}">Show all remarks</a></span>
+    <span class="context-navigation-item"><span aria-hidden="true">|</span><a href="{% url 'remarks' %}">View All Remarks</a></span>
+    <span class="context-navigation-item"><span aria-hidden="true">|</span><a href="{% url 'endorsement_list' %}">View All Endorsements</a></span>
     {% endif %}
     {% if show_pdf_action %}
     <span class="context-navigation-item">
@@ -34,6 +35,5 @@
     {% if can_delete %}{% url 'tailnumber_delete' tailnumber.pk as delete_url %}{% endif %}
     {% include 'blocks/record_actions.html' %}
   {% endif %}
-</nav>
-<hr class="page-action-divider">
+</nav></div></section>
 {% endif %}

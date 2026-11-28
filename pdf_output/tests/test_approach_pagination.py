@@ -20,7 +20,7 @@ def approach_sample(row_count=40, approaches=MULTIPLE_APPROACHES, captured=None,
     for index in range(row_count):
         entries = approaches(index) if callable(approaches) else approaches
         entries = [SimpleNamespace(approach_type=code, number=count) for code, count in entries]
-        rows.append(SimpleNamespace(date=datetime.date(2026, 11, 24) - datetime.timedelta(days=index),
+        rows.append(SimpleNamespace(pk=14847+index, date=datetime.date(2026, 11, 24) - datetime.timedelta(days=index),
             aircraft_type='B737', registration=f'N{10000 + index}', route='SEA-ORD-MEM',
             duration=Decimal('1.2'), night=Decimal('0.3'), instrument=Decimal('0.2'),
             landings_day=1, landings_night=0, simulated_instrument=0, simulator=False,
@@ -86,7 +86,8 @@ class ApproachPaginationTests(SimpleTestCase):
         approach_sample(approaches=[], captured=simple_tables)
         pages = logbooks(tables)
         self.assertGreater(len(pages), len(logbooks(simple_tables)))
-        self.assertGreater(max(len(t._cellvalues) - 1 for t in logbooks(simple_tables)), 17)
+        self.assertGreater(max(len(t._cellvalues) - 1 for t in logbooks(simple_tables)),
+                           max(len(t._cellvalues) - 1 for t in pages))
         rows = [row for table in pages for row in table._cellvalues[1:]]
         self.assertEqual([row[2] for row in rows], [f'N{10000 + i}' for i in range(40)])
         footers = [t for t in tables if t._cellvalues[0][0] == 'Current page']
@@ -113,3 +114,14 @@ class ApproachPaginationTests(SimpleTestCase):
         paragraph = logbooks(tables)[0]._cellvalues[1][10][0]
         self.assertEqual(paragraph.getPlainText(), '<b>ILS</b> × 2')
         self.assertIn('&lt;b&gt;', paragraph.text)
+
+
+    def test_flight_index_is_above_date_and_rows_still_fit_with_multiple_approaches(self):
+        tables=[]
+        result=approach_sample(3,captured=tables)
+        self.assertTrue(result.startswith(b'%PDF-'))
+        row=logbooks(tables)[0]._cellvalues[1]
+        paragraph=row[0][0]
+        self.assertIn('14847',paragraph.getPlainText())
+        self.assertIn('Nov 24, 2026',paragraph.getPlainText())
+        self.assertLess(paragraph.text.index('14847'),paragraph.text.index('Nov 24, 2026'))

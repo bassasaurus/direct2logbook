@@ -1,0 +1,42 @@
+{% load static date_display %}
+<section class="card mb-3"><div class="card-body">
+{% if finished %}
+{% if invalidation %}
+<h4>Endorsement Invalidated</h4><p>The record owner marked this endorsement invalid: {{ invalidation.reason }}. The original signed record is retained.</p>
+{% else %}
+<h4>Endorsement Signed</h4><p>The signed endorsement is saved. PDF copies will be emailed to you and the pilot. You can close this page.</p>
+{% endif %}
+{% elif unavailable %}
+<h4>Invitation Needs Review</h4><p>The linked flight or endorsement details are no longer available. Ask the pilot to send a new invitation.</p>
+{% else %}
+<h4>{{ endorsement_title }}</h4>
+<p class="small text-muted">{{ endorsement_designator }}</p>
+<p>{{ body }}</p>
+<p>{{ document.instructor_name }}{% if document.instructor_certificate %} · Certificate / Authorization {{ document.instructor_certificate }}{% endif %}{% if show_signer_date and document.instructor_end_date %}<br>{{ document.instructor_date_type }} {{ document.instructor_end_date|display_date }}{% endif %}</p>
+{% if document.details.signer_organization %}<p>{{ document.details.signer_organization }}</p>{% endif %}
+{% if document.details.signer_position %}<p>{{ document.details.signer_position }}{% if document.details.designation_expiration %}<br>Designation Expiration {{ document.details.designation_expiration|display_date }}{% endif %}</p>{% endif %}
+{% if flight %}<section class="card mb-3"><div class="card-body"><h5>Linked Training Record</h5>
+<p class="mb-1">Flight {{ flight.pk }} · {{ flight.date|display_date }} · {{ flight.aircraft_type }} · {{ flight.registration }}</p>
+<p class="mb-1">{{ flight.route }} · {{ flight.duration }} hours</p><p class="mb-0">{{ flight.remarks }}</p>
+</div></section>{% endif %}
+{% for index,record in document.supporting_records.items %}<section class="card mb-3"><div class="card-body"><h5>Supporting Training Record · {{ index }}</h5><p>{{ record.date|display_date }} · {{ record.aircraft }} · {{ record.route }} · {{ record.duration }} hours</p><p>{{ record.remarks }}</p></div></section>{% endfor %}
+{% if correction_reason %}<p>Correction: {{ correction_reason }}</p>{% endif %}
+<p class="small text-muted">Review the details before signing. If anything is incorrect, ask the pilot to cancel this invitation and send a corrected one. Access through the email link confirms possession of that link, not FAA qualifications.</p>
+{% if error %}<p class="text-danger" role="alert">{{ error }}</p>{% endif %}
+<form method="post" data-instructor-sign data-unsaved-changes>
+{% csrf_token %}{{ signature_form.media }}
+<input type="hidden" name="signed_at" value="">
+{{ signature_form.strokes }}{{ signature_form.stroke_aspect_ratio }}
+<h5>Instructor Signature</h5>
+<p class="mb-2">{{ document.instructor_name }}</p>
+{{ signature_form.signature }}
+<p class="small text-muted">Your signature is stored as encrypted data and only converted to an image when needed for display or PDF exports.</p>
+<div class="form-check my-3"><input type="checkbox" class="form-check-input" name="consent" id="instructor-consent" required><label class="form-check-label" for="instructor-consent">{{ consent_text }}</label></div>
+<p class="small text-muted">{{ responsibility }}</p>
+<button class="btn btn-primary" type="submit" data-validation-request>Sign &amp; Save Endorsement</button>
+<p class="text-danger mt-2" data-signing-error role="alert" hidden></p>
+</form>
+<script src="{% static 'js/instructor_sign.js' %}?v=async-signing-3" defer></script>
+{% endif %}
+
+</div></section>

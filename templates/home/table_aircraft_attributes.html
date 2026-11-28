@@ -1,0 +1,14 @@
+{% load flights_filters %}
+
+<table class="table custom-table">
+  <thead class="table-light">
+    <tr>
+      <th scope="row">Aircraft Attribute</th><th class="text-end">Total</th>
+    </tr>
+  </thead>
+  {% for endorsement in aircraft_attributes %}
+  <tr>
+    <td>{{ endorsement.attribute }}</td><td class="text-end">{{ endorsement.total|zero_dash }}</td>
+  </tr>
+  {% endfor %}
+</table>

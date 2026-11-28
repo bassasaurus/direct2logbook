@@ -50,13 +50,13 @@ ALIASES = {
     },
     'myflightbook': {
         'model': 'aircraft', 'totalflighttime': 'duration', 'imc': 'instrument',
-        'fsdaylandings': 'day landing', 'fsnightlandings': 'night landing',
+        'fsdaylandings': 'day landing', 'fsnightlandings': 'night landing', 'nightlandings':'night landing',
         'groundsimulator': 'simulator', 'dualreceived': 'dual',
     },
     'foreflight': {
         'aircraftid': 'registration', 'actualinstrument': 'instrument', 'dualgiven': 'instructor',
         'dualreceived': 'dual', 'simulatedflight': 'simulator', 'pilotcomments': 'remarks',
-        'daylandingsfullstop': 'day landing', 'nightlandingsfullstop': 'night landing',
+        'daylandingsfullstop': 'day landing', 'nightlandingsfullstop': 'night landing', 'nightlandings':'night landing',
     },
     'safelog': {'durationofflight':'duration', 'instrumentapproaches':'approaches'},
 }
@@ -251,7 +251,7 @@ def adapt_source(headers, records, kind, aircraft=None, ambiguous=()):
         notices.append('Approach counts and supported types are combined. Runway, airport, comments and circling details are retained in Remarks. Ambiguous types need correction.')
     full_stop_index = indexes.get('nightlandingsfullstop') if kind == 'foreflight' else indexes.get('fsnightlandings') if kind == 'myflightbook' else None
     if full_stop_index is not None:
-        derived['Night Full Stop Confirmed'] = 'night full stop'
+        derived['Night Full Stops'] = 'night full stops'
     if kind == 'myflightbook':
         if 'tailnumber' in indexes and 'groundsimulator' in indexes:
             derived['Flight Registration'] = 'registration'
@@ -277,7 +277,7 @@ def adapt_source(headers, records, kind, aircraft=None, ambiguous=()):
         get = lambda index: row[index] if index is not None else ''
         extra = {}
         if full_stop_index is not None:
-            extra['Night Full Stop Confirmed'] = 'Yes' if is_positive(get(full_stop_index)) else 'No'
+            extra['Night Full Stops'] = get(full_stop_index)
         if combine:
             extra['Complete Route'] = full_route(get(origin), get(route), get(destination))
         is_device = False

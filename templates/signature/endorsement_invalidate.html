@@ -1,0 +1,10 @@
+{% extends 'layouts/card_page.html' %}
+{% block card_content %}
+<h4>Invalidate Endorsement</h4>
+<p>{{ endorsement.get_kind_display }}</p>
+<p>This marks the endorsement invalid and retains its signed record, signature hash, and audit trail. Previously emailed copies cannot be recalled. A corrected replacement requires a new instructor signature.</p>
+<form method="post" data-unsaved-changes>{% csrf_token %}
+{{ form.as_p }}
+<div class="d-flex gap-3 align-items-center"><button type="submit" class="btn btn-danger" data-validation-request>Invalidate Endorsement</button><a href="{% url 'endorsement_detail' endorsement.pk %}">Cancel</a></div>
+</form>
+{% endblock %}

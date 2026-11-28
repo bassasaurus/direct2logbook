@@ -69,3 +69,19 @@ class SentryConfigurationTests(SimpleTestCase):
             sentry_sdk.flush()
         self.assertTrue(any(event.get('exception', {}).get('values', [{}])[-1].get('type') == 'RuntimeError'
                             for event in transport.events))
+
+
+class SigningRedactionTests(SimpleTestCase):
+    def test_signing_links_codes_and_stack_locals_are_not_reported(self):
+        from logbook.monitoring import redact_signing_event
+        event={'request':{'url':'https://direct2logbook.com/training/sign/private-token/',
+            'data':{'verification_code':'123456'},'headers':{'Referer':'private-token'}},
+            'exception':{'values':[{'stacktrace':{'frames':[{'vars':{'token':'private-token'}}]}}]},
+            'message':'Failed /training/sign/private-token/', 'extra':{'strokes':[[1,2]],'verification_code':'123456'}}
+        cleaned=redact_signing_event(event)
+        import json
+        self.assertNotIn('private-token',json.dumps(cleaned))
+        self.assertNotIn('123456',json.dumps(cleaned))
+        self.assertEqual(cleaned['request']['data'],'[redacted]')
+        self.assertEqual(cleaned['extra']['strokes'],'[redacted]')
+        self.assertIn('verification_code',event['request']['data'])  # no mutation

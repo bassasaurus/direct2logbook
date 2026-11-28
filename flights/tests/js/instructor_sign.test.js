@@ -1,0 +1,48 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const code = fs.readFileSync(path.join(__dirname,'../../../static/js/instructor_sign.js'),'utf8');
+function signing(responses=[]) {
+ const events={},calls=[],navigations=[],dispatched=[];
+ const button={disabled:false,textContent:'Sign & Save Endorsement'},feedback={hidden:true};
+ const form={dataset:{signatureValid:'false'},elements:{consent:{checked:false},strokes:{value:''},signed_at:{value:''}},
+ querySelector:selector=>selector==='[data-signing-error]'?feedback:button,
+ addEventListener:(name,fn)=>events[name]=fn,dispatchEvent:event=>dispatched.push(event.type)};
+ const document={querySelector:()=>form,addEventListener:(name,fn)=>fn()};
+ const fetch=async(url,options)=>{calls.push(options);const response=responses.shift();if(response instanceof Error)throw response;return response;};
+ vm.runInNewContext(code,{document,Date,fetch,FormData:class {},Event:class {constructor(type){this.type=type;}},window:{location:{href:'https://example.test/training/sign/private/',replace:url=>navigations.push(url)}}});
+ return {form,events,button,feedback,calls,navigations,dispatched};
+}
+const response=(data,ok=true)=>({ok,json:async()=>data});
+const submit=()=>({preventDefault(){}});
+const valid=state=>{state.form.elements.consent.checked=true;state.form.dataset.signatureValid='true';state.events.input();};
+test('instructor signing requires consent and a drawing without an email code',()=>{
+ const {form,events,button}=signing();assert.equal(button.disabled,true);
+ form.elements.consent.checked=true;events.input();assert.equal(button.disabled,true);
+ form.dataset.signatureValid='true';events['form-validation']();assert.equal(button.disabled,false);
+ form.dataset.signatureValid='false';events['form-validation']();assert.equal(button.disabled,true);
+});
+test('async save suppresses double submission and goes to a GET confirmation',async()=>{
+ const state=signing([response({signed:true})]);valid(state);
+ const pending=state.events.submit(submit());
+ assert.equal(state.button.disabled,true);state.events.input();assert.equal(state.button.disabled,true);
+ await state.events.submit(submit());await pending;
+ assert.equal(state.calls.length,1);assert.equal(state.calls[0].method,'POST');
+ assert.ok(Number.isFinite(Date.parse(state.form.elements.signed_at.value)));
+ assert.deepEqual(state.dispatched,['form-saved']);assert.equal(state.navigations.length,1);
+});
+test('a lost POST response checks the receipt before offering a retry',async()=>{
+ const state=signing([new Error('Failed to fetch'),response({signed:true})]);valid(state);
+ await state.events.submit(submit());assert.equal(state.calls[1].method,'GET');
+ assert.equal(state.navigations.length,1);assert.equal(state.feedback.hidden,true);
+});
+test('failed submission preserves the signature timestamp and enables retry',async()=>{
+ const state=signing([response({error:'Check the signature.'},false),response({signed:false}),response({signed:true})]);valid(state);
+ await state.events.submit(submit());const signedAt=state.form.elements.signed_at.value;
+ assert.equal(state.button.disabled,false);assert.equal(state.feedback.textContent,'Check the signature.');
+ assert.equal(state.feedback.hidden,false);assert.equal(state.navigations.length,0);
+ await state.events.submit(submit());assert.equal(state.form.elements.signed_at.value,signedAt);
+ assert.equal(state.navigations.length,1);
+});

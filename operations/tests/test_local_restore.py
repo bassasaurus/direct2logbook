@@ -200,7 +200,7 @@ class LocalRestoreTests(SimpleTestCase):
 class LocalSettingsTests(SimpleTestCase):
     def test_profile_forces_local_email_test_stripe_and_separate_celery_queue(self):
         root = Path(__file__).resolve().parents[2]
-        env = dict(os.environ, DJANGO_SETTINGS_MODULE='logbook.settings_local_restore', DEBUG='False',
+        env = dict(os.environ, DJANGO_SETTINGS_MODULE='logbook.settings_local_restore', DEBUG='False', LOCAL_RESTORE_LIVE_EMAIL='False',
                    DATABASE_URL='postgres://developer:secret@localhost:5432/direct2logbook',
                    LOCAL_RESTORE_DATABASE_URL='postgres://developer:secret@localhost:5432/d2l_local_settings_test',
                    STRIPE_TEST_SECRET_KEY='sk_test_local_only', STRIPE_TEST_PUBLISHABLE_KEY='pk_test_local_only')
@@ -223,6 +223,15 @@ beat=app.conf.beat_scheduler, backup=s.DB_BACKUP_REMOTE)))'''
         self.assertEqual(values['storage'], 'django.core.files.storage.FileSystemStorage')
         self.assertEqual(values['beat'], 'celery.beat.PersistentScheduler')
         self.assertEqual(values['backup'], '')
+
+    def test_live_email_is_explicitly_enabled_without_enabling_live_stripe(self):
+        root=Path(__file__).resolve().parents[2]
+        env=dict(os.environ,DJANGO_SETTINGS_MODULE='logbook.settings_local_restore',LOCAL_RESTORE_LIVE_EMAIL='True',
+            DATABASE_URL='postgres://developer:secret@localhost:5432/direct2logbook',LOCAL_RESTORE_DATABASE_URL='postgres://developer:secret@localhost:5432/d2l_local_settings_test')
+        code="import django,json;django.setup();from django.conf import settings as s;print(json.dumps([s.EMAIL_BACKEND,s.STRIPE_SECRET_KEY.startswith('sk_test_')]))"
+        result=subprocess.run([sys.executable,'-c',code],cwd=root,env=env,capture_output=True,text=True,timeout=30)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(json.loads(result.stdout.splitlines()[-1]),['anymail.backends.mailgun.EmailBackend',True])
 
 
 class LocalRestoreCommandTests(SimpleTestCase):

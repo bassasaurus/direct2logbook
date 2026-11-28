@@ -28,6 +28,26 @@ class MobileSyncTests(APITestCase):
         self.assertEqual(response.status_code, 200, response.data)
         return operation, response.data
 
+    def test_exact_full_stops_survive_sync_retry_edit_and_server_currency(self):
+        from home.passenger_currency import landing_status
+        from datetime import date
+        self.data.update(landings_night=3, night='0.5', night_full_stop_count=1)
+        operation,first=self.create()
+        self.assertEqual(first['flight']['night_full_stop_count'],1)
+        self.assertEqual(self.send(**operation).data,first)
+        flight=Flight.objects.get(pk=first['flight']['id'])
+        status=landing_status(Flight.objects.filter(pk=flight.pk),night=True,today=date(2026,11,4))
+        self.assertEqual(status['count'],1)
+        self.assertFalse(status['current'])
+        self.data['night_full_stop_count']=2
+        response=self.send(operation_id=str(uuid.uuid4()),action='update',flight_id=flight.pk,
+            base_revision=first['flight']['revision'],data=self.data)
+        self.assertEqual(response.status_code,200,response.data)
+        self.assertEqual(response.data['flight']['night_full_stop_count'],2)
+        self.assertNotEqual(response.data['flight']['revision'],first['flight']['revision'])
+        flight.refresh_from_db()
+        self.assertEqual((flight.landings_night,flight.night_full_stop_count),(3,2))
+
     def test_training_program_survives_sync_retry_and_edit(self):
         self.data.update(simulator=True, device_type='FFS', device_id='SIM-1', training_program='141', dual=True)
         operation, first = self.create()

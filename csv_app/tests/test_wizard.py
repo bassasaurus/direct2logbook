@@ -67,7 +67,7 @@ class ImportWizardTests(TestCase):
         self.assertContains(response, 'data-file-drop')
         self.assertContains(response, 'data-review-spinner')
         self.assertContains(response, 'Reading your file and matching columns…')
-        self.assertContains(response, 'Drop a CSV or TSV here, or choose a file.')
+        self.assertContains(response, 'Drop an Excel, Numbers, CSV or TSV file here, or choose a file.')
         self.assertContains(response, '/static/csv_app/js/import.js')
         self.assertContains(response, 'data-import-url="' + reverse('csv_upload') + '"')
         self.assertNotContains(response, 'LogTen')
