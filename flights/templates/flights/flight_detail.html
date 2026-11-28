@@ -7,13 +7,14 @@
 {% include "flights/airport_confirmation.html" %}
 <div class="row">
   <div class="col-12 flight-detail-action-row">
-    <div class="d-flex flex-wrap align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2 w-100">
       <a href="{% url 'flight_detail' previous_flight.pk %}" class="text-primary d-inline-flex align-items-center gap-1">
         <span class="material-icons fs-6" aria-hidden="true">chevron_left</span>Previous</a>
       <span aria-hidden="true">|</span>
       <a href="{% url 'flight_detail' next_flight.pk %}" class="text-primary d-inline-flex align-items-center gap-1">
         Next<span class="material-icons fs-6" aria-hidden="true">chevron_right</span>
       </a>
+      <a class="ms-auto" href="{% url 'endorsement_create' flight.pk %}">Add Endorsement</a>
     </div>
   </div>
 </div>
@@ -61,6 +62,10 @@
 </div>
 
 
+<section class="card mt-3"><div class="card-body"><h5>Endorsements</h5>
+<p class="small text-muted">Flight reference {{ flight.pk }}</p>
+{% for item in flight.endorsements.all %}<p class="mb-1"><a href="{% url 'endorsement_detail' item.pk %}">{{ item.get_kind_display }} — {{ item.completed_date|date:'M j, Y' }}</a></p>{% empty %}<p class="text-muted mb-0">No endorsements recorded.</p>{% endfor %}
+</div></section>
 {% include 'tablefixer.html' %}
 
 {% endblock %}

@@ -799,7 +799,7 @@ section:has(.other-reminders:not([open])) + .reminders-bottom-divider { display:
 }
 
 /* Aircraft and tailnumber forms follow the mobile card and selection layout. */
-.record-form-card { max-width: 44rem; border-radius: 12px; }
+.record-form-card { width: 100%; max-width: none; border-radius: 12px; }
 .record-form-card > .card-body { padding: 24px; }
 .mobile-record-form .form-label { display: block; font-size: 1rem; font-weight: 600; margin-bottom: 6px; }
 .mobile-record-form .form-control { min-height: 44px; border-radius: 5px; }
@@ -897,3 +897,5 @@ form fieldset.required-choice-empty { border-color: var(--bs-danger, #dc3545) !i
 
 /* Calendar popovers must stay above frozen logbook cells. */
 #ui-datepicker-div { z-index: 1060 !important; }
+
+.app-layout .site-page-card { width: 100%; max-width: none; }

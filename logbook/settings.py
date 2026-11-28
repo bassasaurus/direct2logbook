@@ -476,3 +476,7 @@ BACKGROUND_JOB_ALERT_EMAIL = config('BACKGROUND_JOB_ALERT_EMAIL', default='')
 # Monthly airport-reference refresh writes reports outside the Git checkout.
 AIRPORT_SYNC_REPORT_DIR = config(
     'AIRPORT_SYNC_REPORT_DIR', default=os.path.join(os.path.dirname(BASE_DIR), 'logs', 'airport-sync'))
+
+CELERY_BEAT_SCHEDULE = {**globals().get('CELERY_BEAT_SCHEDULE', {}),
+    'retry-endorsement-delivery': {'task': 'signature.tasks.retry_pending_endorsements', 'schedule': 600.0},
+}

@@ -66,7 +66,14 @@ def rebuild(apps, schema_editor, separate=True):
                 values['last_flown'] = max((item for item in last_dates if item), default=None)
                 Model.objects.using(using).filter(pk=row.pk).update(**values)
         for name, labels, field in (('Weight', WEIGHTS, 'weight'), ('Endorsement', ENDORSEMENTS, 'endorsement')):
-            Model = apps.get_model('flights', name)
+            try:
+                Model = apps.get_model('flights', name)
+            except LookupError:
+                if name != 'Endorsement':
+                    raise
+                # This helper is also used for rebuilding the current schema.
+                Model = apps.get_model('flights', 'AircraftAttributeTotal')
+                field = 'attribute'
             for row in Model.objects.using(using).filter(user_id=owner):
                 flag = labels.get(getattr(row, field))
                 if flag:

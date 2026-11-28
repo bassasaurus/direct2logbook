@@ -2,7 +2,7 @@ from logbook.date_formats import display_date
 from decimal import ROUND_HALF_UP
 from xml.sax.saxutils import escape
 import logging
-from flights.models import Flight, Total, Stat, Regs, Power, Weight, Endorsement
+from flights.models import Flight, Total, Stat, Regs, Power, Weight, AircraftAttributeTotal
 from signature.models import Signature
 from urllib.parse import urlparse, unquote
 from decimal import Decimal
@@ -403,12 +403,12 @@ def _build_pdf(user):
     ]))
 
     # endorsement_table
-    endorsement_objects = Endorsement.objects.filter(user=user)
-    endorsements_that_exist = [e for e in endorsement_objects if e.total > 0.0 and e.endorsement != 'Simple']
-    endorsement_data = [[str(e.endorsement), str(e.total)]
+    attribute_objects = AircraftAttributeTotal.objects.filter(user=user)
+    endorsements_that_exist = [e for e in attribute_objects if e.total > 0.0 and e.attribute != 'Simple']
+    endorsement_data = [[str(e.attribute), str(e.total)]
                         for e in endorsements_that_exist]
-    endorsement_header = ['Endorsement', 'Total']
-    endorsement_data.insert(0, endorsement_header)
+    attribute_header = ['Aircraft Attribute', 'Total']
+    endorsement_data.insert(0, attribute_header)
     endorsement_table = Table(endorsement_data, hAlign='LEFT')
     endorsement_table.setStyle(TableStyle([
         ('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 10),

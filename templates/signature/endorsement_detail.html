@@ -1,0 +1,16 @@
+{% extends 'layouts/card_page.html' %}
+{% load date_display %}
+{% block card_content %}
+<h4>{{ endorsement.get_kind_display }}</h4>
+<p class="small text-muted">Logbook reference: {% if endorsement.flight_id %}<a href="{% url 'flight_detail' endorsement.flight_id %}">Flight {{ endorsement.flight_index }}</a>{% else %}Flight {{ endorsement.flight_index }} (entry removed){% endif %}</p>
+<p>{{ signed.body }}</p>
+<p>{{ signed.document.instructor_name }} · CFI {{ signed.document.instructor_certificate }}<br>{{ signed.document.instructor_date_type }} {{ signed.document.instructor_end_date|display_date }}</p>
+<img src="{{ signature_image }}" alt="Instructor signature" class="profile-signature-image">
+<p>Signed electronically {{ signed_at|date:'M j, Y H:i' }} UTC</p>
+<p><a href="{% url 'endorsement_pdf' endorsement.pk %}">Download / Print PDF</a></p>
+<p class="small text-muted text-break">SHA-256: {{ endorsement.fingerprint }}</p>
+<h5>Copies</h5>
+{% for delivery in endorsement.deliveries.all %}<p class="mb-1">{{ delivery.get_recipient_display }}: {% if delivery.sent_at %}Email accepted {{ delivery.sent_at|date:'M j, Y H:i' }} UTC{% elif delivery.failed %}Delivery needs retry{% else %}Delivery pending{% endif %}</p>{% endfor %}
+<form method="post" action="{% url 'endorsement_resend' endorsement.pk %}" class="mt-2">{% csrf_token %}<button class="btn btn-link p-0">Retry Pending Copies</button></form>
+<p class="small text-muted mt-3">{{ responsibility }}</p>
+{% endblock %}

@@ -209,18 +209,18 @@ class Regs(models.Model):
         return title
 
 
-class Endorsement(models.Model):
+class AircraftAttributeTotal(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
-    endorsement = models.CharField(max_length=30, default='')
+    attribute = models.CharField(max_length=30, default='')
     total = models.DecimalField(
         decimal_places=1, max_digits=6, db_index=True, null=True, blank=True, default=0)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['user', 'endorsement'], name='endorsement_user_kind_unique')]
+        constraints = [models.UniqueConstraint(fields=['user', 'attribute'], name='aircraft_attribute_user_kind_unique')]
         ordering = ['user', '-total']
 
     def __str__(self):
-        title = str(self.endorsement) + ' ' + str(self.total)
+        title = str(self.attribute) + ' ' + str(self.total)
         return title
 
 

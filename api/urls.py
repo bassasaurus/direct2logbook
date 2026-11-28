@@ -18,7 +18,12 @@ from api.aircraft_sync import MobileAircraftSyncView
 from api.aircraft_flight_defaults import AircraftFlightDefaultsView
 from api.mobile_sync import MobileSessionView, MobileFlightSyncView
 
+from .mobile_endorsements import MobileEndorsementsView, MobileEndorsementPDFView, MobileEndorsementRetryView
+
 urlpatterns = [
+    path('mobile/flights/<int:flight_id>/endorsements/', MobileEndorsementsView.as_view()),
+    path('mobile/endorsements/<int:pk>/pdf/', MobileEndorsementPDFView.as_view()),
+    path('mobile/endorsements/<int:pk>/retry/', MobileEndorsementRetryView.as_view()),
     path('aircraft/<int:pk>/flight-defaults/', AircraftFlightDefaultsView.as_view(), name='aircraft_flight_defaults'),
     path('mobile/distance-preference/', DistancePreferenceView.as_view(), name='distance_preference'),
     path('mobile/reminders/preferences/', MobileRegulatoryPreferencesView.as_view(), name='mobile_regulatory_preferences'),

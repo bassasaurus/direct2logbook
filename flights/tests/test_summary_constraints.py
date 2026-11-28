@@ -9,12 +9,12 @@ from django.db import IntegrityError, connection, connections, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 
-from flights.models import Aircraft, Endorsement, Flight, Power, Regs, Stat, TailNumber, Total, Weight
+from flights.models import Aircraft, AircraftAttributeTotal, Flight, Power, Regs, Stat, TailNumber, Total, Weight
 from flights.record_integrity import summary_integrity_issues
 
 SUMMARY_KEYS = ((Stat, 'aircraft_type', 'A320'), (Total, 'total', 'All'),
                 (Power, 'role', 'PIC'), (Regs, 'reg_type', '121'),
-                (Endorsement, 'endorsement', 'Complex'), (Weight, 'weight', 'Heavy'))
+                (AircraftAttributeTotal, 'attribute', 'Complex'), (Weight, 'weight', 'Heavy'))
 
 
 class SummaryConstraintTests(TestCase):
@@ -105,3 +105,26 @@ class SummaryMigrationTests(TransactionTestCase):
         finally:
             user_model.objects.filter(pk=user.pk).delete()
             MigrationExecutor(connection).migrate(latest)
+
+
+    def test_attribute_summary_rename_preserves_ids_labels_and_hours(self):
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        before = [('flights', '0085_flight_training_program_and_more'), ('signature', '0007_signedendorsement_endorsementdelivery_and_more')]
+        executor.migrate(before)
+        old = executor.loader.project_state(before).apps
+        user_model = old.get_model('auth', 'User')
+        old_model = old.get_model('flights', 'Endorsement')
+        user = user_model.objects.create(username='attribute-rename')
+        try:
+            for label, total in [('Complex', '123.4'), ('Tailwheel', '5.6'), ('Simple', '7.8')]:
+                old_model.objects.create(user_id=user.pk, endorsement=label, total=total)
+            snapshot = list(old_model.objects.filter(user_id=user.pk).order_by('pk').values_list('pk', 'endorsement', 'total'))
+            executor = MigrationExecutor(connection)
+            executor.migrate(latest)
+            renamed = executor.loader.project_state(latest).apps.get_model('flights', 'AircraftAttributeTotal')
+            self.assertEqual(list(renamed.objects.filter(user_id=user.pk).order_by('pk').values_list('pk', 'attribute', 'total')), snapshot)
+        finally:
+            MigrationExecutor(connection).migrate(latest)
+            from django.contrib.auth import get_user_model
+            get_user_model().objects.filter(pk=user.pk).delete()

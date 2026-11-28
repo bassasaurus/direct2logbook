@@ -47,8 +47,15 @@ def summary_integrity_issues(app_registry, using):
 
     issues = []
     for name, field in (('Stat', 'aircraft_type'), ('Total', 'total'), ('Power', 'role'),
-                        ('Regs', 'reg_type'), ('Endorsement', 'endorsement'), ('Weight', 'weight')):
-        model = app_registry.get_model('flights', name)
+                        ('Regs', 'reg_type'), ('AircraftAttributeTotal', 'attribute'), ('Weight', 'weight')):
+        try:
+            model = app_registry.get_model('flights', name)
+        except LookupError:
+            if name != 'AircraftAttributeTotal':
+                raise
+            # Historical migrations run their original pre-rename registry.
+            name, field = 'Endorsement', 'endorsement'
+            model = app_registry.get_model('flights', name)
         groups = model.objects.using(using).order_by().values('user_id', field).annotate(total_rows=Count('pk')).filter(total_rows__gt=1)
         if groups.exists():
             examples = []

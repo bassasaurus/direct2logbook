@@ -7,7 +7,7 @@ from signature_pad import SignaturePadWidget
 class StrokeSignatureWidget(SignaturePadWidget):
     class Media:
         extend = False
-        js = ('js/signature_strokes.js?v=form-validity-1',)
+        js = ('js/signature_strokes.js',)
         css = {'all': ('signature_pad/css/signature_pad_widget.css',)}
 
 

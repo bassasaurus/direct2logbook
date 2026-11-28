@@ -1,7 +1,7 @@
 from pdf_output.models import PDFRequest
 from flights.models import (
     Flight, TailNumber, Aircraft, Total, Imported, Stat,
-    Regs, Weight, Endorsement, Power)
+    Regs, Weight, AircraftAttributeTotal, Power)
 from flights.views import LoginRequiredMixin
 from profile.views import ProfileNotActiveMixin
 from django.views.generic import TemplateView
@@ -169,8 +169,8 @@ class HomeView(LoginRequiredMixin, ProfileNotActiveMixin, TemplateView):  # Prof
         context['weights'] = Weight.objects.filter(
             user=user).exclude(total__lte=.1)
         context['powers'] = Power.objects.filter(user=user)
-        context['endorsements'] = Endorsement.objects.filter(
-            user=user).exclude(endorsement='Simple').exclude(total__lte=.1)
+        context['aircraft_attributes'] = AircraftAttributeTotal.objects.filter(
+            user=user).exclude(attribute='Simple').exclude(total__lte=.1)
         context['title'] = 'D-> | Home'
         context['page_title'] = "Home"
         return context

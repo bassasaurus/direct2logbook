@@ -1,0 +1,21 @@
+{% extends 'layouts/card_page.html' %}
+{% load static widget_tweaks %}
+{% block card_content %}
+<h4>Add Endorsement</h4>
+<p>Flight reference {{ flight.pk }} · {{ flight.date|date:'M j, Y' }} · {{ flight.aircraft_type }}</p>
+<form method="post" data-unsaved-changes data-endorsement data-completed="{{ completed_iso }}" data-platform="{{ platform }}">
+{% csrf_token %}{{ form.media }}{{ form.non_field_errors }}
+{{ form.submission_id }}{{ form.expected_body }}{{ form.signed_at }}{{ form.strokes }}{{ form.stroke_aspect_ratio }}
+<div class="row g-3">{% for field in form.visible_fields %}{% if field.name != 'signature' and field.name != 'consent' %}
+<div class="col-12 col-md-6"><label class="visually-hidden" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>
+{% endif %}{% endfor %}</div>
+<section class="card my-3"><div class="card-body"><h5>Review Endorsement</h5><p id="endorsement-preview" aria-live="polite">Complete the details above to review the endorsement before signing.</p><p id="endorsement-credentials" class="mb-0"></p></div></section>
+<h5>Instructor Signature</h5>{{ form.signature.errors }}{{ form.signature }}
+<p class="small text-muted">The signature is stored as encrypted data and converted to an image for display or PDF copies. A SHA-256 fingerprint records the signed content.</p>
+<div class="form-check my-3">{{ form.consent }}<label class="form-check-label" for="id_consent">{{ form.consent.label }}</label>{{ form.consent.errors }}</div>
+<p class="small text-muted">{{ responsibility }}</p>
+<button type="submit" class="btn btn-primary">Sign &amp; Save Endorsement</button>
+</form>
+<script src="{% static 'js/endorsement_capture.js' %}" defer></script>
+{% include 'flights/datepicker.html' with datepicker_id='id_instructor_end_date' %}
+{% endblock %}

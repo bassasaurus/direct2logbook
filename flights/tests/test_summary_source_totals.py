@@ -6,7 +6,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from flights.models import Aircraft, Endorsement, Flight, Imported, Power, Regs, Stat, TailNumber, Total, Weight
+from flights.models import Aircraft, AircraftAttributeTotal, Flight, Imported, Power, Regs, Stat, TailNumber, Total, Weight
 
 
 ZERO = Decimal('0')
@@ -107,7 +107,7 @@ class SummarySourceTotalsTests(TestCase):
                 expected += summed([row for row in imported if getattr(row, f'is_{summary.reg_type}')], role)
                 with self.subTest(table='Regs', rule=summary.reg_type, field=role):
                     self.assertEqual(getattr(summary, role), expected)
-        for model, mapping, label in ((Weight, WEIGHTS, 'weight'), (Endorsement, ENDORSEMENTS, 'endorsement')):
+        for model, mapping, label in ((Weight, WEIGHTS, 'weight'), (AircraftAttributeTotal, ENDORSEMENTS, 'attribute')):
             summaries = list(model.objects.filter(user=self.user))
             self.assertEqual({getattr(row, label) for row in summaries}, set(mapping))
             for summary in summaries:
@@ -145,7 +145,7 @@ class SummarySourceTotalsTests(TestCase):
         Imported.objects.filter(user=self.user).delete()
         self.assertFalse(Stat.objects.filter(user=self.user).exists())
         self.assertFalse(Weight.objects.filter(user=self.user).exists())
-        self.assertFalse(Endorsement.objects.filter(user=self.user).exists())
+        self.assertFalse(AircraftAttributeTotal.objects.filter(user=self.user).exists())
         for row in Total.objects.filter(user=self.user):
             self.assert_lifetime_and_recency(row, [], [])
         for row in Regs.objects.filter(user=self.user):
@@ -169,7 +169,7 @@ class SummarySourceTotalsTests(TestCase):
                 endorsement_update(Flight, instance)
                 power_update(Flight, instance)
             refresh_operating_rule_summaries(self.user.pk)
-        models = (Total, Stat, Regs, Power, Weight, Endorsement)
+        models = (Total, Stat, Regs, Power, Weight, AircraftAttributeTotal)
         before_sources = {model.__name__: list(model.objects.order_by('pk').values())
                           for model in (Flight, Imported)}
         foreign = {model.__name__: list(model.objects.filter(user=self.other).order_by('pk').values())
