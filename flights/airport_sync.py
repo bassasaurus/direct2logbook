@@ -10,12 +10,13 @@ from dataclasses import dataclass
 from django.db import connection, transaction
 from django.utils import timezone
 
-from flights.models import AirportCode, MapData
+from flights.models import MapData
+from flights.airport_identifiers import identifier_pairs, pack_identifiers
 
 BASE_URL = 'https://davidmegginson.github.io/ourairports-data/'
 MAX_DOWNLOAD = 50 * 1024 * 1024
 FIELDS = ('name', 'city', 'state', 'country', 'iata', 'icao', 'latitude', 'longitude',
-          'elevation', 'ourairports_id', 'ourairports_ident', 'airport_type')
+          'elevation', 'ourairports_id', 'ourairports_ident', 'airport_type', 'identifiers')
 TYPES = {'small_airport', 'medium_airport', 'large_airport', 'heliport', 'seaplane_base',
          'balloonport', 'closed', 'closed_airport'}
 
@@ -118,7 +119,7 @@ def sync_airports(records, skipped=(), *, apply=False):
                 cursor.execute('SELECT pg_try_advisory_xact_lock(%s)', [734201965])
                 if not cursor.fetchone()[0]:
                     raise ValueError('Another airport sync is running')
-        queryset = MapData.objects.order_by('pk').prefetch_related('codes')
+        queryset = MapData.objects.order_by('pk')
         if apply:
             queryset = queryset.select_for_update()
         existing = list(queryset)
@@ -126,7 +127,7 @@ def sync_airports(records, skipped=(), *, apply=False):
         by_icao, by_code = defaultdict(list), defaultdict(list)
         existing_codes = {}
         for airport in existing:
-            aliases = {(alias.code, alias.kind) for alias in airport.codes.all()}
+            aliases = identifier_pairs(airport.identifiers)
             existing_codes[airport.pk] = aliases
             icao_history = {value for value, kind in aliases if kind == 'icao'}
             if airport.icao:
@@ -140,7 +141,7 @@ def sync_airports(records, skipped=(), *, apply=False):
         report = {'applied': apply, 'checked_at': timezone.now().isoformat(), 'source_rows': len(records) + len(skipped),
                   'created': 0, 'updated': 0, 'unchanged': 0, 'aliases_added': 0,
                   'retained_missing': 0, 'skipped': list(skipped), 'changes': []}
-        updates, creates, code_updates, claimed = [], [], [], set()
+        updates, creates, claimed = [], [], set()
         for record in records:
             values = record.values
             airport = by_id.get(record.source_id)
@@ -199,25 +200,23 @@ def sync_airports(records, skipped=(), *, apply=False):
                                               'name': values['name'], 'fields': changes, 'codes_added': sorted(new_codes)})
                     for field, value in effective.items():
                         setattr(airport, field, value)
+                    airport.identifiers = pack_identifiers(existing_codes[airport.pk] | new_codes)
                     updates.append(airport)
                 else:
                     report['unchanged'] += 1
             else:
-                airport = MapData(**values)
+                airport = MapData(**values, identifiers=pack_identifiers(aliases))
                 creates.append(airport)
                 new_codes = aliases
                 report['created'] += 1
                 report['changes'].append({'action': 'create', 'source_id': record.source_id, 'name': values['name'],
                                           'fields': values, 'codes_added': sorted(new_codes)})
-            code_updates.append((airport, new_codes))
             report['aliases_added'] += len(new_codes)
         source_ids = {record.source_id for record in records}
         report['retained_missing'] = sum(airport.ourairports_id is not None and airport.ourairports_id not in source_ids for airport in existing)
         if apply:
             MapData.objects.bulk_create(creates, batch_size=500)
             MapData.objects.bulk_update(updates, FIELDS, batch_size=250)
-            AirportCode.objects.bulk_create([AirportCode(airport=airport, code=value, kind=kind)
-                                            for airport, aliases in code_updates for value, kind in aliases], batch_size=500)
         return report
 
 

@@ -12,7 +12,7 @@ from django.test import TestCase
 from flights.airport_resolution import resolve_route
 from flights.airport_sync import parse_sources, sync_airports
 from flights.management.commands.sync_airports import TrustedRedirects
-from flights.models import AirportCode, MapData
+from flights.models import MapData
 
 
 HEADERS = ['id', 'ident', 'type', 'name', 'latitude_deg', 'longitude_deg', 'elevation_ft',
@@ -57,7 +57,7 @@ class AirportSyncTests(TestCase):
         self.assertIsNone(airport.ourairports_id)
         self.assertEqual(airport.name, 'Texas Gulf Coast')
         self.assertEqual(MapData.objects.count(), 1)
-        self.assertFalse(AirportCode.objects.exists())
+        self.assertEqual(airport.identifiers, {})
 
     def test_apply_preserves_pk_and_both_faa_and_iata_codes_and_is_idempotent(self):
         airport = self.legacy()
@@ -68,7 +68,7 @@ class AirportSyncTests(TestCase):
         self.assertEqual(airport.state, 'Texas')
         self.assertEqual(report['updated'], 1)
         self.assertEqual(MapData.objects.count(), 1)
-        self.assertTrue(airport.codes.filter(code='LBX', kind='faa').exists())
+        self.assertIn('LBX', airport.identifiers['faa'])
         for code in ('LBX', 'LJN', 'KLBX'):
             self.assertEqual(resolve_route(code)[0]['airport'].pk, airport.pk)
         again = sync_airports(*parsed(airport_row()), apply=True)
@@ -121,7 +121,7 @@ class AirportSyncTests(TestCase):
 
     def test_failed_apply_rolls_back_airport_updates(self):
         airport = self.legacy()
-        with patch.object(AirportCode.objects, 'bulk_create', side_effect=RuntimeError('write failed')):
+        with patch.object(MapData.objects, 'bulk_update', side_effect=RuntimeError('write failed')):
             with self.assertRaises(RuntimeError):
                 sync_airports(*parsed(airport_row()), apply=True)
         airport.refresh_from_db()
@@ -174,5 +174,5 @@ class AirportSyncTests(TestCase):
         self.assertEqual(MapData.objects.count(), 1)
         airport.refresh_from_db()
         self.assertEqual(airport.icao, 'KNEW')
-        self.assertTrue(airport.codes.filter(code='KOLD', kind='icao').exists())
+        self.assertIn('KOLD', airport.identifiers['icao'])
         self.assertEqual(second['skipped'][0]['source_id'], 200)

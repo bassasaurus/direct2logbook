@@ -15,7 +15,7 @@ from csv_app.csv_import import csv_import, save_route_data as csv_route_data
 from csv_app.validation import HEADERS
 from flights.airport_resolution import resolve_route, map_values, warning_values
 from flights.forms import AirportConfirmationForm, FlightForm
-from flights.models import Aircraft, AirportCode, Flight, MapData, TailNumber, Total
+from flights.models import Aircraft, Flight, MapData, TailNumber, Total
 from flights.signal_error_flight import update_route_warnings
 from flights.signal_route_data import save_route_data
 from flights.signal_make_json_field import make_json_field
@@ -89,8 +89,10 @@ class AirportResolutionTests(TestCase):
         second.state = 'Alaska'
         second.airport_type = 'seaplane_base'
         second.save()
-        AirportCode.objects.create(airport=first, code='TKI', kind='faa')
-        AirportCode.objects.create(airport=second, code='TKI', kind='iata')
+        first.identifiers.setdefault('faa', []).append('TKI')
+        first.save(update_fields=['identifiers'])
+        second.identifiers.setdefault('iata', []).append('TKI')
+        second.save(update_fields=['identifiers'])
         flight = self.flight('TKI')
         form = AirportConfirmationForm(flight=flight)
         labels = dict(form.fields['airport_0'].choices)
@@ -111,7 +113,8 @@ class AirportResolutionTests(TestCase):
         airport = self.airport('OLD', '', 'Old airstrip', 'Canada')
         airport.airport_type = 'closed'
         airport.save()
-        AirportCode.objects.create(airport=airport, code='OLD', kind='local')
+        airport.identifiers.setdefault('local', []).append('OLD')
+        airport.save(update_fields=['identifiers'])
         label = airport_choice_label(airport)
         self.assertIn('Closed facility', label)
         self.assertIn('Code OLD', label)
@@ -348,11 +351,14 @@ class AirportResolutionTests(TestCase):
     def test_faa_aliases_work_in_live_validation_forms_csv_and_maps(self):
         self.lbx_us.iata = 'LJN'
         self.lbx_us.save(update_fields=['iata'])
-        AirportCode.objects.create(airport=self.lbx_us, code='LBX', kind='faa')
+        self.lbx_us.identifiers.setdefault('faa', []).append('LBX')
+        self.lbx_us.save(update_fields=['identifiers'])
         public = self.airport('', '', 'Kent State University', 'United States', 41.15, -81.42)
         private = self.airport('', '', 'Private airfield', 'United States', 28, -81)
-        AirportCode.objects.create(airport=public, code='1G3', kind='faa')
-        AirportCode.objects.create(airport=private, code='8FL6', kind='faa')
+        public.identifiers.setdefault('faa', []).append('1G3')
+        public.save(update_fields=['identifiers'])
+        private.identifiers.setdefault('faa', []).append('8FL6')
+        private.save(update_fields=['identifiers'])
         route = '1G3-8FL6-LBX-LJN-KLBX'
         expected = [public.pk, private.pk, self.lbx_us.pk, self.lbx_us.pk, self.lbx_us.pk]
         resolution = resolve_route(route)
@@ -384,7 +390,9 @@ class AirportResolutionTests(TestCase):
     def test_non_us_local_and_gps_codes_do_not_conflict_with_iata(self):
         bogota = self.airport('BOG', 'SKBO', 'Bogota', 'Colombia')
         local = self.airport('BOV', '', 'Boang', 'Papua New Guinea')
-        AirportCode.objects.create(airport=local, code='BOG', kind='local')
-        AirportCode.objects.create(airport=local, code='BOG', kind='gps')
+        local.identifiers.setdefault('local', []).append('BOG')
+        local.save(update_fields=['identifiers'])
+        local.identifiers.setdefault('gps', []).append('BOG')
+        local.save(update_fields=['identifiers'])
         self.assertEqual(resolve_route('BOG')[0]['airport'].pk, bogota.pk)
         self.assertFalse(resolve_route('BOG')[0]['needs_confirmation'])

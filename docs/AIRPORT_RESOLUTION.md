@@ -106,7 +106,7 @@ Flight saves. No tests send customer mail or call a geolocation service.
 ## External refreshes and FAA identifiers
 
 See [Airport database sync](AIRPORT_DATABASE_SYNC.md) for the preview/apply command.
-The shared lookup also searches `AirportCode` aliases, including FAA local codes
+The shared lookup also searches typed aliases in `MapData.identifiers`, including FAA local codes
 and historical identifiers preserved during refreshes. A code such as FAA `LBX`
 and IATA `LJN` can therefore identify the same airport, while `1G3` and `8FL6`
 remain valid alphanumeric FAA identifiers. Four-letter alphabetic codes continue

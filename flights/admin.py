@@ -174,9 +174,19 @@ class TailnumberAdmin(admin.ModelAdmin):
     list_filter = ('user',)
 
 class MapDataAdmin(admin.ModelAdmin):
-    list_display = ('icao', 'iata', 'name', 'city', 'state', 'country', 'airport_type', 'ourairports_id')
-    search_fields = ('city', 'state', 'country', 'iata', 'icao', 'codes__code')
+    list_display = ('icao', 'iata', 'faa_codes', 'name', 'city', 'state', 'country', 'airport_type', 'ourairports_id')
+    search_fields = ('city', 'state', 'country', 'iata', 'icao', 'identifiers')
     empty_value_display = ''
+    readonly_fields = ('identifier_summary',)
+
+    @admin.display(description='FAA')
+    def faa_codes(self, obj):
+        return ', '.join(obj.identifiers.get('faa', []))
+
+    @admin.display(description='All Airport Identifiers')
+    def identifier_summary(self, obj):
+        return ' | '.join(f"{kind.upper()}: {', '.join(codes)}"
+                          for kind, codes in sorted(obj.identifiers.items())) or '—'
 
 class TotalAdmin(admin.ModelAdmin):
     list_display = ('user', 'pk', 'total', 'total_time', 'pilot_in_command', 'second_in_command', 'cross_country', 'instructor', 'dual', 'solo', 'instrument', 'night', 'simulated_instrument', 'simulator', 'landings_day', 'landings_night', 'landings_total')
@@ -231,11 +241,3 @@ admin.site.register(Regs, RegAdmin)
 admin.site.register(AircraftAttributeTotal)
 admin.site.register(Weight, WeightAdmin)
 admin.site.register(MapData, MapDataAdmin)
-
-from operations.admin_utils import ReadOnlyRecordAdmin
-from .models import AirportCode
-
-
-@admin.register(AirportCode)
-class AirportCodeAdmin(ReadOnlyRecordAdmin):
-    list_display = ('code', 'kind', 'airport')

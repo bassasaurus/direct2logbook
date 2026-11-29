@@ -27,7 +27,7 @@ problem appears later, disable the monthly airport entry first. Retrieve the exa
 pre-update backup using `DATABASE_BACKUPS.md`, verify its recorded SHA-256, and
 restore it into a separate recovery database with
 `pg_restore --exit-on-error --no-owner --no-privileges`. Compare affected
-`flights_mapdata` and `flights_airportcode` rows with the audit report before a
+`flights_mapdata` rows (including their `identifiers`) with the audit report before a
 targeted correction. Existing airport IDs are retained. Do not blindly delete new
 airports, since users may have selected them after the update.
 
@@ -48,7 +48,7 @@ fresh official datasets and **applies safe additions and updates automatically**
 There are no prompts or manual approval steps. Closed/missing airports remain,
 and uncertain identities are skipped while the rest of the refresh proceeds.
 
-After deploying this branch (including migration `flights.0065_airport_source_and_codes`),
+After deploying the airport sync migrations,
 append the entry from `deploy/airport-sync.cron` to the existing production user's
 crontab with `crontab -e`. Do not replace the existing backup/monitor entries.
 
@@ -178,3 +178,25 @@ python manage.py refresh_flight_route_warnings --refresh-maps
 The monthly schedule refreshes reference data only; it does not automatically
 rewrite historical flight maps. The report is an audit trail, not an automatic
 rollback mechanism. Existing database backup/restore procedures still apply.
+
+## Single airport model
+
+`MapData` is the single source for airport locations, source IDs, primary ICAO/IATA
+codes, and historical/alternate identifiers. `identifiers` groups aliases by kind,
+for example `{"icao": ["KLBX"], "iata": ["LJN"], "faa": ["LBX"]}`.
+GPS, local, and legacy identifiers are retained without promoting them to FAA or
+IATA codes. The Admin shows the grouped identifiers on the airport record and
+searches them alongside primary codes and locations.
+
+Migration `0089_consolidate_map_identifiers` copies and verifies every former
+`AirportCode` entry before removing that table. It preserves all existing airport
+IDs, primary fields, source IDs, flight selections, and raw historical aliases.
+Saved flight map snapshots containing prefetched `AirportCode` objects have only
+that obsolete prefetch removed; their original airport coordinates and IDs remain.
+Failure rolls back the migration. Reversing the migration recreates the typed
+identifier rows (their former internal row IDs need not be the same).
+
+Route validation and CSV imports query indexed identifier arrays on `MapData`;
+there is no second airport model or separate alias-table query. The monthly job
+continues unchanged and writes reference fields and identifiers together in one
+transaction. No cron replacement is required for this consolidation.
