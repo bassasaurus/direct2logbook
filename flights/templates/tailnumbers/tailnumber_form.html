@@ -11,15 +11,3 @@
     {% for error in form.registration.errors %}<div class="text-danger small">{% if error != 'Required' %}{{ error }}{% endif %}</div>{% endfor %}
   </div>
 </div>
-<fieldset class="mb-3" data-required-choice>
-  <legend class="form-label fs-6">Operating rules</legend>
-  <div class="d-flex flex-wrap gap-2">
-    {% for radio in form.operating_rules %}
-    <div class="record-choice">
-      {{ radio.tag }}
-      <label class="record-choice-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
-    </div>
-    {% endfor %}
-  </div>
-  {% for error in form.operating_rules.errors %}<div class="text-danger small">{% if error != 'Required' %}{{ error }}{% endif %}</div>{% endfor %}
-</fieldset>

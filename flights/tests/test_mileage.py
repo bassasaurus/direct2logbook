@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from types import SimpleNamespace
 
@@ -34,7 +35,7 @@ class RouteMileageTests(SimpleTestCase):
 @override_settings(SECURE_SSL_REDIRECT=False)
 class FlightMileageDisplayTests(TestCase):
     def test_api_and_detail_share_read_only_distance_and_route_edits_recalculate(self):
-        user = get_user_model().objects.create_user(username='mileage')
+        user = with_part_91_default(get_user_model().objects.create_user(username='mileage'))
         user.profile.active = True
         user.profile.save(update_fields=['active'])
         aircraft = Aircraft.objects.create(user=user, aircraft_type='C172')

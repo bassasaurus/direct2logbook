@@ -5,6 +5,7 @@
 
 
 <link rel="stylesheet" href="{% static 'csv_app/css/import.css' %}?v=capacity-pagination-2">
+<script src="{% static 'csv_app/js/registry_suggestions.js' %}" defer></script>
 <div class="csv-wizard">
 <div class="d-flex align-items-baseline justify-content-between gap-3 mb-3">
   <h4 class="mb-0">Import logbook</h4>
@@ -12,14 +13,15 @@
 </div>
 <nav aria-label="Import progress" class="mb-3">
   <ol class="csv-steps">
-    <li data-csv-step="1"{% if not preview_ready and not date_choice and not mapping_choice and not record_choice and not row_choice and not overlap_choice and not all_excluded %} aria-current="step"{% endif %}><span>1</span> Upload</li>
+    <li data-csv-step="1"{% if not preview_ready and not date_choice and not mapping_choice and not aircraft_choice and not record_choice and not row_choice and not overlap_choice and not all_excluded %} aria-current="step"{% endif %}><span>1</span> Upload</li>
     <li data-csv-step="2"{% if mapping_choice %} aria-current="step"{% endif %}><span>2</span> Columns</li>
-    <li data-csv-step="3"{% if row_choice %} aria-current="step"{% endif %}><span>3</span> Rows</li>
-    <li data-csv-step="4"{% if date_choice %} aria-current="step"{% endif %}><span>4</span> Dates</li>
-    <li data-csv-step="5"{% if record_choice %} aria-current="step"{% endif %}><span>5</span> Records</li>
-    <li data-csv-step="6"{% if overlap_choice %} aria-current="step"{% endif %}><span>6</span> Matches</li>
-    <li data-csv-step="7"{% if preview_ready %} aria-current="step"{% endif %}><span>7</span> Review</li>
-    <li data-csv-step="8"><span>8</span> Import</li>
+    <li data-csv-step="3"{% if aircraft_choice or record_choice and aircraft_stage %} aria-current="step"{% endif %}><span>3</span> Aircraft</li>
+    <li data-csv-step="4"{% if record_choice and not aircraft_stage %} aria-current="step"{% endif %}><span>4</span> Tailnumbers</li>
+    <li data-csv-step="5"{% if row_choice %} aria-current="step"{% endif %}><span>5</span> Flights</li>
+    <li data-csv-step="6"{% if date_choice %} aria-current="step"{% endif %}><span>6</span> Dates</li>
+    <li data-csv-step="7"{% if overlap_choice %} aria-current="step"{% endif %}><span>7</span> Matches</li>
+    <li data-csv-step="8"{% if preview_ready %} aria-current="step"{% endif %}><span>8</span> Review</li>
+    <li data-csv-step="9"><span>9</span> Import</li>
   </ol>
 </nav>
 {% if duplicate_upload %}<div class="alert alert-info" role="status">{{ duplicate_upload }} <a href="{% url 'flight_list' %}">View logbook</a></div>{% endif %}
@@ -47,12 +49,22 @@
 {% include "csv_app/overlaps.html" %}
 {% elif row_choice %}
 {% include "csv_app/rows.html" %}
+{% elif aircraft_choice %}
+<section class="card mb-3"><div class="card-body">
+  <h5>Aircraft Types</h5>
+  <p class="small text-muted">Confirm suggested types or enter them manually. Check that each type matches the aircraft you flew.</p>
+  <form method="post" action="{% url 'csv_aircraft_lookup' batch.pk %}" id="csv-mapping-form">
+    {% csrf_token %}
+    <input type="hidden" name="map_1" value="registry" data-mapping-target="aircraft">
+    {% include 'csv_app/registry_fields.html' %}
+    <a href="{% url 'csv_mapping' batch.pk %}" class="me-3">Back to Columns</a>
+    <button type="submit" class="btn btn-primary" data-mapping-continue>Continue</button>
+  </form>
+</div></section>
 {% elif mapping_choice %}
 <section class="card mb-3"><div class="card-body">
   <h5>Match your columns</h5>
-  <p class="mb-1"><span class="csv-desktop-instructions">Check the suggested matches. Drag and Drop a file column onto a field, or choose it from the dropdown.</span><span class="csv-mobile-instructions">Check the suggested matches and use the dropdowns to make changes.</span></p>
-  <p class="small text-muted">Each option shows the original heading and sample values. Departure and destination columns are combined into Route; only Route is saved. Airports are checked against ICAO, IATA and FAA codes.</p>
-  {% for notice in source_notices %}<p class="small text-muted mb-2">{{ notice }}</p>{% endfor %}
+  <p class="mb-2">Review the suggested matches. <span class="csv-desktop-instructions">Drag columns or use the dropdowns.</span><span class="csv-mobile-instructions">Use the dropdowns to make changes.</span></p>
   {{ mapping_dependencies|json_script:"csv-mapping-dependencies" }}
   {{ mapping_column_formats|json_script:"csv-column-formats" }}
   {{ mapping_sample_rows|json_script:"csv-sample-rows" }}
@@ -62,27 +74,27 @@
 
 <form method="post" action="{% url 'csv_mapping' batch.pk %}" id="csv-mapping-form">
     {% csrf_token %}
-    {% if mapping_form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ mapping_form.non_field_errors }}</div>{% endif %}
+    {% include 'csv_app/registry_fields.html' %}
     <div class="csv-mapping-row" data-time-units{% if not show_time_units %} hidden{% endif %}>
       <label class="form-label" for="{{ mapping_form.time_units.id_for_label }}">Plain numeric times are in{% if needs_time_units %}<span class="small text-muted d-block">Confirm units</span>{% endif %}</label>
-      <div>{{ mapping_form.time_units }}{% for error in mapping_form.time_units.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}<p class="small text-muted mt-1 mb-0">HH:MM converts automatically. Durations over 30 suggest minutes; confirm the units, especially for grouped or device entries. This choice applies to all numeric time values.</p></div>
+      <div>{{ mapping_form.time_units }}{% for error in mapping_form.time_units.errors %}<div class="text-danger small" data-server-field-feedback>{{ error }}</div>{% endfor %}<p class="small text-muted mt-1 mb-0">HH:MM converts automatically. Durations over 30 suggest minutes; confirm the units, especially for grouped or device entries. This choice applies to all numeric time values.</p></div>
     </div>
     <div class="mb-3" data-year-confirmation{% if not mapping_form.needs_year_confirmation %} hidden{% endif %}>
       <div class="form-check">{{ mapping_form.confirm_short_years }}<label class="form-check-label" for="{{ mapping_form.confirm_short_years.id_for_label }}">{{ mapping_form.confirm_short_years.label }}</label></div>
-      {% for error in mapping_form.confirm_short_years.errors %}<p class="text-danger small">{{ error }}</p>{% endfor %}
+      {% for error in mapping_form.confirm_short_years.errors %}<p class="text-danger small" data-server-field-feedback>{{ error }}</p>{% endfor %}
       <p class="small text-muted mb-0">Verify the expanded years and interpreted dates in the preview.</p>
     </div>
     <section class="mt-3" data-block-options{% if not uses_block_times %} hidden{% endif %}>
       <h6>Block-time calculation</h6>
       <p class="small mb-2">Block In − Block Out gives Duration, rounded to the nearest tenth. Clock times must use the same time zone; dated timestamps may include UTC offsets. Only Duration is saved. The comparison updates as you change the mappings.</p>
       <div class="form-check">{{ mapping_form.confirm_overnight }}<label class="form-check-label" for="{{ mapping_form.confirm_overnight.id_for_label }}">{{ mapping_form.confirm_overnight.label }}</label></div>
-      {% for error in mapping_form.confirm_overnight.errors %}<p class="text-danger small">{{ error }}</p>{% endfor %}
+      {% for error in mapping_form.confirm_overnight.errors %}<p class="text-danger small" data-server-field-feedback>{{ error }}</p>{% endfor %}
       <div class="table-responsive my-2 csv-block-comparison" data-live-block-checks{% if not block_checks %} hidden{% endif %}><table class="table table-sm mb-0" aria-label="Block-time comparison">
         <thead><tr><th>Row</th><th>Block Out</th><th>Block In</th><th>Selected Duration</th><th>Calculated Duration</th><th>Review</th></tr></thead>
         <tbody data-block-check-rows>{% for check in block_checks %}<tr><td>{{ check.line }}</td><td>{{ check.out }}</td><td>{{ check.arrival }}</td><td>{{ check.selected|default_if_none:'—' }}</td><td>{{ check.calculated|default_if_none:'—' }}</td><td>{% if check.error %}{{ check.error }}{% elif check.difference %}Duration differs{% elif check.from_blocks %}Calculated{% else %}Matches{% endif %}</td></tr>{% endfor %}</tbody>
       </table></div><p class="small text-muted" data-block-check-count{% if not block_checks %} hidden{% endif %}>Showing {{ block_checks|length }} of {{ block_check_count }} block-time checks.</p>
       <div class="form-check" data-block-difference-option>{{ mapping_form.confirm_block_difference }}<label class="form-check-label" for="{{ mapping_form.confirm_block_difference.id_for_label }}">{{ mapping_form.confirm_block_difference.label }}</label></div>
-      {% for error in mapping_form.confirm_block_difference.errors %}<p class="text-danger small">{{ error }}</p>{% endfor %}
+      {% for error in mapping_form.confirm_block_difference.errors %}<p class="text-danger small" data-server-field-feedback>{{ error }}</p>{% endfor %}
     </section>
     <div class="csv-mapping-layout mt-3">
       <section class="card csv-mapping-fields" aria-labelledby="csv-destination-heading"><div class="card-body p-3">
@@ -115,10 +127,9 @@
         {% for column in source_columns %}<li data-source-column="{{ column.index }}"{% if column.used %} hidden{% endif %}><strong>Column {{ column.number }} — {{ column.name }}</strong> · {{ column.samples|join:', ' }}{% if column.unused_reason %}<span class="text-muted d-block">{{ column.unused_reason }}</span>{% elif column.conversion_reason %}<span class="text-muted d-block">{{ column.conversion_reason }} Not used in the current mapping.</span>{% elif column.possible %}<span class="text-muted"> · Possible {{ column.possible }} column</span>{% endif %}</li>{% endfor %}
       </ul>
       <div class="form-check">{{ mapping_form.ignore_unused }} <label class="form-check-label" for="{{ mapping_form.ignore_unused.id_for_label }}">{{ mapping_form.ignore_unused.label }}</label></div>
-      {% for error in mapping_form.ignore_unused.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      {% for error in mapping_form.ignore_unused.errors %}<div class="text-danger small" data-server-field-feedback>{{ error }}</div>{% endfor %}
     </section>
     <div class="d-flex align-items-center gap-3 mt-3"><button class="btn btn-primary" type="submit" data-mapping-continue disabled>Continue</button><a href="{% url 'csv_inspect' %}">Choose another file</a></div>
-    <p class="small text-muted mt-2 mb-0" data-mapping-validation role="status" aria-live="polite">Checking choices…</p>
     <p class="small text-muted mt-2 mb-0">No flights have been added. This preview expires after 10 minutes.</p>
   </form>
 </div></section>
@@ -282,5 +293,5 @@
 {% endif %}
 </div>
 <script src="{% static 'csv_app/js/import.js' %}?v=capacity-pagination-2" defer></script>
-<script src="{% static 'csv_app/js/mapping_validation.js' %}?v=3" defer></script>
+<script src="{% static 'csv_app/js/mapping_validation.js' %}?v=field-feedback-2" defer></script>
 {% endblock %}

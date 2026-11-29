@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APITestCase
@@ -9,7 +10,7 @@ from flights.models import Aircraft, TailNumber
 })
 class ReferencePaginationTests(APITestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='reference-pages')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='reference-pages'))
         self.client.force_authenticate(self.user)
         aircraft = [Aircraft.objects.create(user=self.user, aircraft_type=f'A{i:03}') for i in range(7)]
         for i in range(7):

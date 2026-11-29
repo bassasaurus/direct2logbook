@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 
 from django.contrib.auth import get_user_model
@@ -11,8 +12,8 @@ from flights.models import Aircraft, Approach, Flight, TailNumber
 @override_settings(SECURE_SSL_REDIRECT=False)
 class FlightApproachOwnershipTests(APITestCase):
     def setUp(self):
-        self.owner = get_user_model().objects.create_user(username='approach_owner')
-        self.other = get_user_model().objects.create_user(username='approach_other')
+        self.owner = with_part_91_default(get_user_model().objects.create_user(username='approach_owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='approach_other'))
         self.flight = self.make_flight(self.owner, 'OWNER')
         self.other_flight = self.make_flight(self.other, 'OTHER')
         self.sibling_flight = self.make_flight(self.owner, 'SIBLING')

@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -19,7 +20,7 @@ from flights.models import Flight, Total
 class PreviewPaginationTests(TestCase):
     def setUp(self):
         seed_airports()
-        self.user=get_user_model().objects.create_user('preview-pages')
+        self.user=with_part_91_default(get_user_model().objects.create_user('preview-pages'))
         seed_records(self.user)
         self.client.force_login(self.user)
         self.text=content([row(**{'18':f'Entry {index:04d}'}) for index in range(1,122)])
@@ -48,7 +49,7 @@ class PreviewPaginationTests(TestCase):
     def test_preview_is_owned_read_only_and_expires(self):
         url=reverse('csv_preview',args=[self.batch.pk])
         self.assertEqual(Client().get(url).status_code,302)
-        other=get_user_model().objects.create_user('other-preview')
+        other=with_part_91_default(get_user_model().objects.create_user('other-preview'))
         client=Client();client.force_login(other)
         self.assertEqual(client.get(url).status_code,404)
         self.assertEqual(self.client.post(url).status_code,405)

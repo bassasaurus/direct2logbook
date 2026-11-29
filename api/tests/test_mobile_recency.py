@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 import datetime
 from django.contrib.auth import get_user_model
 from django.test import override_settings
@@ -9,8 +10,8 @@ from home.currency import instrument_recency
 @override_settings(SECURE_SSL_REDIRECT=False)
 class MobileRecencyTests(APITestCase):
     def setUp(self):
-        self.owner = get_user_model().objects.create_user(username='recency-owner')
-        self.other = get_user_model().objects.create_user(username='recency-other')
+        self.owner = with_part_91_default(get_user_model().objects.create_user(username='recency-owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='recency-other'))
 
     def flight(self, user, days=0, landings=3, approaches=6):
         aircraft, _ = Aircraft.objects.get_or_create(user=user, aircraft_type='A320', defaults={

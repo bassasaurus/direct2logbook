@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch
@@ -16,7 +17,7 @@ from flights.models import Flight
 @override_settings(SECURE_SSL_REDIRECT=False)
 class CSVPreviewExpiryTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='csv_expiry')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='csv_expiry'))
         self.client.force_login(self.user)
 
     def batch(self, age=11, completed=False):
@@ -80,7 +81,7 @@ class CSVPreviewExpiryTests(TestCase):
 
     def test_another_user_cannot_check_an_expired_token(self):
         batch = self.batch()
-        other = get_user_model().objects.create_user(username='csv_expiry_other')
+        other = with_part_91_default(get_user_model().objects.create_user(username='csv_expiry_other'))
         self.client.force_login(other)
         self.assertEqual(self.client.post(reverse('csv_upload'), {'batch_id': batch.pk}).status_code, 404)
 

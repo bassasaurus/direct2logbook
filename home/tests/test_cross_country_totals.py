@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from flights.tests.owned_fixtures import owned_aircraft_and_tail
 from datetime import date
 from decimal import Decimal
@@ -14,8 +15,8 @@ from flights.models import Aircraft, Flight, TailNumber
 @override_settings(SECURE_SSL_REDIRECT=False)
 class CrossCountryCrewTotalsTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='xc_owner')
-        self.other = get_user_model().objects.create_user(username='xc_other')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='xc_owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='xc_other'))
         self.user.profile.trial = True
         self.user.profile.save()
         self.client.force_login(self.user)

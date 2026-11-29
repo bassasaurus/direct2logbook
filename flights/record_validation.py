@@ -24,8 +24,19 @@ def fields_changed(values, instance, normalize=lambda value: value):
                for name, value in values.items())
 
 
+def flight_rule_errors(data, instance=None):
+    from flights.operating_rules import OPERATING_RULE_CODES
+    values = effective_values(data, instance, ('operating_rule', 'simulator', 'legacy_operating_rules'))
+    rule = values['operating_rule'] or ''
+    if values['simulator']:
+        return {'operating_rule': 'Operating rules apply to aircraft flights.'} if rule else {}
+    if rule not in OPERATING_RULE_CODES and not (not rule and instance is not None and not instance._state.adding and values['legacy_operating_rules'] is not None):
+        return {'operating_rule': 'Choose one operating rule.'}
+    return {}
+
+
 def validate_flight(data, instance):
-    errors = {}
+    errors = flight_rule_errors(data, instance)
     landing = effective_values(data, instance, ('night_full_stop_count', 'landings_night', 'night'))
     count = landing['night_full_stop_count']
     if data.get('night_landings_full_stop') and 'night_full_stop_count' not in data:
@@ -114,8 +125,8 @@ def validate_aircraft_classification(data, instance):
 def validate_aircraft(data, instance, user=None):
     errors = {}
     designator = effective_values(data, instance, ('aircraft_type',))
-    if fields_changed(designator, instance) and not re.fullmatch(r'[A-Za-z0-9-]{1,10}', designator['aircraft_type'] or ''):
-        errors['aircraft_type'] = 'Use 1–10 letters, numbers or hyphens.'
+    if fields_changed(designator, instance) and not re.fullmatch(r'[A-Za-z0-9-]{1,15}', designator['aircraft_type'] or ''):
+        errors['aircraft_type'] = 'Use 1–15 letters, numbers or hyphens.'
 
     errors.update(validate_aircraft_classification(data, instance))
 
@@ -146,9 +157,6 @@ def validate_tailnumber(data, instance, user=None):
         from flights.models import Flight
         if Flight.objects.filter(registration_id=instance.pk).exclude(aircraft_type_id=aircraft.pk).exists():
             errors['aircraft'] = f'{instance.registration} has flights logged as {instance.aircraft.aircraft_type}. Keep {instance.aircraft.aircraft_type}, or correct those flights first.'
-    rules = effective_values(data, instance, OPERATING_RULES)
-    if sum(map(bool, rules.values())) != 1:
-        errors['operating_rules'] = 'Select one operating rule.'
     return errors
 
 

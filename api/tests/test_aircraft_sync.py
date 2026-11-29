@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 import uuid
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -11,8 +12,8 @@ from flights.models import Aircraft, Flight, Imported, TailNumber
 @override_settings(SECURE_SSL_REDIRECT=False)
 class AircraftSyncTests(APITestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='aircraft-sync')
-        self.other = get_user_model().objects.create_user(username='other-aircraft-sync')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='aircraft-sync'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='other-aircraft-sync'))
         self.client.force_authenticate(self.user)
         self.payload = {'aircraft_type': 'C172', 'aircraft_category': 'A', 'aircraft_class': 'SEL', 'piston': True, 'small': True}
 

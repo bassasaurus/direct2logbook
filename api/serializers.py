@@ -123,8 +123,8 @@ class FlightSerializer(FriendlyValidationSerializer):
         fields = ['id', 'user', 'date', 'aircraft_type', 'registration', 'route', 'duration', 'landings_day', 'landings_night',
                     'night', 'instrument', 'cross_country', 'second_in_command', 'pilot_in_command', 'simulated_instrument', 
                     'instructor', 'simulator', 'device_type', 'device_id', 'atd_type', 'instrument_credit_eligible', 'launch_method', 'dual', 'remarks', 'solo', 'hold', 'app_markers', 'app_polylines','approaches', 'holding', 'revision', 'route_airport_choices', 'validate_airports', 'distance_nm',
-                    'night_landings_full_stop', 'night_full_stop_count', 'intercepting_tracking', 'training_program']
-        read_only_fields = ['user']
+                    'night_landings_full_stop', 'night_full_stop_count', 'intercepting_tracking', 'training_program', 'operating_rule', 'legacy_operating_rules']
+        read_only_fields = ['user', 'legacy_operating_rules']
         extra_kwargs = {'remarks': {'trim_whitespace': False}}
 
     revision = SerializerMethodField()
@@ -231,6 +231,8 @@ class FlightSerializer(FriendlyValidationSerializer):
                 raise serializers.ValidationError({field: 'This field is required.'})
         if sim and (attrs.get('device_type', getattr(self.instance, 'device_type', '')) or attrs.get('device_id', getattr(self.instance, 'device_id', ''))):
             attrs['registration'] = None
+        from flights.operating_rules import prepare_flight_rule
+        prepare_flight_rule(attrs, self.instance, owner)
         errors = validate_flight(attrs, self.instance)
         if errors:
             raise serializers.ValidationError(errors)
@@ -301,7 +303,7 @@ class TailNumberSerializer(FriendlyValidationSerializer):
     class Meta:
         model = TailNumber
         fields = ['id', 'user', 'registration', 'aircraft', 'is_121', 'is_135', 'is_91', 'is_125', 'is_137', 'revision']
-        read_only_fields = ['user']
+        read_only_fields = ['user', 'is_91', 'is_121', 'is_125', 'is_135', 'is_137']
 
     def validate(self, attrs):
         attrs = super().validate(attrs)

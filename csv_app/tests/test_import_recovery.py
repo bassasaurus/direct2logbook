@@ -1,4 +1,5 @@
 """Committed interruption and correction recovery, with real signals and totals."""
+from flights.tests.factories import with_part_91_default
 from decimal import Decimal
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
@@ -27,7 +28,7 @@ from flights.models import Aircraft, TailNumber, Flight, Approach, Total
 class CSVImportRecoveryTests(TransactionTestCase):
     def setUp(self):
         seed_airports()
-        self.user = get_user_model().objects.create_user('csv-recovery', email='recovery@example.com')
+        self.user = with_part_91_default(get_user_model().objects.create_user('csv-recovery', email='recovery@example.com'))
         self.aircraft, self.tail = seed_records(self.user)
         self.client.force_login(self.user)
         self.original = Flight.objects.create(user=self.user, aircraft_type=self.aircraft,
@@ -300,7 +301,7 @@ class CSVImportRecoveryTests(TransactionTestCase):
         self.assertEqual(self.client.get(response.json()['review_url']).status_code, 302)
         self.assertEqual(Flight.objects.count(), 1)
 
-        other_user = get_user_model().objects.create_user('unrelated-recovery')
+        other_user = with_part_91_default(get_user_model().objects.create_user('unrelated-recovery'))
         self.client.force_login(other_user)
         self.assertEqual(self.client.get(reverse('csv_records', args=[batch.pk])).status_code, 404)
         self.assertEqual(self.client.get(reverse('csv_import_status', args=[batch.pk])).status_code, 404)

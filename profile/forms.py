@@ -57,3 +57,30 @@ class CertificatesForm(forms.ModelForm):
         if cleaned.get('instrument_instructor') or cleaned.get('multi_engine_instructor'):
             cleaned['flight_instructor_certificate'] = True
         return cleaned
+
+
+class DefaultsForm(forms.Form):
+    from flights.operating_rules import FLIGHT_RULE_CHOICES
+    from flights.form_fields import OperatingRuleField
+    operating_rule = OperatingRuleField(label='Operating Rule')
+    aircraft = forms.ModelChoiceField(queryset=None, required=False, empty_label='No Default', label='Aircraft')
+    default_pic = forms.BooleanField(required=False, label='PIC')
+    default_sic = forms.BooleanField(required=False, label='SIC')
+    default_cross_country = forms.BooleanField(required=False, label='XC')
+
+    def __init__(self, *args, user, **kwargs):
+        from flights.models import Aircraft
+        super().__init__(*args, **kwargs)
+        aircraft = Aircraft.objects.filter(user=user)
+        self.fields['aircraft'].queryset = aircraft
+        self.aircraft_metadata = {str(row.pk): {'role': row.default_crew_role, 'xc': row.default_cross_country} for row in aircraft}
+        for name in ('aircraft',):
+            self.fields[name].widget.attrs['class'] = 'form-select'
+        for name in ('default_pic', 'default_sic', 'default_cross_country'):
+            self.fields[name].widget.attrs['class'] = 'form-check-input'
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('default_pic') and cleaned.get('default_sic'):
+            self.add_error('default_sic', 'Choose PIC or SIC.')
+        return cleaned

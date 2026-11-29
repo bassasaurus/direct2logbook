@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from flights.tests.owned_fixtures import owned_aircraft_and_tail
 import csv
 from types import SimpleNamespace
@@ -24,8 +25,8 @@ from flights.signal_make_json_field import make_json_field
 @override_settings(SECURE_SSL_REDIRECT=False)
 class AirportResolutionTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='airport_owner')
-        self.other = get_user_model().objects.create_user(username='airport_other')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='airport_owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='airport_other'))
         self.user.profile.trial = True
         self.user.profile.save()
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172',

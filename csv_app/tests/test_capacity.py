@@ -4,6 +4,7 @@ D2L_RUN_CSV_CAPACITY_TESTS=1 python manage.py test csv_app.tests.test_capacity
 Tests use the real wizard, transaction boundaries, signals and worker entry point.
 Only mail delivery and broker publishing are replaced.
 """
+from flights.tests.factories import with_part_91_default
 import json
 import os
 import resource
@@ -56,7 +57,8 @@ def payload(mixed=False):
             '16':'0','17':duration if device else '0',
             '18':f'Capacity entry {index:05d} '+ 'A'*200})
         records.append(values+['FFS' if device else '', 'Capacity device' if device else '', '', '0', '',
-            'Yes' if index%7==0 else 'No','ILS:1; LPV:1' if approaches else '', '' if device else 'Yes'])
+            'Yes' if index%7==0 else 'No','ILS:1; LPV:1' if approaches else '', '' if device else '1',
+            '' if device else '121' if sic else '91'])
     return content(records,HEADERS+OPTIONAL_HEADERS),records
 
 
@@ -82,7 +84,7 @@ class CSVCapacityTests(TransactionTestCase):
             with Path(os.environ['CSV_CAPACITY_METRICS']).open('a') as output:output.write(json.dumps(item)+'\n')
 
     def account(self,name):
-        user=get_user_model().objects.create_user(name,email=name+'@example.com')
+        user=with_part_91_default(get_user_model().objects.create_user(name,email=name+'@example.com'))
         aircraft,tail=seed_records(user)
         jet=Aircraft.objects.create(user=user,aircraft_type='B737',aircraft_category='A',aircraft_class='MEL',turbine=True,large=True)
         TailNumber.objects.create(user=user,aircraft=jet,registration='N737TS',is_121=True)
@@ -96,7 +98,7 @@ class CSVCapacityTests(TransactionTestCase):
         response=client.post(reverse('csv_inspect'),{'file':SimpleUploadedFile('capacity.csv',text.encode())})
         self.metric('preview',time.perf_counter()-started,bytes=len(text.encode()))
         self.assertEqual(response.status_code,200)
-        self.assertTrue(response.context['preview_ready'],str(response.context.get('row_form') or response.context.get('inspect_form')))
+        self.assertTrue(response.context.get('preview_ready'),str(response.context.get('row_form') or response.context.get('inspect_form')))
         self.assertEqual(response.context['row_count'],COUNT)
         self.assertEqual(len(response.context['file']),50)
         self.assertLess(len(response.content),200_000)
@@ -138,7 +140,7 @@ class CSVCapacityTests(TransactionTestCase):
             'date','aircraft_type__aircraft_type','registration__registration','route','duration',
             'pilot_in_command','second_in_command','cross_country','instructor','dual','solo','simulator',
             'night','instrument','simulated_instrument','landings_day','landings_night','hold','remarks',
-            'device_type','device_id','night_landings_full_stop','map_error','aircraft_type_error','registration_error','app_markers'))
+            'device_type','device_id','night_full_stop_count','operating_rule','map_error','aircraft_type_error','registration_error','app_markers'))
         self.assertEqual(len(saved),COUNT)
         actual=Decimal('.5');device=Decimal(0);roles={name:Decimal('.5') if name=='pilot_in_command' else Decimal(0)
             for name in ('pilot_in_command','second_in_command','cross_country','dual','instructor','solo')}
@@ -147,7 +149,7 @@ class CSVCapacityTests(TransactionTestCase):
             expected=dict(date=date.fromisoformat(raw[0]),aircraft_type__aircraft_type=raw[1],registration__registration=raw[2] or None,
                 route=raw[3],duration=Decimal(raw[4]),night=Decimal(raw[8]),instrument=Decimal(raw[9]),
                 simulated_instrument=Decimal(raw[13]),landings_day=int(raw[11]),landings_night=int(raw[12]),remarks=raw[18],
-                hold=raw[24]=='Yes',device_type=raw[19],device_id=raw[20],night_landings_full_stop=None if sim else True)
+                hold=raw[24]=='Yes',device_type=raw[19],device_id=raw[20],night_full_stop_count=None if sim else 1,operating_rule='' if sim else raw[27])
             for column,name in ((5,'pilot_in_command'),(6,'second_in_command'),(7,'cross_country'),(14,'instructor'),(15,'dual'),(16,'solo'),(17,'simulator')):
                 expected[name]=Decimal(raw[column])>0
             self.assertEqual({key:saved_row[key] for key in expected},expected,f'Entry {index}')

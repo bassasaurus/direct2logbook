@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 
 from django.contrib.auth import get_user_model
@@ -13,8 +14,8 @@ class FormRelationshipOwnershipTests(TestCase):
     def setUp(self):
         MapData.objects.create(icao='KJFK', iata='JFK', name='John F Kennedy', country='United States')
         MapData.objects.create(icao='KLAX', iata='LAX', name='Los Angeles', country='United States')
-        self.user = get_user_model().objects.create_user(username='form_owner')
-        self.other = get_user_model().objects.create_user(username='form_other')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='form_owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='form_other'))
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172')
         self.other_aircraft = Aircraft.objects.create(user=self.other, aircraft_type='A320')
         self.tail = TailNumber.objects.create(

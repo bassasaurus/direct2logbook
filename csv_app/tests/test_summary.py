@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
@@ -17,7 +18,7 @@ from flights.models import Flight, Total
 @override_settings(SECURE_SSL_REDIRECT=False)
 class ImportSummaryTests(TestCase):
     def setUp(self):
-        self.user=get_user_model().objects.create_user('import-summary')
+        self.user=with_part_91_default(get_user_model().objects.create_user('import-summary'))
         seed_records(self.user)
         seed_airports()
         self.client.force_login(self.user)

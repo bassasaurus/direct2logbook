@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from csv_app.validation import HEADERS, OPTIONAL_HEADERS
 from datetime import date
 from types import SimpleNamespace
@@ -14,7 +15,7 @@ from flights.models import Aircraft, Flight, TailNumber
 @override_settings(SECURE_SSL_REDIRECT=False)
 class GliderLaunchCSVTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='glider-csv')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='glider-csv'))
         self.user.profile.active = True
         self.user.profile.save()
         self.client.force_login(self.user)

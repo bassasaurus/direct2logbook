@@ -35,8 +35,6 @@ def weight_update(sender, instance, dispatch_uid="weight_update", **kwargs):
 
 @receiver(post_save, sender=Imported)
 @receiver(post_delete, sender=Imported)
-@receiver(post_save, sender=TailNumber)
-@receiver(post_delete, sender=TailNumber)
 @receiver(post_save, sender=Flight)
 @receiver(post_delete, sender=Flight)
 @receiver(post_save, sender=Aircraft)
@@ -60,9 +58,7 @@ def refresh_operating_rule_summaries(user_id, *, using='default'):
     for rule in rules:
         for role in roles:
             key = f'r{rule}_{role}'
-            flight_sums[key] = Sum('duration', filter=Q(**{
-                f'registration__is_{rule}': True, role: True,
-            }))
+            flight_sums[key] = Sum('duration', filter=(Q(operating_rule=rule) | Q(operating_rule='', legacy_operating_rules__contains=[rule])) & Q(**{role: True}))
             imported_sums[key] = Sum(role, filter=Q(**{f'is_{rule}': True}))
 
     with transaction.atomic(using=using):

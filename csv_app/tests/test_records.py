@@ -1,4 +1,5 @@
 """Account-scoped resolution, explicit creation, and import identity guarantees."""
+from flights.tests.factories import with_part_91_default
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -25,8 +26,8 @@ from flights.models import Aircraft, TailNumber, Flight, Total
 class CSVRecordResolutionTests(TestCase):
     def setUp(self):
         seed_airports()
-        self.user = get_user_model().objects.create_user('records')
-        self.other = get_user_model().objects.create_user('other-records')
+        self.user = with_part_91_default(get_user_model().objects.create_user('records'))
+        self.other = with_part_91_default(get_user_model().objects.create_user('other-records'))
         self.aircraft, self.tail = seed_records(self.user)
         self.client.force_login(self.user)
 
@@ -67,33 +68,21 @@ class CSVRecordResolutionTests(TestCase):
         self.assertFalse(Flight.objects.exists())
         self.assertContains(response, 'Complete Aircraft Details')
 
-    def test_new_tail_uses_file_pair_and_requires_operating_rules(self):
+    def test_new_tail_uses_file_pair_without_operating_rule_controls(self):
         batch = self.batch([row(**{'2': 'N77777'})])
         url = self.records_url(batch)
         response = self.client.get(url)
         self.assertContains(response, 'C172 / N77777')
+        self.assertNotContains(response, 'Operating rules')
         self.assertNotContains(response, 'Choose a tailnumber')
-        self.assertNotContains(response, 'data-autocomplete-light-url="/flights/aircraft-autocomplete/')
-        missing = self.client.post(url, {'aircraft_0': self.aircraft.pk})
-        self.assertContains(missing, 'Choose one operating rule.')
-        self.assertFalse(TailNumber.objects.filter(user=self.user, registration='N77777').exists())
-        invalid = self.client.post(url, {'aircraft_0': self.aircraft.pk, 'operating_rules_0': 'is_999'})
-        self.assertTrue(invalid.context['record_form'].errors)
-        before = (self.tail.is_91, self.tail.is_135, self.tail.is_121)
-        response = self.client.post(url, {'aircraft_0': self.aircraft.pk, 'operating_rules_0': 'is_121'})
+        response = self.client.post(url, {'aircraft_0': self.aircraft.pk})
         self.assertTrue(response.context['preview_ready'])
         tail = TailNumber.objects.get(user=self.user, registration='N77777')
         self.assertEqual(tail.aircraft_id, self.aircraft.pk)
-        self.assertTrue(tail.is_121)
-        self.assertFalse(tail.is_91)
-        self.assertFalse(tail.is_135)
-        self.tail.refresh_from_db()
-        self.assertEqual((self.tail.is_91, self.tail.is_135, self.tail.is_121), before)
+        self.assertFalse(tail.is_121 or tail.is_91 or tail.is_135)
         self.assertFalse(Flight.objects.exists())
-        self.client.post(url, {'aircraft_0': self.aircraft.pk, 'operating_rules_0': 'is_91'})
+        self.client.post(url, {'aircraft_0': self.aircraft.pk})
         self.assertEqual(TailNumber.objects.filter(user=self.user, registration='N77777').count(), 1)
-        tail.refresh_from_db()
-        self.assertTrue(tail.is_121)
 
     def test_new_historical_aircraft_then_new_tail_only_asks_for_missing_details(self):
         from django.db.models.signals import post_save
@@ -111,7 +100,7 @@ class CSVRecordResolutionTests(TestCase):
         aircraft = Aircraft.objects.get(user=self.user, aircraft_type='PA28')
         details = self.client.get(self.records_url(batch))
         self.assertContains(details, 'PA28 / N77778')
-        self.assertContains(details, 'Part 135')
+        self.assertNotContains(details, 'Operating rules')
         self.assertNotContains(details, 'Choose a tailnumber')
         response = self.client.post(self.records_url(batch), {'aircraft_0': aircraft.pk, 'operating_rules_0': 'is_135'})
         self.assertTrue(response.context['preview_ready'])
@@ -125,7 +114,7 @@ class CSVRecordResolutionTests(TestCase):
     def test_missing_tail_is_not_auto_created(self):
         response = self.upload([row(**{'2': 'N77777'})])
         self.assertFalse(response.context['aircraft_stage'])
-        self.assertContains(response, 'Operating rules')
+        self.assertNotContains(response, 'Operating rules')
         self.assertNotContains(response, 'name="tailnumber_0"')
         self.assertFalse(TailNumber.objects.filter(registration='N77777').exists())
 
@@ -196,10 +185,10 @@ class CSVRecordResolutionTests(TestCase):
         self.assertTrue(Aircraft.objects.filter(user=self.user, aircraft_type='PA28').exists())
         self.assertFalse(Flight.objects.exists())
 
-    def test_create_tail_requires_rules_and_can_correct_registration(self):
+    def test_create_tail_can_correct_registration_without_operating_rules(self):
         batch = self.batch([row(**{'2': 'N77777'})])
         url = self.create_url(batch, 'tailnumber')
-        response = self.client.post(url, {'aircraft': self.aircraft.pk, 'registration': 'N77778'})
+        response = self.client.post(url, {'aircraft': self.aircraft.pk, 'registration': 'X'})
         self.assertTrue(response.context['form'].errors)
         self.assertFalse(TailNumber.objects.filter(registration='N77778').exists())
         response = self.client.post(url, {'aircraft': self.aircraft.pk, 'registration': 'N77778', 'operating_rules': 'is_91'})
@@ -327,4 +316,5 @@ class CSVRecordResolutionTests(TestCase):
         self.assertEqual(Flight.objects.get().aircraft_type_id, aircraft.pk)
         self.assertEqual(Aircraft.objects.filter(user=self.user).count(), 2)
         self.assertEqual(TailNumber.objects.filter(user=self.user).count(), 2)
-        self.assertTrue(TailNumber.objects.get(registration='N77777').is_135)
+        self.assertFalse(TailNumber.objects.get(registration='N77777').is_135)
+        self.assertEqual(Flight.objects.get().operating_rule, '91')

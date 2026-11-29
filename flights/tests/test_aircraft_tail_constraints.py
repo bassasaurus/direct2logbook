@@ -21,7 +21,7 @@ class AircraftTailConstraintTests(TestCase):
         cls.tail_a, cls.tail_b = TailNumber.objects.bulk_create([
             TailNumber(user=cls.user, aircraft=cls.first, registration='N123A', is_91=True),
             TailNumber(user=cls.user, aircraft=cls.second, registration='N123B', is_91=True)])
-        cls.flight = Flight.objects.bulk_create([Flight(user=cls.user, aircraft_type=cls.first,
+        cls.flight = Flight.objects.bulk_create([Flight(operating_rule='91', user=cls.user, aircraft_type=cls.first,
             registration=cls.tail_a, date=date(2026, 1, 1), route='KIAH-KLAX', duration=1, pilot_in_command=True)])[0]
 
     def rejects(self, action):
@@ -30,7 +30,7 @@ class AircraftTailConstraintTests(TestCase):
             connection.check_constraints()
 
     def test_database_rejects_mismatched_inserts_and_partial_updates(self):
-        self.rejects(lambda: Flight.objects.bulk_create([Flight(user=self.user, aircraft_type=self.second,
+        self.rejects(lambda: Flight.objects.bulk_create([Flight(operating_rule='91', user=self.user, aircraft_type=self.second,
             registration=self.tail_a, date=date(2026, 1, 1), route='KIAH-KLAX', duration=1)]))
         before = Flight.objects.filter(pk=self.flight.pk).values().get()
         self.rejects(lambda: Flight.objects.filter(pk=self.flight.pk).update(aircraft_type=self.second))

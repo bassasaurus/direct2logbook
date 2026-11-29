@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APITestCase
@@ -7,7 +8,7 @@ from flights.models import Aircraft, Flight, MapData, TailNumber
 @override_settings(SECURE_SSL_REDIRECT=False)
 class MobileAirportChecksTests(APITestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='airport-mobile')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='airport-mobile'))
         self.client.force_authenticate(self.user)
         self.us = MapData.objects.create(name='US airport', country='United States', iata='LBX', icao='KLBX')
         self.foreign = MapData.objects.create(name='Foreign airport', country='Philippines', iata='LBX', icao='RPLU')

@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from types import SimpleNamespace
 import uuid
@@ -17,7 +18,7 @@ class LaunchMethodTests(TestCase):
     def setUp(self):
         MapData.objects.create(icao='KSEA', iata='SEA', name='Seattle')
         MapData.objects.create(icao='KPDX', iata='PDX', name='Portland')
-        self.user = get_user_model().objects.create_user(username='launch')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='launch'))
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='GLIDER', aircraft_category='GL', small=True)
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N1234', is_91=True)
         self.data = {'date': date.today(), 'aircraft_type': self.aircraft.pk, 'registration': self.tail.pk,
@@ -52,7 +53,7 @@ class LaunchMethodTests(TestCase):
             self.assertIn('launch_method', validate_launch_method({'aircraft_type': aircraft, 'simulator': sim, 'launch_method': 'GROUND'}))
 
     def test_form_metadata_is_owner_scoped(self):
-        other = get_user_model().objects.create_user(username='other-launch')
+        other = with_part_91_default(get_user_model().objects.create_user(username='other-launch'))
         foreign = Aircraft.objects.create(user=other, aircraft_type='PRIVATE', aircraft_category='GL', self_launch_capable=True)
         form = FlightForm(user=self.user, data=self.data)
         self.assertNotIn(str(foreign.pk), form.launch_aircraft_metadata)
@@ -72,7 +73,7 @@ class LaunchMethodTests(TestCase):
 @override_settings(SECURE_SSL_REDIRECT=False)
 class LaunchSyncTests(APITestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='launch-api')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='launch-api'))
         self.client.force_authenticate(self.user)
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='GLIDER', aircraft_category='GL', small=True)
         TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N1234', is_91=True)

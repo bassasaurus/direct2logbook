@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date, timedelta
 from unittest.mock import patch
 
@@ -12,8 +13,8 @@ from profile.models import Reminder
 
 class ReminderTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user('reminder-owner')
-        self.other = get_user_model().objects.create_user('reminder-other')
+        self.user = with_part_91_default(get_user_model().objects.create_user('reminder-owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user('reminder-other'))
         self.client.force_login(self.user)
         self.mobile = APIClient()
         self.mobile.force_authenticate(self.user)
@@ -398,8 +399,8 @@ class ReminderTests(TestCase):
 
 class ReminderRemovalTests(TestCase):
     def setUp(self):
-        self.owner = get_user_model().objects.create_user('removal-owner')
-        self.other = get_user_model().objects.create_user('removal-other')
+        self.owner = with_part_91_default(get_user_model().objects.create_user('removal-owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user('removal-other'))
         self.client.force_login(self.owner)
         self.mobile = APIClient()
         self.mobile.force_authenticate(self.owner)

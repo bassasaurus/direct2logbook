@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 import uuid
 import json
 from io import StringIO
@@ -35,8 +36,8 @@ from pdf_output.models import PDFRequest
 @override_settings(SIGNATURE_ENCRYPTION_KEYS=["c2lnbmF0dXJlLXRlc3Qta2V5LW9ubHktMzItYnl0ZXM="])
 class UserDeletionTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='delete_me', email='delete@example.com')
-        self.other = get_user_model().objects.create_user(username='keep_me')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='delete_me', email='delete@example.com'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='keep_me'))
         self.aircraft = Aircraft.objects.create(
             user=self.user, aircraft_type='C172', aircraft_category='A', aircraft_class='SEL', piston=True, small=True)
         self.tail = TailNumber.objects.create(
@@ -270,7 +271,7 @@ class ExternalCleanupTests(TestCase):
 
     @patch('accounts.deletion.stripe.Customer.delete')
     def test_active_account_reference_prevents_remote_deletion(self, customer):
-        user = get_user_model().objects.create_user(username='keep')
+        user = with_part_91_default(get_user_model().objects.create_user(username='keep'))
         user.profile.customer_id = 'cus_shared'
         user.profile.save()
         job = AccountDeletionCleanup.objects.create(customer_ids=['cus_shared'])
@@ -297,7 +298,7 @@ class ExternalCleanupTests(TestCase):
 
     @patch('accounts.deletion.default_storage.delete')
     def test_shared_media_is_not_deleted(self, storage):
-        user = get_user_model().objects.create_user(username='shared-file-owner')
+        user = with_part_91_default(get_user_model().objects.create_user(username='shared-file-owner'))
         Aircraft.objects.create(user=user, aircraft_type='C172', image='aircraft/shared.png')
         job = AccountDeletionCleanup.objects.create(media_names=['aircraft/shared.png'])
         clean_external_resources(job.pk)

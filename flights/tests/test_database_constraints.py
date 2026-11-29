@@ -22,7 +22,7 @@ class DatabaseConstraintTests(TestCase):
             get_user_model()(username='constraints-owner'), get_user_model()(username='constraints-other')])
         cls.aircraft = Aircraft.objects.bulk_create([Aircraft(user=cls.owner, aircraft_type='A320')])[0]
         cls.tail = TailNumber.objects.bulk_create([TailNumber(user=cls.owner, aircraft=cls.aircraft, registration='N123AB')])[0]
-        cls.flight = Flight.objects.bulk_create([Flight(user=cls.owner, aircraft_type=cls.aircraft,
+        cls.flight = Flight.objects.bulk_create([Flight(operating_rule='91', user=cls.owner, aircraft_type=cls.aircraft,
             registration=cls.tail, date=date(2026, 1, 1), route='IAH-LAX', duration=Decimal('1.0'))])[0]
         cls.imported = Imported.objects.bulk_create([Imported(user=cls.owner, aircraft_type=cls.aircraft)])[0]
 

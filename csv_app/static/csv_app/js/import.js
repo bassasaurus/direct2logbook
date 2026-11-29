@@ -55,7 +55,7 @@
     }
     function setButton(state) {
       $('[data-csv-step]').removeAttr('aria-current');
-      $('[data-csv-step="' + (state === 'needs_review' ? '5' : '8') + '"]').attr('aria-current', 'step');
+      $('[data-csv-step="' + (state === 'needs_review' ? '4' : '9') + '"]').attr('aria-current', 'step');
       var labels = {submitting: 'Submitting…', queued: 'Queued', processing: 'Importing…',
         unconfirmed: 'Checking request…', completed: 'Imported', failed: 'Import failed', expired: 'Preview expired', needs_review: 'Correct aircraft/tailnumber'};
       var terminal = ['completed', 'failed', 'expired', 'needs_review'].indexOf(state) !== -1;

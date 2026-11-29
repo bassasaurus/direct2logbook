@@ -141,15 +141,9 @@ class AircraftAdmin(admin.ModelAdmin):
     list_filter = ('user',)
 
 class TailnumberAdminForm(forms.ModelForm):
-    is_121 = forms.BooleanField(required=False, label='Is 121')
-    is_135 = forms.BooleanField(required=False, label='Is 135')
-    is_91 = forms.BooleanField(required=False, label='Part 91')
-    is_125 = forms.BooleanField(required=False, label='Part 125')
-    is_137 = forms.BooleanField(required=False, label='Part 137')
-
     class Meta:
         model = TailNumber
-        fields = '__all__'
+        exclude = ['is_91', 'is_121', 'is_125', 'is_135', 'is_137']
 
     def clean(self):
         from flights.record_validation import validate_tailnumber
@@ -165,9 +159,9 @@ class TailnumberAdmin(admin.ModelAdmin):
     def get_changelist_form(self, request, **kwargs):
         return super().get_changelist_form(request, **{'form': self.form, **kwargs})
 
-    list_display = ('registration', 'user', 'pk', 'aircraft', 'is_121', 'is_135', 'is_91', 'is_125', 'is_137')
+    list_display = ('registration', 'user', 'pk', 'aircraft')
     list_display_links = ('pk',)
-    list_editable = ('registration', 'is_121', 'is_135', 'is_91', 'is_125', 'is_137')
+    list_editable = ('registration',)
     search_fields = ('registration',)
     empty_value_display = ''
 

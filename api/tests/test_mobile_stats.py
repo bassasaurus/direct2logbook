@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APITestCase
@@ -7,8 +8,8 @@ from flights.models import Stat, Total
 @override_settings(SECURE_SSL_REDIRECT=False)
 class MobileStatsTests(APITestCase):
     def setUp(self):
-        self.owner = get_user_model().objects.create_user(username='stats-owner')
-        self.other = get_user_model().objects.create_user(username='stats-other')
+        self.owner = with_part_91_default(get_user_model().objects.create_user(username='stats-owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='stats-other'))
         Total.objects.filter(user=self.owner).delete()
         Total.objects.filter(user=self.other).delete()
         Total.objects.create(user=self.owner, total='All', total_time='1234.5', pilot_in_command='900.0')

@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from decimal import Decimal
 from django.contrib.auth import get_user_model
@@ -14,8 +15,8 @@ from profile.models import Reminder
 @override_settings(SECURE_SSL_REDIRECT=False)
 class FlightConditionMilestoneTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user('condition-milestones')
-        self.other = get_user_model().objects.create_user('other-condition-milestones')
+        self.user = with_part_91_default(get_user_model().objects.create_user('condition-milestones'))
+        self.other = with_part_91_default(get_user_model().objects.create_user('other-condition-milestones'))
         self.client.force_login(self.user)
         self.mobile = APIClient()
         self.mobile.force_authenticate(self.user)

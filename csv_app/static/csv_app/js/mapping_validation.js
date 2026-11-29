@@ -3,14 +3,49 @@
   const form = document.getElementById('csv-mapping-form');
   const button = form?.querySelector('[data-mapping-continue]');
   if (!button) return;
-  const status = form.querySelector('[data-mapping-validation]');
+  const feedback = new Map();
+  let validationFailed = false;
+  const requestFeedback = document.createElement('div');
+  requestFeedback.className = 'text-danger small mt-2';
+  requestFeedback.hidden = true;
+  requestFeedback.setAttribute('role', 'alert');
+  button.insertAdjacentElement('afterend', requestFeedback);
+  function fieldFeedback(field) {
+    if (!feedback.has(field)) {
+      const message = document.createElement('div');
+      message.id = field.id + '-mapping-feedback';
+      message.className = 'text-danger small mt-1';
+      message.hidden = true;
+      message.setAttribute('aria-live', 'polite');
+      (field.closest('.form-check') || field).insertAdjacentElement('afterend', message);
+      const described = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+      if (!described.includes(message.id)) described.push(message.id);
+      field.setAttribute('aria-describedby', described.join(' '));
+      feedback.set(field, message);
+    }
+    return feedback.get(field);
+  }
   let generation = 0, timer, controller;
-  function schedule() {
+  function schedule(event) {
+    // A previous server error no longer describes an edited value. Clear it
+    // immediately, even if the next request cannot reach the server.
+    const edited = event?.target;
+    if (edited?.setCustomValidity && edited !== button) {
+      edited.setCustomValidity('');
+      edited.removeAttribute('aria-invalid');
+      const message = feedback.get(edited);
+      if (message) message.hidden = true;
+      (edited.closest('.form-check') || edited.parentElement)?.querySelectorAll('[data-server-field-feedback]')
+        .forEach(node => {node.hidden = true;});
+    }
+    requestFeedback.hidden = true;
     const current = ++generation;
     clearTimeout(timer);
     controller?.abort();
     button.disabled = true;
-    status.textContent = 'Checking choices…';
+    validationFailed = false;
+    button.textContent = 'Checking…';
+    button.setAttribute('aria-busy', 'true');
     timer = setTimeout(async function () {
       controller = new AbortController();
       try {
@@ -18,10 +53,18 @@
         body.set('validate_only', '1');
         const response = await fetch(form.action, {method: 'POST', body, credentials: 'same-origin',
           signal: controller.signal, headers: {'Accept': 'application/json'}});
-        if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Validation unavailable');
+        if (response.status === 410) throw new Error('This preview has expired. Choose the file again.');
+        if (!response.ok || !response.headers.get('content-type')?.includes('application/json'))
+          throw new Error('Could not check the form. Retry Check.');
         const result = await response.json();
         if (current !== generation) return;
+        button.formNoValidate = false;
         button.disabled = result.valid !== true;
+        button.textContent = 'Continue';
+        button.removeAttribute('aria-busy');
+        form.querySelectorAll('[data-server-field-feedback]').forEach(node => {node.hidden = true;});
+        const registryError = form.querySelector('[data-registry-error]');
+        if (registryError) registryError.textContent = [...new Set((result.errors.map_1 || []).map(error => error.message))].join(' ');
         for (const [name, required] of Object.entries(result.mapping_requirements || {})) {
           const select = form.elements.namedItem(name);
           if (select) {
@@ -31,13 +74,20 @@
           }
         }
         for (const field of form.elements) {
-          if (!field.setCustomValidity || !field.name) continue;
+          if (!field.setCustomValidity || !field.name || field.type === 'hidden') continue;
           const errors = result.errors[field.name] || [];
-          field.setCustomValidity(errors.map(error => error.message).join(' '));
+          const text = [...new Set(errors.map(error => error.message))].join(' ');
+          field.setCustomValidity(text);
+          const message = fieldFeedback(field);
+          message.textContent = text;
+          message.hidden = !text;
+          if (text) {
+            const details = field.closest('details');
+            if (details) details.open = true;
+          }
           if (errors.length) field.setAttribute('aria-invalid', 'true');
           else field.removeAttribute('aria-invalid');
         }
-        status.textContent = result.valid ? '' : Object.values(result.errors).flat().map(error => error.message).join(' ');
         const year = form.querySelector('[data-year-confirmation]');
         if (year) year.hidden = !result.year_required;
         const checks = result.block_checks || [];
@@ -59,13 +109,24 @@
         }
       } catch (error) {
         if (current !== generation || error.name === 'AbortError') return;
-        status.textContent = 'Unable to check choices. Check your connection or reload the preview.';
+        validationFailed = true;
+        button.disabled = false;
+        button.textContent = 'Retry Check';
+        // Native constraint validation must not block a validation retry.
+        button.formNoValidate = true;
+        requestFeedback.textContent = error.message;
+        requestFeedback.hidden = false;
+        button.removeAttribute('aria-busy');
       }
     }, 200);
   }
   form.addEventListener('input', schedule);
   form.addEventListener('change', schedule);
-  form.addEventListener('submit', function (event) {if (button.disabled) event.preventDefault();});
+  form.addEventListener('submit', function (event) {
+    if (event.submitter?.name === 'lookup_aircraft') return;
+    if (validationFailed) { event.preventDefault(); schedule(); }
+    else if (button.disabled) event.preventDefault();
+  });
   window.addEventListener('pageshow', schedule);
   schedule();
 })();

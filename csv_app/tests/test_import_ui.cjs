@@ -5,6 +5,70 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const code = fs.readFileSync(path.join(__dirname, '../static/csv_app/js/import.js'), 'utf8');
+const registryCode = fs.readFileSync(path.join(__dirname, '../static/csv_app/js/registry_suggestions.js'), 'utf8');
+
+function registryPlayground(panelPresent = true) {
+  const mode = new EventTarget();
+  mode.value = panelPresent ? 'registry' : '';
+  const reference = new EventTarget();
+  reference.selectedOptions = [{dataset: {aircraftType: 'JS32'}}];
+  const aircraft = new EventTarget();
+  aircraft.value = 'EXISTING';
+  const confirmed = {checked: true};
+  const excluded = new EventTarget();
+  excluded.checked = false;
+  const fields = {'input[type="checkbox"]': confirmed, select: reference, 'input[type="text"]': aircraft, '[data-registry-exclude]': excluded};
+  const row = {querySelector: key => fields[key], querySelectorAll: key => key === 'input,select' ? [reference, aircraft, confirmed, excluded] : [reference, aircraft]};
+  const panel = {querySelectorAll: () => [reference, aircraft, confirmed, excluded]};
+  let submissions = 0;
+  const form = {
+    querySelector: selector => selector.includes('mapping-target') ? mode : selector.includes('registry-panel') ? (panelPresent ? panel : null) : {},
+    querySelectorAll: () => panelPresent ? [row] : [],
+    requestSubmit: () => {submissions++;},
+  };
+  vm.runInNewContext(registryCode, {document: {getElementById: () => form}, Event});
+  return {mode, reference, aircraft, confirmed, excluded, submissions: () => submissions};
+}
+
+test('excluding an unresolved registration skips its inputs and can be reversed', () => {
+  const page = registryPlayground();
+  page.excluded.checked = true;
+  page.excluded.dispatchEvent(new Event('change'));
+  assert.equal(page.aircraft.disabled, true);
+  assert.equal(page.reference.disabled, true);
+  assert.equal(page.excluded.disabled, false);
+  page.excluded.checked = false;
+  page.excluded.dispatchEvent(new Event('change'));
+  assert.equal(page.aircraft.disabled, false);
+  assert.equal(page.confirmed.checked, false);
+});
+
+test('choosing a registry candidate fills its ICAO type and requires reconfirmation', () => {
+  const page = registryPlayground();
+  assert.equal(page.aircraft.value, 'EXISTING');
+  page.reference.dispatchEvent(new Event('change'));
+  assert.equal(page.aircraft.value, 'JS32');
+  assert.equal(page.confirmed.checked, false);
+  page.confirmed.checked = true;
+  page.aircraft.dispatchEvent(new Event('input'));
+  assert.equal(page.confirmed.checked, false);
+});
+
+test('unknown or manual registry candidates do not retain a previous ICAO type', () => {
+  const page = registryPlayground();
+  page.reference.selectedOptions = [{dataset: {aircraftType: ''}}];
+  page.reference.dispatchEvent(new Event('change'));
+  assert.equal(page.aircraft.value, '');
+  assert.equal(page.confirmed.checked, false);
+});
+
+test('selecting registry mode waits for the dedicated aircraft step', () => {
+  const page = registryPlayground(false);
+  assert.equal(page.submissions(), 0);
+  page.mode.value = 'registry';
+  page.mode.dispatchEvent(new Event('change'));
+  assert.equal(page.submissions(), 0);
+});
 
 function playground(maxBytes = 2 * 1024 * 1024) {
   const input = new EventTarget();

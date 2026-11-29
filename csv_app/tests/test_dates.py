@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from csv_app.tests.record_fixtures import seed_records
 import csv
 import io
@@ -77,7 +78,7 @@ class CSVDateDetectionTests(SimpleTestCase):
 class CSVDateWizardTests(TestCase):
     def setUp(self):
         seed_airports()
-        self.user = get_user_model().objects.create_user('csv-dates')
+        self.user = with_part_91_default(get_user_model().objects.create_user('csv-dates'))
         seed_records(self.user)
         self.client.force_login(self.user)
 
@@ -151,7 +152,7 @@ class CSVDateWizardTests(TestCase):
         protected = Client(enforce_csrf_checks=True)
         protected.force_login(self.user)
         self.assertEqual(protected.post(url, {'date_order': 'dmy'}).status_code, 403)
-        other = get_user_model().objects.create_user('other-csv-dates')
+        other = with_part_91_default(get_user_model().objects.create_user('other-csv-dates'))
         self.client.force_login(other)
         self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.client.post(url, {'date_order': 'dmy'}).status_code, 404)

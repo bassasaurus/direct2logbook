@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 import uuid
 from django.contrib.auth import get_user_model
 from django.test import override_settings
@@ -9,8 +10,8 @@ from flights.models import Aircraft, TailNumber
 @override_settings(SECURE_SSL_REDIRECT=False)
 class TailnumberSyncTests(APITestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='tail-sync-owner')
-        self.other = get_user_model().objects.create_user(username='tail-sync-other')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='tail-sync-owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='tail-sync-other'))
         Aircraft.objects.create(user=self.user, aircraft_type='C172')
         Aircraft.objects.create(user=self.other, aircraft_type='A320')
         self.client.force_authenticate(self.user)
@@ -84,13 +85,15 @@ class TailnumberSyncTests(APITestCase):
         self.payload['action'] = 'delete'
         self.assertEqual(self.send().status_code, 400)
 
-    def test_invalid_rules_and_registration_are_rejected(self):
+    def test_invalid_registration_is_rejected_but_legacy_rules_are_ignored(self):
         self.payload['data']['is_135'] = True
-        self.assertEqual(self.send().status_code, 400)
-        self.payload['data']['is_135'] = False
         self.payload['data']['registration'] = 'X' * 9
         self.assertEqual(self.send().status_code, 400)
         self.assertFalse(TailNumber.objects.exists())
+        self.payload['data']['registration'] = 'N987ZX'
+        response = self.send()
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(response.data['record']['is_135'])
 
     def test_flight_can_use_tailnumber_after_acknowledged_creation(self):
         self.send()

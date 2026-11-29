@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from decimal import Decimal
 import hashlib
@@ -16,7 +17,7 @@ from api.revisions import aircraft_revision
 
 class AircraftCharacteristicsTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='characteristics')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='characteristics'))
 
     def payload(self, category='A', klass='SEL', engine='electric'):
         data = {'aircraft_type': 'TEST', 'aircraft_category': category, 'aircraft_class': klass,

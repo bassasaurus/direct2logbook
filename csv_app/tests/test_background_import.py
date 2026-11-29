@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from io import StringIO
@@ -24,8 +25,8 @@ from flights.models import Flight, Approach, Aircraft, TailNumber, Total
 @override_settings(SECURE_SSL_REDIRECT=False)
 class CSVBackgroundImportTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='csv_background', email='bg@example.com')
-        self.other = get_user_model().objects.create_user(username='csv_background_other')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='csv_background', email='bg@example.com'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='csv_background_other'))
         self.client.force_login(self.user)
         self.batch = CSVImportBatch.objects.create(user=self.user, content=content(), row_count=1)
         publisher = patch('csv_app.submission.import_csv_batch.apply_async')
@@ -229,7 +230,7 @@ class CSVBackgroundProgressConcurrencyTests(TransactionTestCase):
     def test_status_and_repeat_submission_do_not_wait_for_import_transaction(self):
         if connection.vendor != 'postgresql':
             self.skipTest('PostgreSQL MVCC regression')
-        user = get_user_model().objects.create_user(username='csv_progress_concurrent')
+        user = with_part_91_default(get_user_model().objects.create_user(username='csv_progress_concurrent'))
         batch = CSVImportBatch.objects.create(user=user, content=content(), row_count=1,
             status='queued', task_id=str(uuid.uuid4()), submitted_at=timezone.now())
         started, release = Event(), Event()
@@ -267,7 +268,7 @@ class CSVBackgroundProgressConcurrencyTests(TransactionTestCase):
         if connection.vendor != 'postgresql':
             self.skipTest('PostgreSQL CAS regression')
         from csv_app.submission import queue_csv_import
-        user = get_user_model().objects.create_user(username='csv_queue_concurrent')
+        user = with_part_91_default(get_user_model().objects.create_user(username='csv_queue_concurrent'))
         batch = CSVImportBatch.objects.create(user=user, content=content(), row_count=1)
         barrier = Barrier(2)
         def submit():
@@ -290,7 +291,7 @@ class CSVBackgroundProgressConcurrencyTests(TransactionTestCase):
         if connection.vendor != 'postgresql':
             self.skipTest('PostgreSQL skip-locked regression')
         from django.db import transaction
-        user = get_user_model().objects.create_user(username='csv_cleanup_active')
+        user = with_part_91_default(get_user_model().objects.create_user(username='csv_cleanup_active'))
         batch = CSVImportBatch.objects.create(user=user, content=content(), row_count=1,
             status='processing', task_id=str(uuid.uuid4()),
             updated_at=timezone.now() - timedelta(minutes=21))

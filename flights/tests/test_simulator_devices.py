@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from decimal import Decimal
 from importlib import import_module
@@ -18,7 +19,7 @@ from home.iacra import device_totals, iacra_tables
 @override_settings(SECURE_SSL_REDIRECT=False)
 class SimulatorDeviceTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='sim-pilot')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='sim-pilot'))
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='B737',
             aircraft_category='A', aircraft_class='MEL', turbine=True, large=True)
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft,
@@ -137,7 +138,7 @@ class SimulatorDeviceTests(TestCase):
         self.flight(simulator=True, device_type='FFS', device_id='F1', duration='4.0', dual=True, simulated_instrument='2.5')
         self.flight(simulator=True, device_type='FTD', device_id='T1', duration='1.5')
         self.flight(simulator=True, duration='3.0')  # No guessed classification.
-        other = get_user_model().objects.create_user(username='sim-other')
+        other = with_part_91_default(get_user_model().objects.create_user(username='sim-other'))
         ac = Aircraft.objects.create(user=other, aircraft_type='B737')
         Flight.objects.create(user=other, aircraft_type=ac, simulator=True,
                               device_type='FFS', device_id='Foreign', route='', date=date.today(), duration='9.0')

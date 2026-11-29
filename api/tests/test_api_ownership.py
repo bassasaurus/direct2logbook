@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 
 from django.contrib.auth import get_user_model
@@ -11,8 +12,8 @@ from flights.models import Aircraft, Flight, TailNumber
 @override_settings(SECURE_SSL_REDIRECT=False)
 class APIRecordOwnershipTests(APITestCase):
     def setUp(self):
-        self.owner = get_user_model().objects.create_user(username='api_owner')
-        self.other = get_user_model().objects.create_user(username='api_other')
+        self.owner = with_part_91_default(get_user_model().objects.create_user(username='api_owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='api_other'))
         self.aircraft = Aircraft.objects.create(user=self.owner, aircraft_type='C172')
         self.other_aircraft = Aircraft.objects.create(user=self.other, aircraft_type='A320')
         self.tail = TailNumber.objects.create(

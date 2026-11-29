@@ -70,6 +70,7 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 # Deployment-specific ceilings may be lower than the tested application limits.
 CSV_IMPORT_MAX_ROWS = config('CSV_IMPORT_MAX_ROWS', default=10_000, cast=int)
 CSV_IMPORT_MAX_BYTES = config('CSV_IMPORT_MAX_BYTES', default=20 * 1024 * 1024, cast=int)
+REGISTRY_LOOKUP_PRIMARY = config('REGISTRY_LOOKUP_PRIMARY', default='openairdocs')
 
 CSRF_USE_SESSIONS = True
 CSRF_FAILURE_VIEW = 'accounts.security.csrf_failure'
@@ -109,6 +110,7 @@ INSTALLED_APPS = [
     'flights',
     'pdf_output',
     'csv_app',
+    'registry_lookup',
     'signature',
     'signature_pad',
 

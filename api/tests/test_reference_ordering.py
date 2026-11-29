@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APITestCase
@@ -8,8 +9,8 @@ from flights.models import Aircraft, TailNumber
 @override_settings(SECURE_SSL_REDIRECT=False)
 class ReferenceOrderingTests(APITestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='reference-owner')
-        self.other = get_user_model().objects.create_user(username='reference-other')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='reference-owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='reference-other'))
         self.client.force_authenticate(self.user)
 
     def test_aircraft_types_are_alphabetical_ignoring_case(self):

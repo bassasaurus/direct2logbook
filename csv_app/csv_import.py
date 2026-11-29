@@ -72,7 +72,8 @@ def csv_import(request, file):
 
 def _save_flights(user, rows):
     for index, row in enumerate(rows, start=2):
-        values = row.copy()
+        from flights.operating_rules import prepare_flight_rule
+        values = prepare_flight_rule(row.copy(), user=user)
         aircraft, _ = Aircraft.objects.get_or_create(user=user, aircraft_type=values.pop('aircraft'))
         registration_name = values.pop('registration')
         registration = None

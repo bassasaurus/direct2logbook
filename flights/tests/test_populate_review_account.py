@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date, timedelta
 from io import StringIO
 
@@ -10,8 +11,8 @@ from flights.models import Aircraft, Flight, TailNumber
 
 class PopulateReviewAccountTests(TestCase):
     def test_copies_latest_100_and_only_their_reference_records(self):
-        source = get_user_model().objects.create_user(username="sample_source")
-        reviewer = get_user_model().objects.create_user(username="sample_reviewer")
+        source = with_part_91_default(get_user_model().objects.create_user(username="sample_source"))
+        reviewer = with_part_91_default(get_user_model().objects.create_user(username="sample_reviewer"))
         aircraft = Aircraft.objects.create(
             user=source, aircraft_type="C172", aircraft_category="A",
             aircraft_class="SEL", piston=True, simple=True, small=True,

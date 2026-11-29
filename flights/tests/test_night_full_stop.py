@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from decimal import Decimal
 from django.contrib.auth import get_user_model
@@ -14,7 +15,7 @@ from csv_app.tests.airport_fixtures import seed_airports
 class NightFullStopTests(APITestCase):
     def setUp(self):
         seed_airports()
-        self.user=get_user_model().objects.create_user('night-full-stop')
+        self.user=with_part_91_default(get_user_model().objects.create_user('night-full-stop'))
         self.aircraft,self.tail=seed_records(self.user)
         self.client.force_authenticate(self.user)
         self.base=dict(user=self.user,date=date(2026,11,27),aircraft_type=self.aircraft,

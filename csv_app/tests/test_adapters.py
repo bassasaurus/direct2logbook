@@ -5,6 +5,7 @@ MyFlightbookWeb/Public/ImportTemplate.csv; NC Software Windows Style/Export docs
 AstroPhysX/flightline-tracker/app/services/logbook_service.py expected columns.
 See RELIABILITY.md for source URLs and format limitations.
 """
+from flights.tests.factories import with_part_91_default
 import csv
 import io
 from types import SimpleNamespace
@@ -349,7 +350,7 @@ class NativeAdapterWizardTests(TestCase):
 
     def setUp(self):
         seed_airports()
-        self.user=get_user_model().objects.create_user('native-adapters')
+        self.user=with_part_91_default(get_user_model().objects.create_user('native-adapters'))
         seed_records(self.user)
         self.client.force_login(self.user)
 
@@ -513,7 +514,7 @@ class NativeAdapterWizardTests(TestCase):
         self.assertEqual(Flight.objects.get().aircraft_type.aircraft_type,'C172')
 
     def test_stock_template_never_looks_up_another_users_aircraft(self):
-        other=get_user_model().objects.create_user('foreign-adapter-records')
+        other=with_part_91_default(get_user_model().objects.create_user('foreign-adapter-records'))
         a=Aircraft.objects.create(user=other,aircraft_type='PA28')
         from flights.models import TailNumber
         TailNumber.objects.create(user=other,aircraft=a,registration='N77777')

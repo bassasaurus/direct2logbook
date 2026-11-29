@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from unittest.mock import patch
 
@@ -13,7 +14,7 @@ from profile.models import Reminder
 
 class InstrumentPresentationTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user('instrument-display')
+        self.user = with_part_91_default(get_user_model().objects.create_user('instrument-display'))
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172', aircraft_category='A', aircraft_class='SEL')
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N123', is_91=True)
 

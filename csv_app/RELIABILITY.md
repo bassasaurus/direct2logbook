@@ -658,3 +658,42 @@ zero-padded Excel number formats preserve leading zeros. Saved cell values
 should be reviewed in the wizard, particularly for formulas that may be stale.
 A workbook/table retry uses the extracted table digest, maintaining the existing
 per-account duplicate-upload protection. Existing CSV/TSV behavior is unchanged.
+
+## Training checkout reports
+
+The `checkout-report` signature is based on an observed export with Check-Out
+Date, Aircraft Type, Aircraft Tail Nr., Flight, SEL Time and MEL Time headings.
+A preceding Numbers table title is skipped while source row indexes are retained.
+Checkout timestamps supply the date; From + Oth.1 + To supply Route. PIC, Night,
+X-Country, Act. Instr., Sim Instr., Sim. Time and Inst. Appr. are matched as their
+logged values. CHIEF is not assumed to be a pilot role. Day is a time bucket;
+Land has no day/night split, so neither is silently mapped to Day Landings.
+Unselected columns still need explicit acknowledgement in the wizard.
+
+FFS/FTD/BATD/AATD values in Aircraft Type identify devices, not the represented
+aircraft model. Those rows retain their device identifier and classification,
+clear the aircraft registration and require the represented aircraft and missing
+device duration to be supplied. Missing roles, routes or durations remain errors;
+a training context never supplies an assumed role or invented hours.
+
+## Role corrections
+
+Each CSV correction card uses a Choose a Role checkbox group for PIC, SIC, XC,
+CFI, Dual and Solo. Selected choices use the row's full Duration; numeric role
+inputs are hidden. Imported partial amounts remain flagged until the user
+explicitly accepts a full-duration selection, clears the role, or excludes the
+row. XC remains optional. Originals and edit/conversion metadata are retained.
+Shared multi-row correction controls were removed following UI review.
+
+PIC and SIC correction checkboxes exclude each other within each row. Solo
+selects PIC and clears SIC; selecting SIC or clearing PIC clears Solo. The server
+also applies Solo → PIC and rejects conflicting PIC/SIC checkbox submissions.
+Explicitly selecting PIC or SIC clears the opposite role's staged hours while
+retaining the original source values for review.
+
+Training-role selection follows the flight form: choosing Dual clears SIC, Solo
+and CFI; choosing CFI clears Dual and Solo; choosing Solo clears Dual and CFI
+and selects PIC. PIC remains available alongside Dual/CFI; XC is independent.
+The flight form permits selecting SIC after Dual, and correction submission
+preserves that explicit combination. Incompatible Dual/CFI/Solo submissions
+require correction rather than silently discarding a checked choice.

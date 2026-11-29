@@ -43,9 +43,10 @@ class ColumnMappingForm(forms.Form):
     ignore_unused = forms.BooleanField(required=False, label='Ignore the unselected columns listed above',
                                        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
 
-    def __init__(self, *args, table, **kwargs):
+    def __init__(self, *args, table, defer_registry=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.table = table
+        self.defer_registry = defer_registry
         suggestions = table.suggestions()
         columns = [(str(index), f"{name or 'Unnamed'} (column {index + 1}) — {', '.join(table.samples(index)) or 'Blank'}")
                    for index, name in enumerate(table.headers)]
@@ -71,6 +72,15 @@ class ColumnMappingForm(forms.Form):
             self.fields[f'map_{MAPPING_FIELDS.index(name)}'].required = self.has_actual_flights
         self.fields['time_units'].required = self.needs_numeric_units
         self.fields['time_units'].initial = self.time_detection['suggestion']
+        from .registry_suggestions import setup
+        if defer_registry and not self['map_1'].value() and str(self['map_2'].value()).isdigit():
+            if self.is_bound:
+                self.data = self.data.copy()
+                self.data['map_1'] = 'registry'
+            else:
+                self.initial['map_1'] = 'registry'
+            self._bound_fields_cache.clear()
+        setup(self)
 
     @property
     def has_actual_flights(self):
@@ -118,6 +128,8 @@ class ColumnMappingForm(forms.Form):
         return 'hours' if self.time_detection['clear'] else self['time_units'].value() or ''
 
     def unmatched_reason(self, name):
+        if name == 'aircraft' and self.table.source_key == 'ramp-log':
+            return 'This file has operating rules, not aircraft models. Supply the aircraft types before importing.'
         candidates = self.table.candidates().get(name, [])
         if len(candidates) > 1 and name not in self.table.suggestions():
             headings = ', '.join(f'{self.table.headers[index]} (column {index + 1})' for index in candidates)
@@ -152,12 +164,15 @@ class ColumnMappingForm(forms.Form):
             group = 'required' if required else 'review' if errors or ambiguous else 'matched' if selected else 'optional'
             reason = self.unmatched_reason(name)
             status = ('Choose between columns. ' + reason if ambiguous else
+                      ('Resolve in Aircraft step' if self.defer_registry else 'Confirmed by tailnumber') if selected == 'registry' else
                       'Shared value' if selected == 'constant' else
                       'Calculated from block times' if selected == 'block_times' else
                       'Built from airports' if selected == 'airports' else
                       'Suggested match' if selected and str(suggestions.get(name)) == str(selected) else
                       'Selected' if selected else reason)
             conversion = []
+            if name == 'date' and str(selected).isdigit() and self.table.source_key == 'ramp-log' and self.table.derived.get(int(selected)) == 'date':
+                conversion.append('Ramp Out → Date (date only)')
             if str(selected).isdigit() and self.table.source_key == 'foreflight':
                 prepared = self.table.headers[int(selected)]
                 if prepared in ('Structured Approach Count', 'Structured Approach Types'):
@@ -326,7 +341,12 @@ class ColumnMappingForm(forms.Form):
         mapping = {}
         for index, name in enumerate(MAPPING_FIELDS):
             selected = cleaned.get(f'map_{index}')
-            if selected == 'constant':
+            if name == 'aircraft' and selected == 'registry':
+                from .registry_suggestions import clean
+                confirmed = {'pending_registry': True} if self.defer_registry else clean(self)
+                if confirmed:
+                    mapping[name] = confirmed
+            elif selected == 'constant':
                 value = cleaned.get(f'value_{index}', '')
                 if not value:
                     self.add_error(f'value_{index}', 'Enter the value to use for every row.')
@@ -337,21 +357,21 @@ class ColumnMappingForm(forms.Form):
             elif selected and selected != 'airports':
                 mapping[name] = {'column': int(selected)}
         if not any(name in mapping for name in ('pilot in command', 'second in command', 'solo', 'dual')):
-            self.add_error(None, 'Choose a column or shared value for PIC, SIC, Solo, or Dual.')
+            self.add_error(f'map_{MAPPING_FIELDS.index("pilot in command")}', 'Choose a column or shared value for PIC, SIC, Solo, or Dual.')
         if self.needs_year_confirmation and not cleaned.get('confirm_short_years'):
             self.add_error('confirm_short_years', 'Confirm the two-digit years or use four-digit years in the file.')
         if self.unused_columns() and not cleaned.get('ignore_unused'):
             self.add_error('ignore_unused', 'Match the remaining columns or confirm that they can be ignored.')
         if 'route' in mapping and ('departure' in mapping or 'destination' in mapping):
-            self.add_error(None, 'Choose Route or departure/destination airports, not both.')
+            self.add_error(f'map_{MAPPING_FIELDS.index("route")}', 'Choose Route or departure/destination airports, not both.')
         if ('departure' in mapping) != ('destination' in mapping):
-            self.add_error(None, 'Match both Departure Airport and Destination Airport.')
+            self.add_error(f'map_{MAPPING_FIELDS.index("destination" if "departure" in mapping else "departure")}', 'Match both Departure Airport and Destination Airport.')
         if cleaned.get(f'map_{MAPPING_FIELDS.index("route")}') == 'airports' and not {'departure', 'destination'} <= mapping.keys():
             self.add_error(f'map_{MAPPING_FIELDS.index("route")}', 'Match both Departure Airport and Destination Airport to build Route.')
         if ('block out' in mapping) != ('block in' in mapping):
-            self.add_error(None, 'Match both Block Out and Block In, or leave both unselected.')
+            self.add_error(f'map_{MAPPING_FIELDS.index("block in" if "block out" in mapping else "block out")}', 'Match both Block Out and Block In, or leave both unselected.')
         if mapping.get('duration', {}).get('calculated') == 'block_times' and not {'block out', 'block in'} <= mapping.keys():
-            self.add_error(None, 'Match Block Out and Block In to calculate Duration.')
+            self.add_error(f'map_{MAPPING_FIELDS.index("duration")}', 'Match Block Out and Block In to calculate Duration.')
         if mapping.get('duration', {}).get('calculated') == 'block_times':
             cleaned['confirm_block_difference'] = False
         checks = self.block_checks()
@@ -390,9 +410,7 @@ class RecordResolutionForm(forms.Form):
             if not self.aircraft_stage and entry.get('tailnumber') is None:
                 if not entry['required']:
                     self.fields[f'skip_tail_{index}'] = forms.BooleanField(required=False, label='Use no tailnumber for these simulator sessions', widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
-                self.fields[f'operating_rules_{index}'] = forms.ChoiceField(required=False,
-                    label='Operating rules', choices=[('', 'Choose operating rules'), *OPERATING_RULE_CHOICES],
-                    widget=forms.RadioSelect(attrs={'class': 'form-check-input'}))
+
 
     def clean(self):
         cleaned = super().clean()
@@ -413,12 +431,7 @@ class RecordResolutionForm(forms.Form):
                         choices['pairs'][entry['key']] = {'aircraft': aircraft.pk, 'tailnumber': None}
                         continue
                     from flights.forms import TailNumberForm
-                    rule = cleaned.get(f'operating_rules_{index}')
-                    if not rule:
-                        self.add_error(f'operating_rules_{index}', 'Choose one operating rule.')
-                        continue
-                    tail_form = TailNumberForm({'aircraft': aircraft.pk, 'registration': entry['source'],
-                                                'operating_rules': rule}, user=self.user)
+                    tail_form = TailNumberForm({'aircraft': aircraft.pk, 'registration': entry['source']}, user=self.user)
                     if not tail_form.is_valid():
                         for messages in tail_form.errors.values():
                             for message in messages:
@@ -438,7 +451,7 @@ class RecordResolutionForm(forms.Form):
                  'tailnumber_field': None if self.aircraft_stage else self[f'tailnumber_{entry["index"]}'],
                  'new_tail': not self.aircraft_stage and entry.get('tailnumber') is None,
                  'skip_tail_field': self[f'skip_tail_{entry["index"]}'] if not self.aircraft_stage and entry.get('tailnumber') is None and not entry['required'] else None,
-                 'operating_rules_field': self[f'operating_rules_{entry["index"]}'] if not self.aircraft_stage and entry.get('tailnumber') is None else None}
+                 'operating_rules_field': None}
                 for entry in self.entries]
 
 
@@ -477,7 +490,7 @@ class RowCorrectionForm(forms.Form):
                     label=LABELS.get(name, name.title()), widget=forms.TextInput(attrs={'class': 'form-control',
                     'aria-label': f'Row {line}: {LABELS.get(name, name.title())}'}))
             if self.aircraft_options:
-                self.fields[f'row_{line}_1'] = forms.CharField(required=False, max_length=10, initial=row['values'][1], label='Aircraft Type',
+                self.fields[f'row_{line}_1'] = forms.CharField(required=False, max_length=15, initial=row['values'][1], label='Aircraft Type',
                     widget=forms.Select(choices=[('', 'Choose aircraft from file')] + [(value, value) for value in self.aircraft_options] + [('__custom__', 'Enter another…')], attrs={'class': 'form-select', 'data-row-aircraft': str(line), 'aria-label': f'Row {line}: Aircraft Type'}))
             selected_aircraft = self.data.get(f'row_{line}_1', row['values'][1]) if self.is_bound else row['values'][1]
             registrations = list(self.tailnumber_options.get(str(selected_aircraft).casefold(), []))
@@ -490,9 +503,23 @@ class RowCorrectionForm(forms.Form):
 
             for index in (1, 2):
                 if isinstance(self.fields[f'row_{line}_{index}'].widget, forms.Select):
-                    self.fields[f'custom_row_{line}_{index}'] = forms.CharField(required=False, max_length=10,
+                    self.fields[f'custom_row_{line}_{index}'] = forms.CharField(required=False, max_length=15 if index == 1 else 10,
                         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Enter aircraft type' if index == 1 else 'Enter registration',
                             'aria-label': f'Row {line}: Enter aircraft type' if index == 1 else f'Row {line}: Enter registration'}))
+
+            for index in (5, 6, 7, 14, 15, 16):
+                from .validation import number, CSVValidationError
+                try:
+                    logged = number(row['values'][index])
+                    full = logged > 0 and (logged == number(row['values'][4]) or not data_rows.get('role_times', False) and logged == 1)
+                except CSVValidationError:
+                    full = False
+                self.fields[f'row_{line}_{index}'].widget = forms.HiddenInput()
+                self.fields[f'full_{line}_{index}'] = forms.BooleanField(required=False, initial=full,
+                    label=LABELS.get(data_rows['header'][index], data_rows['header'][index].title()), widget=forms.CheckboxInput(attrs={'class': 'form-check-input',
+                        'data-full-duration': f'id_row_{line}_{index}', 'data-duration-field': f'id_row_{line}_4',
+                        'data-role-row': str(line), 'data-role-index': str(index),
+                        'aria-label': f'Row {line}: {LABELS.get(data_rows["header"][index], data_rows["header"][index])}'}))
 
     def clean(self):
         cleaned = super().clean()
@@ -505,6 +532,45 @@ class RowCorrectionForm(forms.Form):
                     if not value and not cleaned.get(f'exclude_{line}'):
                         self.add_error(f'custom_row_{line}_{index}', 'Enter a value.')
                     cleaned[name] = value
+            for index in (5, 6, 7, 14, 15, 16):
+                if self.data.get('clear_role') == f'{line}:{index}':
+                    cleaned[f'row_{line}_{index}'] = '0'
+                elif cleaned.get(f'full_{line}_{index}'):
+                    cleaned[f'row_{line}_{index}'] = cleaned.get(f'row_{line}_4', '')
+                elif self.data.get(f'roles_{line}') == '1' and self.fields[f'full_{line}_{index}'].initial:
+                    cleaned[f'row_{line}_{index}'] = '0'
+            pic = cleaned.get(f'full_{line}_5') and self.data.get('clear_role') != f'{line}:5'
+            sic = cleaned.get(f'full_{line}_6') and self.data.get('clear_role') != f'{line}:6'
+            solo = cleaned.get(f'full_{line}_16') and self.data.get('clear_role') != f'{line}:16'
+            dual = cleaned.get(f'full_{line}_15') and self.data.get('clear_role') != f'{line}:15'
+            cfi = cleaned.get(f'full_{line}_14') and self.data.get('clear_role') != f'{line}:14'
+            if solo and (dual or cfi):
+                self.add_error(f'full_{line}_16', 'Choose Solo, Dual, or CFI.')
+            elif dual and cfi:
+                self.add_error(f'full_{line}_15', 'Choose Dual or CFI.')
+            elif solo:
+                cleaned[f'row_{line}_14'] = '0'
+                cleaned[f'row_{line}_15'] = '0'
+            elif dual:
+                # The flight form clears SIC when Dual is selected, but permits
+                # subsequently selecting SIC. Preserve that explicit combination.
+                if not sic:
+                    cleaned[f'row_{line}_6'] = '0'
+                cleaned[f'row_{line}_14'] = '0'
+                cleaned[f'row_{line}_16'] = '0'
+            elif cfi:
+                cleaned[f'row_{line}_15'] = '0'
+                cleaned[f'row_{line}_16'] = '0'
+            if solo:
+                cleaned[f'row_{line}_5'] = cleaned.get(f'row_{line}_4', '')
+                cleaned[f'row_{line}_6'] = '0'
+            elif pic and sic:
+                self.add_error(f'full_{line}_5', 'Choose PIC or SIC.')
+            elif pic:
+                cleaned[f'row_{line}_6'] = '0'
+            elif sic:
+                cleaned[f'row_{line}_5'] = '0'
+                cleaned[f'row_{line}_16'] = '0'
         return cleaned
 
     def corrected(self):
@@ -514,22 +580,9 @@ class RowCorrectionForm(forms.Form):
                 line = row['line']
                 row['excluded'] = self.cleaned_data[f'exclude_{line}']
                 updated = [self.cleaned_data[f'row_{line}_{i}'] for i in range(len(data['header']))]
-                edited = set(row.get('edited_fields', []))
-                conversions = dict(row.get('field_conversions', {}))
-                for index, name in enumerate(data['header']):
-                    if updated[index] != row['values'][index]:
-                        import re
-                        if name in HOUR_FIELDS and re.fullmatch(r'\d{1,3}:[0-5]\d', updated[index].strip()):
-                            conversions[name] = 'HH:MM → decimal hours (nearest tenth)'
-                        else:
-                            conversions.pop(name, None)
-                        if updated[index] == row['original'][index]:
-                            edited.discard(name)
-                        else:
-                            edited.add(name)
-                row['edited_fields'] = [name for name in data['header'] if name in edited]
-                row['field_conversions'] = conversions
-                row['values'] = updated
+                from .rows import update_value
+                for index, value in enumerate(updated):
+                    update_value(row, data['header'], index, value)
         return data
 
     def rows(self):
@@ -540,12 +593,13 @@ class RowCorrectionForm(forms.Form):
             for index, name in enumerate(self.data_rows['header']):
                 field = self[f'row_{row["line"]}_{index}']
                 if name in errors:
-                    field.field.widget.attrs['class'] += ' is-invalid'
+                    field.field.widget.attrs['class'] = field.field.widget.attrs.get('class', '') + ' is-invalid'
                     field.field.widget.attrs['aria-invalid'] = 'true'
-                fields.append({'field': field, 'custom_field': self[f'custom_row_{row["line"]}_{index}'] if f'custom_row_{row["line"]}_{index}' in self.fields else None, 'original': row['original'][index],
-                               'error': errors.get(name), 'basic': index < 5 or name in errors})
-            result.append({**row, 'fields': fields, 'basic_fields': [f for f in fields if f['basic']],
-                'extra_fields': [f for f in fields if not f['basic']], 'errors': errors,
+                fields.append({'field': field, 'full_duration': self[f'full_{row["line"]}_{index}'] if f'full_{row["line"]}_{index}' in self.fields else None, 'custom_field': self[f'custom_row_{row["line"]}_{index}'] if f'custom_row_{row["line"]}_{index}' in self.fields else None, 'original': row['original'][index],
+                               'role_index': index, 'error': errors.get(name), 'basic': index < 5 or name in errors or (index in (5, 6, 7, 14, 15, 16) and 'Select PIC, SIC, Solo, or Dual.' in errors.values())})
+            result.append({**row, 'fields': fields, 'basic_fields': [f for f in fields if f['basic'] and not f['full_duration']],
+                'role_fields': [f for f in fields if f['full_duration']],
+                'extra_fields': [f for f in fields if not f['basic'] and not f['full_duration']], 'errors': errors,
                 'exclude': self[f'exclude_{row["line"]}']})
         return result
 

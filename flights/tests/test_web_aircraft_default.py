@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 import uuid
 from html.parser import HTMLParser
 from django.contrib.auth import get_user_model
@@ -12,10 +13,10 @@ from flights.models import Aircraft
 @override_settings(SECURE_SSL_REDIRECT=False)
 class WebAircraftDefaultTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user('web-default')
+        self.user = with_part_91_default(get_user_model().objects.create_user('web-default'))
         self.user.profile.trial = True
         self.user.profile.save()
-        self.other = get_user_model().objects.create_user('foreign-default')
+        self.other = with_part_91_default(get_user_model().objects.create_user('foreign-default'))
         self.first = Aircraft.objects.create(user=self.user, aircraft_type='C172')
         self.second = Aircraft.objects.create(user=self.user, aircraft_type='737')
         self.foreign = Aircraft.objects.create(user=self.other, aircraft_type='FOREIGN')
@@ -54,13 +55,12 @@ class WebAircraftDefaultTests(TestCase):
         self.assertEqual(self.post(self.operation('')).status_code, 200)
         self.assertEqual(self.mobile.get(self.path).data['aircraft_type'], '')
 
-    def test_mobile_selection_is_checked_when_web_list_loads(self):
+    def test_mobile_selection_is_selected_in_web_settings(self):
         payload = self.operation('737')
         self.assertEqual(self.mobile.post(self.path, payload, format='json').status_code, 200)
-        page = self.web.get(reverse('aircraft_list'))
-        self.assertContains(page, f'id="default-aircraft-{self.second.pk}"')
-        self.assertContains(page, 'data-default-aircraft-code="737" checked')
-        self.assertNotContains(page, 'data-default-aircraft-code="FOREIGN"')
+        page = self.web.get(reverse('profile'))
+        self.assertContains(page, f'<option value="{self.second.pk}" selected>737</option>')
+        self.assertNotContains(page, 'FOREIGN')
         self.assertEqual(FlightForm(user=self.user).initial['aircraft_type'], self.second.pk)
 
     def test_csrf_is_required_for_browser_writes(self):
@@ -75,11 +75,14 @@ class WebAircraftDefaultTests(TestCase):
         self.assertEqual(self.post(stale).status_code, 409)
         self.assertEqual(self.web.get(self.path).data['aircraft_type'], '737')
 
-    def test_list_includes_checkbox_for_types_without_tailnumbers(self):
+    def test_defaults_move_from_aircraft_list_to_settings(self):
         page = self.web.get(reverse('aircraft_list'))
         self.assertEqual(len(page.context['aircraft_groups']), 2)
-        self.assertContains(page, f'id="default-aircraft-{self.first.pk}"')
-        self.assertContains(page, f'id="default-aircraft-{self.second.pk}"')
+        self.assertNotContains(page, 'aircraft-default-option')
+        settings = self.web.get(reverse('profile'))
+        self.assertContains(settings, '<h5 id="defaults-heading">Defaults</h5>')
+        self.assertContains(settings, 'C172')
+        self.assertContains(settings, '737')
 
     def test_explicit_create_selection_is_not_replaced_by_default(self):
         self.post(self.operation('C172'))

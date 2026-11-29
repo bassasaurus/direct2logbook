@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from flights.tests.owned_fixtures import owned_aircraft_and_tail
 from datetime import date, timedelta
 from decimal import Decimal
@@ -16,8 +17,8 @@ from flights.signal_total import total_all_update
 
 class RollingStatisticsTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='rolling_owner')
-        self.other = get_user_model().objects.create_user(username='rolling_other')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='rolling_owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='rolling_other'))
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172',
                                                aircraft_category='A', aircraft_class='SEL')
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N123A')

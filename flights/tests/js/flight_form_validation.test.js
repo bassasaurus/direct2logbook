@@ -61,3 +61,11 @@ test('night full-stop count stays separate from all night landings', () => {
   assert.equal(flightEntryErrors({...mixed,night_full_stop_count:'1.5'}, simulatorEntryErrors).night_full_stop_count,'Use a whole number of zero or more.');
   assert.equal(flightEntryErrors({...mixed,night:'0'}, simulatorEntryErrors).night,'Night time required for Full Stops.');
 });
+
+
+test('new operating-rule controls require a single valid choice for actual flights', () => {
+  for (const operating_rule of ['', '92', '91/135']) assert.equal(flightEntryErrors({...valid, operating_rule}, simulatorEntryErrors).operating_rule, 'Required');
+  for (const operating_rule of ['91','121','125','135','137']) assert.equal(flightEntryErrors({...valid, operating_rule}, simulatorEntryErrors).operating_rule, undefined);
+  assert.equal(flightEntryErrors({...valid,operating_rule:'',legacy_operating_rule:true},simulatorEntryErrors).operating_rule,undefined);
+  assert.equal(flightEntryErrors({...valid,simulator:true,operating_rule:''},simulatorEntryErrors).operating_rule,undefined);
+});

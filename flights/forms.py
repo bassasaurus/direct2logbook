@@ -107,6 +107,8 @@ class UserOwnedRelationsFormMixin:
 
 
 class FlightForm(UserOwnedRelationsFormMixin, forms.ModelForm):
+    from flights.form_fields import OperatingRuleField
+    operating_rule = OperatingRuleField(label='Operating Rule')
     night_full_stop_count = forms.IntegerField(required=False, min_value=0, label='Night Full Stops')
     date = forms.DateField(input_formats=DATE_INPUT_FORMATS, widget=NamedDateInput(format='%b %d, %Y'))
     owned_relation_fields = ('aircraft_type', 'registration')
@@ -115,6 +117,10 @@ class FlightForm(UserOwnedRelationsFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['operating_rule'].required = False
+        if not self.is_bound and self.instance._state.adding and self.user is not None:
+            from flights.operating_rules import default_operating_rule
+            self.initial.setdefault('operating_rule', default_operating_rule(self.user))
         self.fields['registration'].required = False
         self.fields['remarks'].strip = False
         self.fields['route'].required = False
@@ -147,6 +153,10 @@ class FlightForm(UserOwnedRelationsFormMixin, forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        from flights.operating_rules import prepare_flight_rule
+        if self.add_prefix('operating_rule') not in self.data and not self.data.get('operating_rule_present'):
+            cleaned.pop('operating_rule', None)
+        prepare_flight_rule(cleaned, self.instance, self.user)
         if cleaned.get('simulator') and (cleaned.get('device_type') or cleaned.get('device_id')):
             cleaned['registration'] = None
         for field, message in validate_flight(cleaned, self.instance).items():
@@ -200,7 +210,7 @@ class FlightForm(UserOwnedRelationsFormMixin, forms.ModelForm):
 
     class Meta:
         model = Flight
-        exclude = ['user', 'night_landings_full_stop']
+        exclude = ['user', 'night_landings_full_stop', 'legacy_operating_rules']
         fields = '__all__'
         widgets = {
             'remarks': forms.Textarea(attrs={'rows': 3, 'maxlength': 500}),
@@ -307,13 +317,9 @@ class AircraftForm(UserOwnedRelationsFormMixin, forms.ModelForm):
 
 
 class TailNumberForm(UserOwnedRelationsFormMixin, forms.ModelForm):
-    operating_rules = forms.ChoiceField(required=False, widget=forms.RadioSelect,
-        choices=OPERATING_RULE_CHOICES)
-    rule_fields = OPERATING_RULES
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        initialize_radio_groups(self, {'operating_rules': self.rule_fields})
         # Mirror server validation while keeping untouched historical records editable.
         previous = self.instance.registration if self.instance.pk else ''
         attrs = self.fields['registration'].widget.attrs
@@ -324,11 +330,9 @@ class TailNumberForm(UserOwnedRelationsFormMixin, forms.ModelForm):
             attrs['pattern'] = '(?:' + escaped + r'|[\s\S]{3,8})'
         else:
             attrs.update(minlength=3, maxlength=8)
-        self.fields['operating_rules'].widget.attrs['required'] = True
 
     def clean(self):
         cleaned = super().clean()
-        clean_radio_group(self, cleaned, 'operating_rules', self.rule_fields)
         for field, message in validate_tailnumber(cleaned, self.instance, user=self.user).items():
             if field not in self.errors:
                 self.add_error(field, message)
@@ -338,7 +342,7 @@ class TailNumberForm(UserOwnedRelationsFormMixin, forms.ModelForm):
 
     class Meta:
         model = TailNumber
-        exclude = ['user']
+        exclude = ['user', *OPERATING_RULES]
         fields = '__all__'
         widgets = {
             'aircraft': autocomplete.ModelSelect2(url='aircraft-autocomplete', attrs={'data-placeholder': 'e.g. C172'}),

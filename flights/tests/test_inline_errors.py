@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from flights.tests.owned_fixtures import owned_aircraft_and_tail
 from datetime import date
 from decimal import Decimal
@@ -17,8 +18,8 @@ from flights.signal_error_flight import update_route_warnings
 @override_settings(SECURE_SSL_REDIRECT=False)
 class InlineErrorTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='inline_owner')
-        self.other = get_user_model().objects.create_user(username='inline_other')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='inline_owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='inline_other'))
         self.user.profile.trial = True
         self.user.profile.save()
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172', piston=True,

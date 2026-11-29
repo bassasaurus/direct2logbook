@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from decimal import Decimal
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.contrib.auth import get_user_model
@@ -90,7 +91,7 @@ class BlockTimeTests(SimpleTestCase):
 class BlockTimeWizardTests(TestCase):
     def setUp(self):
         seed_airports()
-        self.user=get_user_model().objects.create_user('block-import')
+        self.user=with_part_91_default(get_user_model().objects.create_user('block-import'))
         seed_records(self.user)
         self.client.force_login(self.user)
 

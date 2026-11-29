@@ -49,6 +49,7 @@ MATCHES.update({key(alias): name for name, aliases in {
     'instrument': ['Actual Instrument'],
     'device type': ['Training Device Type', 'Simulator Type'], 'device id': ['Training Device ID'],
     'simulator': ['Simulator / FTD'],
+    'operating rules': ['Operating Rule', 'Operating Part', 'FAR Part', 'Regulation'],
     'night full stops': ['Night Full Stops', 'Night Full Stop Count', 'NightLandingsFullStop', 'FS Night Landings'],
 }.items() for alias in aliases})
 
@@ -69,11 +70,15 @@ class SourceTable:
         for index, name in enumerate(self.headers):
             lookup.setdefault(key(name), []).append(index)
         definitions = {
-            'completeroute': ('flightfrom', 'flightroute', 'flightto') if self.source_key == 'logten' else ('from', 'route', 'to'),
-            'entryduration': ('totaltime', 'totalflighttime', 'flighttotaltime', 'duration', 'durationofflight', 'flightsimulator', 'groundsimulator', 'simulator', 'simulatorftd', 'fltsim', 'simulatedflight'),
-            'devicetime': ('totaltime', 'totalflighttime', 'flighttotaltime', 'duration', 'durationofflight', 'flightsimulator', 'groundsimulator', 'simulator', 'simulatorftd', 'fltsim', 'simulatedflight', 'flighttype'),
+            'completeroute': ('flightfrom', 'flightroute', 'flightto') if self.source_key == 'logten' else
+                ('dept', 'dest') if self.source_key == 'ramp-log' else
+                ('from', 'oth1', 'to') if self.source_key == 'checkout-report' else ('from', 'route', 'to'),
+            'flightdate': ('rampout',) if self.source_key == 'ramp-log' else ('checkoutdate',) if self.source_key == 'checkout-report' else (),
+            'entryduration': ('flight', 'simtime') if self.source_key == 'checkout-report' else ('totaltime', 'totalflighttime', 'flighttotaltime', 'duration', 'durationofflight', 'flightsimulator', 'groundsimulator', 'simulator', 'simulatorftd', 'fltsim', 'simulatedflight'),
+            'devicetime': ('flight', 'simtime') if self.source_key == 'checkout-report' else ('totaltime', 'totalflighttime', 'flighttotaltime', 'duration', 'durationofflight', 'flightsimulator', 'groundsimulator', 'simulator', 'simulatorftd', 'fltsim', 'simulatedflight', 'flighttype'),
             'matchedaircrafttype': ('aircraftid', 'tailnumber'),
-            'flightregistration': ('tailnumber', 'groundsimulator') if self.source_key == 'myflightbook' else ('aircraftid',), 'trainingdevicetype': ('aircraftid',),
+            'representedaircrafttype': ('aircrafttype',),
+            'flightregistration': ('aircrafttailnr', 'aircrafttype') if self.source_key == 'checkout-report' else ('tailnumber', 'groundsimulator') if self.source_key == 'myflightbook' else ('aircraftid',), 'trainingdevicetype': ('aircraftid',),
             'trainingdeviceid': ('aircraftid',), 'atdlevel': ('aircraftid',),
             'nightfullstops': ('nightlandingsfullstop','fsnightlandings'),
         }
@@ -189,17 +194,17 @@ class SourceTable:
 
 
 def read_source(content, user=None):
-    from .adapters import read_delimited, source_kind, foreflight_tables, adapt_source
+    from .adapters import read_delimited, source_kind, foreflight_tables, flight_table, adapt_source
     parsed, delimiter = read_delimited(content)
     if not parsed or not parsed[0]:
         raise CSVValidationError('The CSV is empty or has no header.')
     sectioned = any(row and row[0].strip().casefold() in ('aircraft table', 'flights table') for row in parsed[:40])
-    aircraft, ambiguous = {}, set()
+    aircraft, ambiguous, header_notices = {}, set(), []
     if sectioned:
         headers, records, aircraft, ambiguous = foreflight_tables(parsed)
         kind = 'foreflight'
     else:
-        headers, records = parsed[0], parsed[1:]
+        headers, records, header_notices = flight_table(parsed)
         kind = source_kind(headers)
     if len(headers) > (500 if kind else 100):
         raise CSVValidationError('Use a file with at most 500 recognized columns or 100 generic columns.')
@@ -214,6 +219,7 @@ def read_source(content, user=None):
     if not count:
         raise CSVValidationError('The CSV contains no flights.')
     headers, records, derived, notices, issues = adapt_source(headers, records, kind, aircraft, ambiguous)
+    notices = header_notices + notices
     table = SourceTable(headers, records, kind, delimiter, derived, notices, issues)
     if kind == 'myflightbook':
         model_indexes = [i for i, name in enumerate(headers) if key(name) == 'model']
@@ -273,7 +279,9 @@ def normalize_mapping(table, mapping, time_units='hours', allow_short_years=Fals
             writer.writerow([])
             continue
         values = {name: editable_value(name, str(item['value']) if 'value' in item else record[item['column']], line)
-                  for name, item in mapping.items() if 'calculated' not in item}
+                  for name, item in mapping.items() if 'calculated' not in item and 'by_registration' not in item}
+        if 'by_registration' in mapping.get('aircraft', {}):
+            values['aircraft'] = mapping['aircraft']['by_registration'].get(values.get('registration', '').strip().upper(), '')
         if allow_short_years and 'date' in values:
             match = re.fullmatch(r'(\d{1,2})([/\-])(\d{1,2})\2(\d{2})', values['date'])
             if match:
@@ -312,9 +320,15 @@ def source_record_choices(table, mapping=None):
     aircraft, pairs = {}, {}
     def values_for(name, record):
         selected = mapping.get(name, {})
+        if 'by_registration' in selected:
+            registrations = values_for('registration', record)
+            return list(dict.fromkeys(selected['by_registration'].get(value.upper(), '') for value in registrations
+                                      if selected['by_registration'].get(value.upper())))
         value = str(selected['value']) if 'value' in selected else record[selected['column']] if 'column' in selected else ''
         if value.strip():
             return [value.strip()]
+        if selected.get('column') in table.derived:
+            return []  # An intentionally cleared device/model value is not a source candidate.
         return list(dict.fromkeys(record[index].strip() for index in candidates.get(name, [])
                                  if index not in table.derived and record[index].strip()))
     for record in table.records:
@@ -322,6 +336,8 @@ def source_record_choices(table, mapping=None):
             continue
         types = values_for('aircraft', record)
         registrations = values_for('registration', record)
+        if registrations and all(value.upper() in mapping.get('aircraft', {}).get('excluded_registrations', []) for value in registrations):
+            continue
         for designator in types:
             key = designator.casefold()
             aircraft.setdefault(key, designator)

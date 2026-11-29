@@ -29,7 +29,7 @@ class DefaultOperation(serializers.Serializer):
         if attrs['action'] == 'update' and not attrs.get('base_revision'):
             raise serializers.ValidationError('A default preference revision is required.')
         code = attrs['data'].get('aircraft_type')
-        if not isinstance(code, str) or len(code) > 10:
+        if not isinstance(code, str) or len(code) > 15:
             raise serializers.ValidationError('Choose an aircraft type or clear the selection.')
         return attrs
 

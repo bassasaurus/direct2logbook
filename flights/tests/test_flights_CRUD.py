@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from django.test import TestCase, override_settings
 from django.contrib.auth.models import User, Group
 from django.urls import reverse
@@ -11,11 +12,11 @@ class FlightCRUDTests(TestCase):
         # Ensure the 'clients' group exists for the profile signal
         Group.objects.get_or_create(name='clients')
 
-        self.user = User.objects.create_user(
+        self.user = with_part_91_default(User.objects.create_user(
             username='testuser',
             email='testuser@example.com',
             password='testpass',
-        )
+        ))
 
         self.aircraft = Aircraft.objects.create(
             user=self.user,

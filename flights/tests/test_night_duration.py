@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
@@ -20,7 +21,7 @@ from csv_app.csv_import import csv_import
 class NightDurationTests(APITestCase):
     def setUp(self):
         seed_airports()
-        self.user=get_user_model().objects.create_user('night-duration')
+        self.user=with_part_91_default(get_user_model().objects.create_user('night-duration'))
         self.aircraft,self.tail=seed_records(self.user)
         self.client.force_authenticate(self.user)
         self.data={'date':'2026-10-20','duration':'1.2','route':'KIAH-KCLL','pilot_in_command':True}

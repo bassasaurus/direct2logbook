@@ -15,10 +15,6 @@
   const button = form?.querySelector('[data-record-continue]');
   if (button) {
     function validate() {
-      for (const group of form.querySelectorAll('[data-new-tail-rules]')) {
-        const skip = group.querySelector('input[type="checkbox"]');
-        for (const radio of group.querySelectorAll('input[type="radio"]')) radio.required = !skip?.checked;
-      }
       button.disabled = !form.checkValidity();
     }
     if (window.jQuery) window.jQuery(form).on('change.csvRecordValidation input.csvRecordValidation', validate);

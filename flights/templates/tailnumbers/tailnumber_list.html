@@ -39,11 +39,7 @@
             <h4 class="mb-0" data-aircraft-type>{{ aircraft.grouper }}</h4>
           </a>
           <span class="text-muted">{{ aircraft.list|length }} Tailnumber{{ aircraft.list|length|pluralize }}</span>
-          <div class="form-check aircraft-default-option mb-0">
-            <input class="form-check-input" type="checkbox" id="default-aircraft-{{ aircraft.grouper.pk }}"
-              data-default-aircraft-code="{{ aircraft.grouper.aircraft_type }}" {% if aircraft.grouper.is_default %}checked{% endif %} disabled>
-            <label class="form-check-label" for="default-aircraft-{{ aircraft.grouper.pk }}">Default</label>
-          </div>
+
         </div>
 
     <div style="display: inline;">
@@ -61,7 +57,7 @@
 </div>
 </div>
 <script src="{% static 'js/aircraft_filter.js' %}?v=neutral-record-links" defer></script>
-<script src="{% static 'js/aircraft_default.js' %}" defer></script>
+
 
 {% if new_user_flight or new_user_aircraft or new_user_tailnumber is True %}
   {% include 'new_user_modal.html' %}

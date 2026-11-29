@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date, timedelta
 from decimal import Decimal
 from io import StringIO
@@ -23,7 +24,7 @@ class ClassificationAuditTests(TestCase):
         clock = patch('flights.rolling_stats.timezone.localdate', return_value=self.today)
         clock.start()
         self.addCleanup(clock.stop)
-        self.user = get_user_model().objects.create_user(username='classification-audit')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='classification-audit'))
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172',
             aircraft_category='A', aircraft_class='SEL', piston=True, small=True)
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft,
@@ -117,7 +118,7 @@ class ClassificationAuditTests(TestCase):
         self.assertEqual(duplicates[0]['group'], 'All')
 
     def test_account_filter_and_preserved_raw_summary_nulls(self):
-        other = get_user_model().objects.create_user(username='other-classification-audit')
+        other = with_part_91_default(get_user_model().objects.create_user(username='other-classification-audit'))
         Aircraft.objects.create(user=other, aircraft_type='PRIVATE')
         Total.objects.filter(user=self.user, total='All').update(instrument=None)
         report = self.report(user_id=self.user.pk)

@@ -67,7 +67,7 @@ jobs:
           .venv/bin/python deploy/ci_checks.py --event "$CI_EVENT" --base "$PR_BASE_SHA" --head "$CHECKOUT_SHA"
           .venv/bin/python manage.py migrate --noinput
           .venv/bin/python manage.py collectstatic --noinput
-          node --test flights/tests/js/*.test.js csv_app/tests/test_import_ui.cjs csv_app/tests/test_recovery_ui.cjs
+          node --test flights/tests/js/*.test.js csv_app/tests/*.cjs
       - name: Check deployment script syntax
         run: |
           bash -n deploy/production.sh

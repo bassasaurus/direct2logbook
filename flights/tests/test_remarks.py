@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from django.contrib.auth import get_user_model
 from django.test import TestCase, SimpleTestCase
@@ -31,7 +32,7 @@ class RemarksValidationTests(SimpleTestCase):
 class SavedFlightRemarksTests(TestCase):
     def test_create_update_and_partial_save(self):
         seed_airports()
-        user = get_user_model().objects.create_user('remarks-test')
+        user = with_part_91_default(get_user_model().objects.create_user('remarks-test'))
         aircraft, tail = seed_records(user)
         data=dict(user=user, aircraft_type=aircraft, registration=tail,
             date=date(2026,1,1), route='KIAH-KCLL', duration='1.2', pilot_in_command=True)

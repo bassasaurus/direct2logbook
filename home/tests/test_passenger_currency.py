@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date, timedelta
 from unittest.mock import patch
 
@@ -16,7 +17,7 @@ class PassengerCurrencyTests(TestCase):
     today = date(2026, 11, 30)
 
     def setUp(self):
-        self.user = get_user_model().objects.create_user('passenger-recency')
+        self.user = with_part_91_default(get_user_model().objects.create_user('passenger-recency'))
         self.user.profile.free_access = True
         self.user.profile.save(update_fields=['free_access'])
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172', aircraft_category='A', aircraft_class='SEL')

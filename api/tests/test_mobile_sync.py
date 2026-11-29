@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 import uuid
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
@@ -11,8 +12,8 @@ from flights.models import Aircraft, Flight, TailNumber
 @override_settings(SECURE_SSL_REDIRECT=False)
 class MobileSyncTests(APITestCase):
     def setUp(self):
-        self.owner = get_user_model().objects.create_user(username='mobile-owner')
-        self.other = get_user_model().objects.create_user(username='mobile-other')
+        self.owner = with_part_91_default(get_user_model().objects.create_user(username='mobile-owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='mobile-other'))
         aircraft = Aircraft.objects.create(user=self.owner, aircraft_type='C172')
         TailNumber.objects.create(user=self.owner, aircraft=aircraft, registration='N1234')
         self.client.force_authenticate(self.owner)

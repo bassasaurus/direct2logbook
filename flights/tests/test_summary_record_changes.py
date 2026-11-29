@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import patch
@@ -9,7 +10,7 @@ from flights.rolling_stats import ROLLING_FIELDS
 
 class SummaryRecordChangeTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='summary-changes')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='summary-changes'))
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172', aircraft_category='A', aircraft_class='SEL')
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='NCHNG')
         self.today = date(2026, 11, 6)

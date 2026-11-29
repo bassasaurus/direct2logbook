@@ -137,6 +137,7 @@ def csv_download_view(request):
             'Yes' if flight.hold or any(item.hold for item in flight.holding_set.all()) else 'No',
             '; '.join(f'{item.approach_type or "Unspecified"}: {item.number}' for item in flight.approach_set.all() if item.number),
             '' if flight.night_full_stop_count is None else flight.night_full_stop_count,
+            flight.operating_rule,
         ])
 
     return response
@@ -150,7 +151,7 @@ def csv_template_view(request):
     writer = csv.writer(response)
     writer.writerow(HEADERS + OPTIONAL_HEADERS)
     writer.writerow(['2026-11-26', 'C172', 'N12345', 'KIAH-KCLL', '1.5', '1.5', '0', '1.5',
-                     '0', '0', '0', '1', '0', '0', '0', '0', '0', '0', '', '', '', '', '0', '', 'No', '', ''])
+                     '0', '0', '0', '1', '0', '0', '0', '0', '0', '0', '', '', '', '', '0', '', 'No', '', '', '91'])
     return response
 
 
@@ -203,12 +204,12 @@ def review_source(request, original, filename='', batch=None):
         batch.mapping_complete = batch.records_complete = batch.rows_complete = False
         batch.source_metadata = {}
         batch.save()
-        return mapping_context(batch, ColumnMappingForm(table=table))
+        return mapping_context(batch, ColumnMappingForm(table=table, defer_registry=True))
     table = read_source(original, user=request.user)
     source_form = ColumnMappingForm(table=table)
     notes = [row['label'] + ': ' + row['conversion'] for row in source_form.rows() if row['conversion']]
     return resolve_preview(request.user, content, batch=batch, filename=filename, source_digest=digest,
-        source_metadata={'time_units': 'hours', 'conversion_notes': notes, 'record_choices': source_record_choices(table)})
+        source_metadata={'references_first': True, 'time_units': 'hours', 'conversion_notes': notes, 'record_choices': source_record_choices(table)})
 
 
 @login_required
@@ -246,13 +247,25 @@ def resolve_preview(user, content, batch=None, filename='', check_rows=True, sou
     if source_metadata is not None:
         batch.source_metadata = source_metadata
     if check_rows:
+        from .flight_rules import apply_account_rule_default
+        content = apply_account_rule_default(content, user)
         batch.row_data = stage_rows(content)
+        excluded_registrations = set(batch.column_mapping.get('aircraft', {}).get('excluded_registrations', []))
+        for row in batch.row_data['rows']:
+            if row['values'][2].strip().upper() in excluded_registrations:
+                row['excluded'] = True
+                row['exclusion_reason'] = 'Excluded during aircraft type review.'
         batch.row_data['record_choices'] = batch.source_metadata.get('record_choices', {})
         batch.row_data['role_times'] = batch.source_metadata.get('role_times', False)
         batch.row_data['source_errors'] = batch.source_metadata.get('source_errors', {})
         batch.content = content
         batch.mapping_complete = True
         batch.row_count = len(batch.row_data['rows'])
+        if batch.source_metadata.get('references_first') and all(
+                row['values'][1].strip() for row in batch.row_data['rows'] if not row['excluded']):
+            batch.source_metadata['reference_stage'] = True
+            batch.save()
+            return finish_references(user, batch)
         errors = validate_rows(user, batch.row_data)
         batch.rows_complete = not bool(errors)
         batch.save()
@@ -340,6 +353,10 @@ def csv_rows_view(request, batch_id):
         return HttpResponse('This import has already been submitted.', status=409)
     if not batch.mapping_complete:
         return redirect('csv_mapping', batch_id=batch.pk)
+    if batch.source_metadata.get('reference_stage'):
+        return redirect('csv_records', batch_id=batch.pk)
+    if request.method == 'POST' and 'bulk_action' in request.POST:
+        return HttpResponse('This correction tool was removed. Reload the row corrections page.', status=400)
     if not batch.row_data:
         batch.row_data = stage_rows(batch.content)
     try:
@@ -406,6 +423,8 @@ def records_guard(request, batch):
         return HttpResponse('This import has already been submitted.', status=409)
     if not batch.mapping_complete:
         return redirect('csv_mapping', batch_id=batch.pk)
+    if batch.source_metadata.get('reference_stage'):
+        return
     if not batch.rows_complete:
         return redirect('csv_rows', batch_id=batch.pk)
     if batch.date_order == 'pending':
@@ -428,7 +447,8 @@ def csv_records_view(request, batch_id):
             _, preview = parse_csv(batch.content)
             context.update(review_context(batch, preview))
         else:
-            resolution = RecordResolution(request.user, batch.content, batch.record_resolution)
+            resolution = RecordResolution(request.user, batch.content, batch.record_resolution,
+                reference_only=batch.source_metadata.get('reference_stage', False))
             form = RecordResolutionForm(request.POST if request.method == 'POST' else None,
                                         user=request.user, resolution=resolution)
             if request.method == 'POST' and form.is_valid():
@@ -446,14 +466,17 @@ def csv_records_view(request, batch_id):
                     form.add_error(None, 'A record changed while saving. Reload this step to check the aircraft and tailnumbers.')
                     context.update(records_context(batch, form))
                 else:
-                    context.update(finish_records(request.user, batch))
+                    context.update(finish_references(request.user, batch) if batch.source_metadata.get('reference_stage')
+                                   else finish_records(request.user, batch))
             elif resolution.issues:
                 context.update(records_context(batch, form))
             else:
-                context.update(finish_records(request.user, batch))
+                context.update(finish_references(request.user, batch) if batch.source_metadata.get('reference_stage')
+                                   else finish_records(request.user, batch))
     except RecordReviewRequired:
         batch = reopen_record_review(request.user, batch.pk)
-        resolution = RecordResolution(request.user, batch.content, batch.record_resolution)
+        resolution = RecordResolution(request.user, batch.content, batch.record_resolution,
+                reference_only=batch.source_metadata.get('reference_stage', False))
         context.update(records_context(batch, RecordResolutionForm(user=request.user, resolution=resolution)))
     except CSVValidationError as exc:
         context['wizard_error'] = str(exc)
@@ -471,9 +494,12 @@ def csv_create_record_view(request, batch_id, kind, index):
         return blocked
     if batch.records_complete:
         return redirect('csv_records', batch_id=batch.pk)
-    resolution = RecordResolution(request.user, batch.content, batch.record_resolution)
+    resolution = RecordResolution(request.user, batch.content, batch.record_resolution,
+                reference_only=batch.source_metadata.get('reference_stage', False))
     if kind not in ('aircraft', 'tailnumber'):
         raise Http404
+    if kind == 'tailnumber' and resolution.missing_aircraft:
+        return redirect('csv_records', batch_id=batch.pk)
     entries = resolution.sources if kind == 'aircraft' else resolution.pairs
     if index >= len(entries):
         raise Http404
@@ -528,6 +554,8 @@ def mapping_context(batch, form):
                 extra_mapping_rows=[row for row in rows if row['group'] == 'optional'],
                 unused_columns=form.unused_columns(),
                 source_columns=form.source_columns(),
+                registry_available=form.registry_available, registry_rows=form.registry_rows,
+                registry_error=form.registry_error,
                 latest_import=None)
 
 
@@ -547,28 +575,27 @@ def csv_mapping_view(request, batch_id):
     if batch.mapping_complete:
         return redirect('csv_date_order', batch_id=batch.pk)
     table = read_source(batch.content, user=request.user)
-    form = ColumnMappingForm(request.POST if request.method == 'POST' else None, table=table)
+    if request.method == 'POST' and request.POST.get('lookup_aircraft') == '1':
+        initial = request.POST.dict()
+        initial['map_1'] = 'registry'
+        form = ColumnMappingForm(table=table, initial=initial)
+        context.update(mapping_context(batch, form))
+        return render(request, 'csv_app/inspect_csv.html', context)
+    legacy_registry = request.method == 'POST' and any(name.startswith('registry_') for name in request.POST)
+    initial = batch.column_mapping.get('_pending_columns', {})
+    form = ColumnMappingForm(request.POST if request.method == 'POST' else None, table=table,
+                             initial=initial, defer_registry=not legacy_registry)
     if request.method == 'POST' and request.POST.get('validate_only') == '1':
         valid = form.is_valid()
         return JsonResponse({'valid': valid, 'errors': form.errors.get_json_data(),
                              'year_required': form.needs_year_confirmation, 'block_checks': form.block_checks(),
                              'mapping_requirements': {name: field.required for name, field in form.fields.items() if name.startswith('map_')}})
     if request.method == 'POST' and form.is_valid():
-        try:
-            content = normalize_mapping(table, form.cleaned_data['mapping'], form.cleaned_data['time_units'] or 'hours', form.cleaned_data['confirm_short_years'], form.cleaned_data['confirm_overnight'])
-            batch.source_metadata = {'source': table.source_key, 'delimiter': table.delimiter,
-                'time_units': form.cleaned_data['time_units'] or 'hours', 'role_times': table.role_times,
-                'record_choices': source_record_choices(table, form.cleaned_data['mapping']),
-                'block_overnight_confirmed': form.cleaned_data['confirm_overnight'],
-                'short_years_confirmed': form.cleaned_data['confirm_short_years'],
-                'block_duration_differences_confirmed': form.cleaned_data['confirm_block_difference'],
-                'source_errors': table.source_errors, 'notices': table.notices,
-                'conversion_notes': [row['label'] + ': ' + row['conversion'] for row in form.rows() if row['conversion']]}
-            batch.column_mapping = form.cleaned_data['mapping']
-            context.update(resolve_preview(request.user, content, batch=batch))
-        except CSVValidationError as exc:
-            form.add_error(None, str(exc))
-            context.update(mapping_context(batch, form))
+        if form.cleaned_data['mapping'].get('aircraft', {}).get('pending_registry'):
+            batch.column_mapping = {'_pending_columns': {name: form[name].value() or '' for name in form.fields}}
+            batch.save(update_fields=['column_mapping'])
+            return redirect('csv_aircraft_lookup', batch_id=batch.pk)
+        finish_column_mapping(request, batch, table, form, context, references_first=True)
     else:
         context.update(mapping_context(batch, form))
     return render(request, 'csv_app/inspect_csv.html', context)
@@ -715,7 +742,8 @@ def csv_date_order_view(request, batch_id):
         return redirect('csv_rows', batch_id=batch.pk)
     if batch.date_order != 'pending':
         try:
-            context.update(finish_records(request.user, batch))
+            context.update(finish_references(request.user, batch) if batch.source_metadata.get('reference_stage')
+                                   else finish_records(request.user, batch))
         except CSVValidationError as exc:
             context['wizard_error'] = str(exc)
         return render(request, 'csv_app/inspect_csv.html', context)
@@ -727,7 +755,8 @@ def csv_date_order_view(request, batch_id):
             batch.content = interpreted
             batch.date_order = order
             batch.save(update_fields=['content', 'date_order'])
-            context.update(finish_records(request.user, batch))
+            context.update(finish_references(request.user, batch) if batch.source_metadata.get('reference_stage')
+                                   else finish_records(request.user, batch))
         else:
             interpret_dates(batch.content)
     except AmbiguousDates as ambiguity:
@@ -810,3 +839,85 @@ def csv_import_status(request, batch_id):
     response = JsonResponse(csv_import_status_data(batch))
     response['Cache-Control'] = 'no-store'
     return response
+
+
+def finish_column_mapping(request, batch, table, form, context, aircraft_choice=False, references_first=False):
+    try:
+        content = normalize_mapping(table, form.cleaned_data['mapping'], form.cleaned_data['time_units'] or 'hours', form.cleaned_data['confirm_short_years'], form.cleaned_data['confirm_overnight'])
+        batch.source_metadata = {'references_first': references_first, 'source': table.source_key, 'delimiter': table.delimiter,
+            'time_units': form.cleaned_data['time_units'] or 'hours', 'role_times': table.role_times,
+            'record_choices': source_record_choices(table, form.cleaned_data['mapping']),
+            'block_overnight_confirmed': form.cleaned_data['confirm_overnight'],
+            'short_years_confirmed': form.cleaned_data['confirm_short_years'],
+            'block_duration_differences_confirmed': form.cleaned_data['confirm_block_difference'],
+            'source_errors': table.source_errors, 'notices': table.notices,
+            'conversion_notes': [row['label'] + ': ' + row['conversion'] for row in form.rows() if row['conversion']]}
+        batch.column_mapping = form.cleaned_data['mapping']
+        context.update(resolve_preview(request.user, content, batch=batch))
+    except CSVValidationError as exc:
+        form.add_error('map_1', str(exc))
+        context.update(mapping_context(batch, form))
+        context['aircraft_choice'] = aircraft_choice
+        context['mapping_choice'] = not aircraft_choice
+
+
+@login_required
+@csrf_protect
+@require_http_methods(['GET', 'POST'])
+@transaction.atomic
+def csv_aircraft_lookup_view(request, batch_id):
+    batch = get_object_or_404(CSVImportBatch.objects.select_for_update(), pk=batch_id, user=request.user)
+    context = inspect_context(request)
+    if batch.is_expired:
+        context['wizard_error'] = 'This CSV preview has expired. Upload and inspect the file again.'
+        return render(request, 'csv_app/inspect_csv.html', context, status=410)
+    if batch.status != CSVImportBatch.Status.PREVIEW or batch.completed:
+        context['wizard_error'] = 'This import has already been submitted. Check its progress before starting another.'
+        return render(request, 'csv_app/inspect_csv.html', context, status=409)
+    if batch.mapping_complete:
+        return redirect('csv_date_order', batch_id=batch.pk)
+    saved = batch.column_mapping.get('_pending_columns')
+    if not saved:
+        return redirect('csv_mapping', batch_id=batch.pk)
+    table = read_source(batch.content, user=request.user)
+    data = dict(saved)
+    data['map_1'] = 'registry'
+    if request.method == 'POST':
+        data.update({name: value for name, value in request.POST.items() if name.startswith('registry_')})
+    form = ColumnMappingForm(data if request.method == 'POST' else None, table=table, initial=data)
+    if request.method == 'POST' and request.POST.get('validate_only') == '1':
+        return JsonResponse({'valid': form.is_valid(), 'errors': form.errors.get_json_data()})
+    if request.method == 'POST' and form.is_valid():
+        finish_column_mapping(request, batch, table, form, context, aircraft_choice=True, references_first=True)
+    else:
+        context.update(mapping_context(batch, form))
+        context.update(aircraft_choice=True, mapping_choice=False)
+    return render(request, 'csv_app/inspect_csv.html', context)
+
+
+def finish_references(user, batch):
+    """Resolve aircraft, then registrations, before reviewing flight values."""
+    content = included_content(batch.row_data)
+    resolution = RecordResolution(user, content, batch.record_resolution, reference_only=True)
+    if resolution.issues:
+        batch.content = content
+        batch.save(update_fields=['content'])
+        return records_context(batch, RecordResolutionForm(user=user, resolution=resolution))
+    batch.content, batch.record_resolution = resolution.normalized()
+    batch.source_metadata['reference_stage'] = False
+    batch.source_metadata['references_first'] = False
+    batch.save(update_fields=['content', 'record_resolution', 'source_metadata'])
+    # Keep exclusions and source row indexes while applying confirmed identities.
+    current = {row['line']: row for row in stage_rows(batch.content)['rows']}
+    for row in batch.row_data['rows']:
+        if row['line'] in current:
+            row['values'] = current[row['line']]['values']
+    errors = validate_rows(user, batch.row_data)
+    batch.rows_complete = not bool(errors)
+    batch.save(update_fields=['row_data', 'rows_complete'])
+    if errors:
+        return rows_context(batch, errors=errors)
+    batch.row_data = normalize_values(batch.row_data)
+    batch.content = included_content(batch.row_data)
+    batch.save(update_fields=['row_data', 'content'])
+    return resolve_preview(user, batch.content, batch=batch, check_rows=False)

@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.urls import reverse
@@ -8,9 +9,9 @@ from rest_framework.test import APITestCase
 @override_settings(SECURE_SSL_REDIRECT=False)
 class FrameworkSecurityTests(APITestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(
+        self.user = with_part_91_default(get_user_model().objects.create_user(
             username='framework_security', email='framework@example.com', password='test-password-312',
-        )
+        ))
         self.token, _ = Token.objects.get_or_create(user=self.user)
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
 

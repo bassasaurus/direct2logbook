@@ -16,8 +16,16 @@ class RecordReviewRequired(CSVValidationError):
 
 
 class RecordResolution:
-    def __init__(self, user, content, saved=None):
-        self.rows, _ = parse_csv(content)
+    def __init__(self, user, content, saved=None, reference_only=False):
+        if reference_only:
+            # Identity review needs no dates, hours or airport interpretation.
+            # Full flight validation still runs before review/import.
+            records = list(csv.reader(io.StringIO(content)))
+            self.rows = [{'aircraft': row[1].strip().upper(), 'registration': row[2].strip().upper(),
+                          'simulator': row[17].strip().lower() not in ('', '0', '0.0', 'no', 'false')}
+                         for row in records[1:] if any(value.strip() for value in row)]
+        else:
+            self.rows, _ = parse_csv(content)
         self.content = content
         self.saved = saved or {}
         self.aircraft = {item.pk: item for item in Aircraft.objects.filter(user=user)}

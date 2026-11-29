@@ -1,0 +1,3 @@
+# UTC cron invokes a timezone-aware guard. A download starts at 01:30 America/Chicago.
+# Failed refreshes retry every 30 minutes through 05:30; DST repeat is deduplicated.
+*/30 * * * * cd /home/blakepowell/app && /usr/bin/flock -n /home/blakepowell/logs/registry-sync.lock /home/blakepowell/venv312/bin/python manage.py refresh_aircraft_registry --scheduled >> /home/blakepowell/logs/registry-sync.log 2>&1

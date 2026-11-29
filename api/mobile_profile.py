@@ -69,6 +69,7 @@ def snapshot(user):
                     'company': profile.company},
         'medical': MedicalSerializer(profile).data,
         'distance_unit': profile.distance_unit,
+        'default_operating_rule': profile.default_operating_rule,
         'medical_due_date': due_date.isoformat() if due_date else None,
         'subscription': {'status': status, 'end_date': profile.end_date,
                          'plan': 'Monthly' if profile.monthly else 'Yearly' if profile.yearly else None},
@@ -98,13 +99,18 @@ class MobileProfileView(APIView):
         account_serializer = medical_serializer = None
         company_serializer = None
         if account is not None:
-            if not isinstance(account, dict) or set(account) - {'first_name', 'last_name', 'company'}:
+            if not isinstance(account, dict) or set(account) - {'first_name', 'last_name', 'company', 'default_operating_rule'}:
                 raise serializers.ValidationError('Only name and company can be updated.')
-            account_serializer = AccountSerializer(user, data={k: v for k, v in account.items() if k != 'company'}, partial=True)
+            account_serializer = AccountSerializer(user, data={k: v for k, v in account.items() if k not in ('company', 'default_operating_rule')}, partial=True)
             account_serializer.is_valid(raise_exception=True)
             if 'company' in account:
                 company_serializer = serializers.CharField(max_length=50, allow_blank=True)
                 company = company_serializer.run_validation(account['company'])
+        if account is not None and 'default_operating_rule' in account:
+            from flights.operating_rules import FLIGHT_RULE_CHOICES
+            rule = serializers.ChoiceField(choices=FLIGHT_RULE_CHOICES, allow_blank=True).run_validation(account['default_operating_rule'])
+            profile.default_operating_rule = rule
+            profile.save(update_fields=['default_operating_rule'])
         if medical is not None:
             if not isinstance(medical, dict) or set(medical) - set(MedicalSerializer.Meta.fields):
                 raise serializers.ValidationError('Unrecognized medical field.')

@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from flights.tests.owned_fixtures import owned_aircraft_and_tail
 from datetime import date, timedelta
 from unittest.mock import patch
@@ -14,8 +15,8 @@ from flights.models import Aircraft, Flight, Imported, TailNumber
 @override_settings(SECURE_SSL_REDIRECT=False)
 class DashboardPerformanceTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='dashboard_owner')
-        self.other = get_user_model().objects.create_user(username='dashboard_other')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='dashboard_owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='dashboard_other'))
         profile = self.user.profile
         profile.active = True
         profile.expired = False
@@ -87,7 +88,7 @@ class DashboardPerformanceTests(TestCase):
                          [missing.pk])
 
     def test_empty_account_still_gets_onboarding_flags(self):
-        user = get_user_model().objects.create_user(username='empty_dashboard')
+        user = with_part_91_default(get_user_model().objects.create_user(username='empty_dashboard'))
         user.profile.trial = True
         user.profile.save()
         self.client.force_login(user)

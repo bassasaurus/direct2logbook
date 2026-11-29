@@ -33,7 +33,7 @@ class OperatingRuleChoiceTests(TestCase):
                 tail = form.save(commit=False)
                 tail.user = self.user
                 tail.save()
-                self.assertEqual([key for key in OPERATING_RULE_FIELDS if getattr(tail, key)], [field])
+                self.assertEqual([key for key in OPERATING_RULE_FIELDS if getattr(tail, key)], [])
                 data = {key: key == field for key in OPERATING_RULE_FIELDS}
                 serializer = TailNumberSerializer(tail, data=data, partial=True,
                     context={'request': SimpleNamespace(user=self.user)})
@@ -45,16 +45,15 @@ class OperatingRuleChoiceTests(TestCase):
         for rules in ({}, {'is_91': True, 'is_125': True}, {'is_125': True, 'is_137': True}):
             serializer = TailNumberSerializer(data={'registration': 'N999', 'aircraft': self.aircraft.pk, **rules},
                 context={'request': SimpleNamespace(user=self.user)})
-            self.assertFalse(serializer.is_valid())
-            self.assertIn('operating_rules', serializer.errors)
+            self.assertTrue(serializer.is_valid(), serializer.errors)
         legacy = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N888', is_91=True, is_135=True)
         form = TailNumberForm({'aircraft': self.aircraft.pk, 'registration': 'N888'}, instance=legacy, user=self.user)
-        self.assertFalse(form.is_valid())
+        self.assertTrue(form.is_valid(), form.errors)
         legacy.refresh_from_db()
         self.assertTrue(legacy.is_91 and legacy.is_135)
         admin_form = TailnumberAdminForm({'user': self.user.pk, 'aircraft': self.aircraft.pk,
             'registration': 'N777', 'is_125': True, 'is_137': True})
-        self.assertFalse(admin_form.is_valid())
+        self.assertTrue(admin_form.is_valid(), admin_form.errors)
 
     def test_new_rules_survive_offline_sync_replay(self):
         for rule in ('125', '137'):
@@ -64,7 +63,7 @@ class OperatingRuleChoiceTests(TestCase):
             self.assertEqual(response.status_code, 200, response.data)
             replay = self.client.post('/api/mobile/tailnumber-sync/', payload, format='json')
             self.assertEqual(response.data, replay.data)
-            self.assertTrue(response.data['record'][f'is_{rule}'])
+            self.assertFalse(response.data['record'][f'is_{rule}'])
             self.assertEqual(TailNumber.objects.filter(registration=f'N{rule}X').count(), 1)
 
     def test_unused_new_options_preserve_existing_mobile_revision(self):

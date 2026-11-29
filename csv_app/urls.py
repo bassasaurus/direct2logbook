@@ -9,6 +9,7 @@ urlpatterns = [
     path('csv/inspect/<uuid:batch_id>/rows/', csv_rows_view, name='csv_rows'),
     path('csv/inspect/<uuid:batch_id>/records/', csv_records_view, name='csv_records'),
     path('csv/inspect/<uuid:batch_id>/records/new/<str:kind>/<int:index>/', csv_create_record_view, name='csv_create_record'),
+    path('csv/inspect/<uuid:batch_id>/aircraft/', csv_aircraft_lookup_view, name='csv_aircraft_lookup'),
     path('csv/inspect/<uuid:batch_id>/columns/', csv_mapping_view, name='csv_mapping'),
     path('csv/inspect/<uuid:batch_id>/dates/', csv_date_order_view, name='csv_date_order'),
     path('csv/template/', csv_template_view, name='csv_template'),

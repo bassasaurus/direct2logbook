@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from types import SimpleNamespace
 from django.contrib.auth import get_user_model
@@ -42,8 +43,8 @@ class FlightMapDataTests(SimpleTestCase):
 @override_settings(SECURE_SSL_REDIRECT=False)
 class MonthlyMapOwnershipTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='monthly_map')
-        self.other = get_user_model().objects.create_user(username='monthly_map_other')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='monthly_map'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='monthly_map_other'))
         self.user.profile.active = True
         self.user.profile.expired = False
         self.user.profile.save()
@@ -60,9 +61,9 @@ class MonthlyMapOwnershipTests(TestCase):
     def test_simulators_are_excluded_from_every_route_archive(self):
         real = self.flight(self.user, date(2025, 1, 15))
         sim = self.flight(self.user, date(2025, 1, 15))
-        Flight.objects.filter(pk=sim.pk).update(simulator=True)
+        Flight.objects.filter(pk=sim.pk).update(simulator=True, operating_rule='')
         sim_only = self.flight(self.user, date(2024, 2, 10))
-        Flight.objects.filter(pk=sim_only.pk).update(simulator=True)
+        Flight.objects.filter(pk=sim_only.pk).update(simulator=True, operating_rule='')
         for url in [reverse('flight_by_date'), reverse('flight_by_year', args=[2025]),
                     reverse('flight_by_month', args=[2025, 'jan']),
                     reverse('flight_by_day', args=[2025, 'jan', 15])]:

@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from types import SimpleNamespace
@@ -18,7 +19,7 @@ from flights.summary_batch import batch_flight_summaries, defer_flight_summary
 
 class CSVSummaryBatchTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user('batched-import')
+        self.user = with_part_91_default(get_user_model().objects.create_user('batched-import'))
         self.aircraft, self.tail = seed_records(self.user)
         seed_airports()
         self.request = SimpleNamespace(user=self.user)
@@ -81,7 +82,7 @@ class CSVSummaryBatchTests(TestCase):
         self.assertTrue(Flight.objects.filter(pk=flight.pk).exists())
 
     def test_batch_is_isolated_from_other_accounts_and_execution_threads(self):
-        other = get_user_model().objects.create_user('unrelated-batch')
+        other = with_part_91_default(get_user_model().objects.create_user('unrelated-batch'))
         flight = Flight(user=self.user, aircraft_type=self.aircraft)
         with transaction.atomic(), patch('flights.summary_batch.rebuild_flight_summaries') as rebuild:
             with batch_flight_summaries(self.user):

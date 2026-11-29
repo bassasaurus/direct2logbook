@@ -22,7 +22,7 @@ class MatchingOwnershipTests(TestCase):
         cls.tail, cls.other_tail = TailNumber.objects.bulk_create([
             TailNumber(user=cls.user, aircraft=cls.aircraft, registration='N123A'),
             TailNumber(user=cls.other, aircraft=cls.other_aircraft, registration='N123A')])
-        cls.flight = Flight.objects.bulk_create([Flight(user=cls.user, aircraft_type=cls.aircraft,
+        cls.flight = Flight.objects.bulk_create([Flight(operating_rule='91', user=cls.user, aircraft_type=cls.aircraft,
             registration=cls.tail, date=date(2026, 1, 1), route='KIAH-KLAX', duration=1)])[0]
         cls.imported = Imported.objects.bulk_create([Imported(user=cls.user, aircraft_type=cls.aircraft)])[0]
         cls.reminder = Reminder.objects.bulk_create([Reminder(user=cls.user, kind='time_in_type',
@@ -36,9 +36,9 @@ class MatchingOwnershipTests(TestCase):
     def test_cross_owner_inserts_rejected_for_all_owned_relations(self):
         records = [
             TailNumber(user=self.user, aircraft=self.other_aircraft, registration='NNEW'),
-            Flight(user=self.user, aircraft_type=self.other_aircraft, registration=self.tail,
+            Flight(operating_rule='91', user=self.user, aircraft_type=self.other_aircraft, registration=self.tail,
                    date=date(2026, 1, 1), route='KIAH-KLAX', duration=1),
-            Flight(user=self.user, aircraft_type=self.aircraft, registration=self.other_tail,
+            Flight(operating_rule='91', user=self.user, aircraft_type=self.aircraft, registration=self.other_tail,
                    date=date(2026, 1, 1), route='KIAH-KLAX', duration=1),
             Imported(user=self.user, aircraft_type=self.other_aircraft),
             Reminder(user=self.user, kind='time_in_type', target_hours=500, aircraft=self.other_aircraft),
@@ -65,12 +65,12 @@ class MatchingOwnershipTests(TestCase):
         parent = Aircraft.objects.bulk_create([Aircraft(user=self.user, aircraft_type='C172')])[0]
         tail = TailNumber.objects.bulk_create([TailNumber(user=self.user, aircraft=parent, registration='NTRANS')])[0]
         self.rejects(lambda: Aircraft.objects.filter(pk=parent.pk).update(user=self.other))
-        Flight.objects.bulk_create([Flight(user=self.user, aircraft_type=parent, registration=tail,
+        Flight.objects.bulk_create([Flight(operating_rule='91', user=self.user, aircraft_type=parent, registration=tail,
             date=date(2026, 1, 1), route='KIAH-KLAX', duration=1)])
         self.rejects(lambda: TailNumber.objects.filter(pk=tail.pk).update(user=self.other, aircraft=self.other_aircraft))
 
     def test_same_aircraft_codes_across_pilots_and_optional_reminder_reference_remain_valid(self):
-        Flight.objects.bulk_create([Flight(user=self.other, aircraft_type=self.other_aircraft,
+        Flight.objects.bulk_create([Flight(operating_rule='91', user=self.other, aircraft_type=self.other_aircraft,
             registration=self.other_tail, date=date(2026, 1, 1), route='KIAH-KLAX', duration=1)])
         Reminder.objects.bulk_create([Reminder(user=self.user, kind='flight_time', target_hours=500)])
         self.assertEqual(Aircraft.objects.filter(aircraft_type='A320').count(), 2)
