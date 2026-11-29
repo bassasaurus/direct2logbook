@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 import base64
 from io import BytesIO
 from PIL import Image
@@ -13,8 +14,8 @@ TEST_SIGNATURE_KEY = "c2lnbmF0dXJlLXRlc3Qta2V5LW9ubHktMzItYnl0ZXM="
 @override_settings(SECURE_SSL_REDIRECT=False, SIGNATURE_ENCRYPTION_KEYS=[TEST_SIGNATURE_KEY])
 class MobileSignatureTests(APITestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='signature-owner')
-        self.other = get_user_model().objects.create_user(username='signature-other')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='signature-owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='signature-other'))
         self.url = '/api/mobile/signature/'
         self.payload = {'revision': signature_revision(None), 'strokes': [[[.1, .3], [.4, .7], [.8, .2]]]}
 

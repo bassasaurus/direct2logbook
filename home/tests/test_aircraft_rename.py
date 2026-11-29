@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from decimal import Decimal
 
@@ -13,7 +14,7 @@ from profile.models import Reminder
 @override_settings(SECURE_SSL_REDIRECT=False)
 class AircraftRenameReminderTests(TestCase):
     def test_aircraft_update_preserves_milestones_and_refreshes_web_and_mobile_labels(self):
-        user = get_user_model().objects.create_user('rename-pilot')
+        user = with_part_91_default(get_user_model().objects.create_user('rename-pilot'))
         user.profile.active = True
         user.profile.save(update_fields=['active'])
         aircraft = Aircraft.objects.create(user=user, aircraft_type='737',

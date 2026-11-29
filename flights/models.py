@@ -72,7 +72,7 @@ class MapData(models.Model):
 
 class Stat(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
-    aircraft_type = models.CharField(max_length=10)
+    aircraft_type = models.CharField(max_length=15)
     total_time = models.DecimalField(
         decimal_places=1, max_digits=6, null=False, blank=True, default=0, verbose_name="Time")
     pilot_in_command = models.DecimalField(
@@ -250,7 +250,7 @@ class Weight(models.Model):
 
 class Aircraft(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
-    aircraft_type = models.CharField(db_index=True, max_length=10)
+    aircraft_type = models.CharField(db_index=True, max_length=15)
     is_default = models.BooleanField(default=False)
     default_crew_role = models.CharField(max_length=3, blank=True, default='',
         choices=[('PIC', 'PIC'), ('SIC', 'SIC')])
@@ -321,7 +321,27 @@ class Aircraft(models.Model):
         )
 
 
+class FlightQuerySet(models.QuerySet):
+    def bulk_create(self, objs, *args, **kwargs):
+        # Batch writers use the same account defaults as manual/API creation.
+        from profile.models import Profile
+        objs = list(objs)
+        owners = {obj.user_id for obj in objs if not obj.simulator and not obj.operating_rule and obj.legacy_operating_rules is None}
+        defaults = dict(Profile.objects.using(self.db).filter(user_id__in=owners).values_list('user_id', 'default_operating_rule')) if owners else {}
+        for obj in objs:
+            if obj.simulator:
+                obj.operating_rule, obj.legacy_operating_rules = '', None
+            elif not obj.operating_rule and obj.legacy_operating_rules is None:
+                obj.operating_rule = defaults.get(obj.user_id, '')
+        return super().bulk_create(objs, *args, **kwargs)
+
+
 class Flight(models.Model):
+    objects = FlightQuerySet.as_manager()
+    from flights.operating_rules import FLIGHT_RULE_CHOICES
+    operating_rule = models.CharField(max_length=3, choices=FLIGHT_RULE_CHOICES, blank=True, default='')
+    # A migration-only snapshot keeps historical ambiguous/unclassified totals intact.
+    legacy_operating_rules = models.JSONField(null=True, blank=True, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     date = models.DateField(db_index=True)
     aircraft_type = models.ForeignKey(
@@ -388,6 +408,14 @@ class Flight(models.Model):
         from django.core.exceptions import ValidationError
         from flights.launch_methods import validate_launch_method
         errors = validate_launch_method({}, self)
+        from flights.operating_rules import prepare_flight_rule
+        from flights.record_validation import flight_rule_errors
+        values = {'simulator': self.simulator}
+        if self.operating_rule:
+            values['operating_rule'] = self.operating_rule
+        prepare_flight_rule(values, self, self.user if self.user_id else None)
+        self.operating_rule = values.get('operating_rule', self.operating_rule)
+        errors.update(flight_rule_errors(values, self))
         if errors:
             raise ValidationError(errors)
 
@@ -397,6 +425,8 @@ class Flight(models.Model):
             models.Index(fields=['route', 'date', 'duration']),
         ]
         constraints = [
+            models.CheckConstraint(condition=models.Q(operating_rule__in=['', '91', '121', '125', '135', '137']), name='flight_operating_rule_valid'),
+            models.CheckConstraint(condition=(models.Q(simulator=True, simulator__isnull=False, operating_rule='') | (~models.Q(simulator=True, simulator__isnull=False) & (~models.Q(operating_rule='') | models.Q(legacy_operating_rules__isnull=False)))), name='flight_operating_rule_required'),
             models.CheckConstraint(condition=models.Q(night_full_stop_count__isnull=True) | models.Q(night_full_stop_count=0) | (models.Q(landings_night__isnull=False, night__isnull=False, night__gt=0, night_full_stop_count__lte=models.F('landings_night'))), name='flight_night_full_stops_valid'),
             models.CheckConstraint(condition=models.Q(simulator=True, simulator__isnull=False) | ~models.Q(route__regex=r'^\s*$'), name='flight_route_nonempty'),
             models.CheckConstraint(condition=models.Q(simulator=True, simulator__isnull=False) | models.Q(registration__isnull=False), name='flight_registration_required'),
@@ -413,6 +443,17 @@ class Flight(models.Model):
         ]
 
     def save(self, *args, **kwargs):
+        from flights.operating_rules import prepare_flight_rule
+        previous_rule, previous_legacy = self.operating_rule, self.legacy_operating_rules
+        values = {'simulator': self.simulator}
+        if self.operating_rule:
+            values['operating_rule'] = self.operating_rule
+        prepare_flight_rule(values, self, self.user if self.user_id else None)
+        self.operating_rule = values.get('operating_rule', self.operating_rule)
+        if self.operating_rule or self.simulator:
+            self.legacy_operating_rules = None
+        if kwargs.get('update_fields') is not None and (previous_rule != self.operating_rule or previous_legacy != self.legacy_operating_rules):
+            kwargs['update_fields'] = set(kwargs['update_fields']) | {'operating_rule', 'legacy_operating_rules'}
         from flights.route_normalization import normalize_route
         if kwargs.get('update_fields') is None or 'remarks' in kwargs['update_fields']:
             from django.core.exceptions import ValidationError
@@ -462,6 +503,8 @@ class TailNumber(models.Model):
     registration = models.CharField(db_index=True, max_length=10)
     aircraft = models.ForeignKey(
         'Aircraft', on_delete=models.CASCADE, default=None)
+    # Deprecated compatibility snapshots: never used as preferences or flight classifications.
+    # Keep until older mobile revision hashes and queued tail edits are retired.
     is_121 = models.BooleanField(null=True, blank=True)
     is_135 = models.BooleanField(null=True, blank=True)
     is_91 = models.BooleanField(null=True, blank=True)

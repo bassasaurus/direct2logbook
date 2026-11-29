@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from flights.models import MapData, Aircraft, TailNumber
 from flights.forms import FlightForm, AircraftForm, TailNumberForm
 from django.test import TestCase
@@ -8,8 +9,8 @@ class FlightFormTests(TestCase):
     def setUp(self):
         MapData.objects.create(icao='KJFK', iata='JFK', name='John F Kennedy', country='United States')
         MapData.objects.create(icao='KLAX', iata='LAX', name='Los Angeles', country='United States')
-        self.user = User.objects.create_user(
-            username='temp', email='temp@example.com', password='pass')
+        self.user = with_part_91_default(User.objects.create_user(
+            username='temp', email='temp@example.com', password='pass'))
         self.aircraft = Aircraft.objects.create(
             user=self.user,
             aircraft_type='C172',
@@ -133,7 +134,7 @@ class TailNumberFormTests(TestCase):
         form = TailNumberForm()
         self.assertEqual(form.fields['registration'].widget.attrs['minlength'],3)
         self.assertEqual(form.fields['registration'].widget.attrs['maxlength'],8)
-        self.assertTrue(form.fields['operating_rules'].widget.attrs['required'])
+        self.assertNotIn('operating_rules', form.fields)
 
     def test_historical_registration_is_preserved_but_operating_rule_is_required(self):
         import re
@@ -145,33 +146,33 @@ class TailNumberFormTests(TestCase):
         self.assertIsNotNone(re.fullmatch(pattern,'N1'))
         self.assertIsNotNone(re.fullmatch(pattern,'N12345'))
         self.assertIsNone(re.fullmatch(pattern,'X'))
-        self.assertTrue(form.fields['operating_rules'].widget.attrs.get('required',False))
+        self.assertNotIn('operating_rules', form.fields)
 
     def test_operating_rules_radio_maps_to_saved_booleans(self):
         from flights.models import Aircraft
-        owner = User.objects.create_user(username='radio-owner')
+        owner = with_part_91_default(User.objects.create_user(username='radio-owner'))
         aircraft = Aircraft.objects.create(user=owner, aircraft_type='C172')
         form = TailNumberForm(user=owner, data={'registration': 'N123AB',
             'aircraft': aircraft.pk, 'operating_rules': 'is_135', 'is_91': True})
         self.assertTrue(form.is_valid(), form.errors)
         tailnumber = form.save(commit=False)
-        self.assertTrue(tailnumber.is_135)
+        self.assertFalse(tailnumber.is_135)
         self.assertFalse(tailnumber.is_91)
         self.assertFalse(tailnumber.is_121)
 
     def test_operating_rules_initial_value(self):
         from flights.models import TailNumber
         form = TailNumberForm(instance=TailNumber(is_121=True))
-        self.assertEqual(form['operating_rules'].value(), 'is_121')
+        self.assertNotIn('operating_rules', form.fields)
 
     def test_conflicting_legacy_rules_are_rejected(self):
         form = TailNumberForm(data={'is_91': True, 'is_135': True})
         self.assertFalse(form.is_valid())
-        self.assertIn('operating_rules', form.errors)
+        self.assertNotIn('operating_rules', form.errors)
 
     def test_tailnumber_form_valid(self):
         # First create a user and an aircraft for the foreign keys if needed
-        user = User.objects.create_user(username='temp', password='pass')
+        user = with_part_91_default(User.objects.create_user(username='temp', password='pass'))
         # Create minimal aircraft if the form includes an aircraft field
         from flights.models import Aircraft
         aircraft = Aircraft.objects.create(

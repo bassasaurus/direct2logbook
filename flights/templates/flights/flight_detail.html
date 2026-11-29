@@ -23,6 +23,7 @@
   <div class="col-12">
     <div class="small text-muted">Flight Index {{ flight.pk }}</div>
     <h4>{{ flight.date|date:"M j, Y"}} {{ flight.aircraft_type }} | {% if flight.simulator %}{{ flight.device_type|default:"Sim" }} {{ flight.device_id }}{% else %}{{ flight.registration }}{% endif %} | {{ flight.duration }}</h4>
+    {% if not flight.simulator %}<p>Operating Rule: {% if flight.operating_rule %}{{ flight.get_operating_rule_display }}{% elif flight.legacy_operating_rules %}Historical: {% for rule in flight.legacy_operating_rules %}Part {{ rule }}{% if not forloop.last %} / {% endif %}{% endfor %}{% else %}Not Recorded{% endif %}</p>{% endif %}
     {% if flight.simulator %}<p>Aircraft Represented: {{ flight.aircraft_type }} · Simulator time (excluded from aircraft flight totals){% if flight.training_program %} · {{ flight.get_training_program_display }}{% endif %}</p>{% endif %}
     {% if flight.launch_method %}<p class="mb-1">Launch Method: {{ flight.get_launch_method_display }}</p>{% endif %}
     <h6>{{ flight.route }}

@@ -16,7 +16,7 @@ NUMERIC = set(range(4, 18))
 COUNTS = {10, 11, 12}
 MODEL_FIELDS = {'night': 'night', 'instrument': 'instrument', 'simulated_instrument': 'simulated instrument',
                 'landings_day': 'day landing', 'landings_night': 'night landing', 'night_full_stop_count':'night full stops',
-                'launch_method': 'launch method', 'duration': 'duration'}
+                'launch_method': 'launch method', 'operating_rule': 'operating rules', 'duration': 'duration'}
 
 
 def serialize(header, values):
@@ -83,7 +83,7 @@ def validate_rows(user, data, order='auto'):
             simulator = number(values[17]) > 0
         except CSVValidationError:
             simulator = False
-        for index, label, limit in [(1, 'aircraft', 10), (2, 'registration', 10), (3, 'route', 50), (18, 'remarks', 500)]:
+        for index, label, limit in [(1, 'aircraft', 15), (2, 'registration', 10), (3, 'route', 50), (18, 'remarks', 500)]:
             if not values[index].strip() and (index == 1 or index in (2, 3) and not simulator):
                 fields[label] = 'Required.'
             elif len(values[index].strip()) > limit:
@@ -133,6 +133,8 @@ def validate_rows(user, data, order='auto'):
             if not a or values['registration'] and (not t or t.aircraft_id != a.pk):
                 continue
             fields = errors.setdefault(row['line'], {})
+            from flights.operating_rules import prepare_flight_rule
+            values = prepare_flight_rule(values.copy(), user=user)
             flight_values = {key: value for key, value in values.items() if key not in ('aircraft', 'registration', 'approaches', 'approach_details')}
             flight = Flight(user=user, aircraft_type=a, registration=t, **flight_values)
             from .flight_rules import flight_errors
@@ -183,6 +185,8 @@ def validate_import_requirements(batch, user):
         role_errors = role_hour_errors(raw, values['duration'], strict=batch.source_metadata.get('role_times', False))
         if role_errors:
             raise CSVValidationError(f'Row {line}: {"; ".join(role_errors.values())} Correct or exclude this row before importing.')
+        from flights.operating_rules import prepare_flight_rule
+        values = prepare_flight_rule(values.copy(), user=user)
         attrs = {name: value for name, value in values.items() if name not in ('aircraft', 'registration', 'approaches', 'approach_details')}
         flight = Flight(user=user, aircraft_type=aircraft.get(values['aircraft'].casefold()),
                         registration=tails.get(values['registration'].casefold()), **attrs)
@@ -196,3 +200,24 @@ def validate_import_requirements(batch, user):
                               validate_unique=False, validate_constraints=False)
         except ValidationError as exc:
             raise CSVValidationError(f'Row {line}: {"; ".join(exc.messages)} Correct or exclude this row before importing.') from exc
+
+
+def update_value(row, header, index, value):
+    """Preserve originals and the same edit/conversion metadata as row corrections."""
+    from .mapping import HOUR_FIELDS
+    name = header[index]
+    if value == row['values'][index]:
+        return
+    edited = set(row.get('edited_fields', []))
+    conversions = dict(row.get('field_conversions', {}))
+    if name in HOUR_FIELDS and re.fullmatch(r'\d{1,3}:[0-5]\d', value.strip()):
+        conversions[name] = 'HH:MM → decimal hours (nearest tenth)'
+    else:
+        conversions.pop(name, None)
+    if value == row['original'][index]:
+        edited.discard(name)
+    else:
+        edited.add(name)
+    row['edited_fields'] = [name for name in header if name in edited]
+    row['field_conversions'] = conversions
+    row['values'][index] = value

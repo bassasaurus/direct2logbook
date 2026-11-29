@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from types import SimpleNamespace
 from unittest.mock import patch
 from datetime import timedelta
@@ -20,7 +21,7 @@ from flights.airport_resolution import resolve_route
 class OverlappingExportTests(TestCase):
     def setUp(self):
         seed_airports()
-        self.user=get_user_model().objects.create_user('overlapping-exports')
+        self.user=with_part_91_default(get_user_model().objects.create_user('overlapping-exports'))
         seed_records(self.user)
         self.request=SimpleNamespace(user=self.user)
         self.client.force_login(self.user)
@@ -178,7 +179,7 @@ class OverlappingExportTests(TestCase):
         self.assertEqual(self.client.get(reverse('csv_rows',args=[batch.pk])).status_code,200)
 
     def test_other_users_records_are_not_exposed_or_matched(self):
-        other=get_user_model().objects.create_user('other-overlap-owner')
+        other=with_part_91_default(get_user_model().objects.create_user('other-overlap-owner'))
         seed_records(other)
         self.client.force_login(other)
         response=self.client.post(reverse('csv_inspect'),{'file':SimpleUploadedFile('other.csv',content().encode())})
@@ -214,7 +215,7 @@ class OverlappingExportTests(TestCase):
         guarded=Client(enforce_csrf_checks=True)
         guarded.force_login(self.user)
         self.assertEqual(guarded.post(reverse('csv_overlaps',args=[batch.pk]),self.decision(batch)).status_code,403)
-        other=get_user_model().objects.create_user('foreign-overlap')
+        other=with_part_91_default(get_user_model().objects.create_user('foreign-overlap'))
         self.client.force_login(other)
         self.assertEqual(self.client.get(reverse('csv_overlaps',args=[batch.pk])).status_code,404)
         self.client.force_login(self.user)

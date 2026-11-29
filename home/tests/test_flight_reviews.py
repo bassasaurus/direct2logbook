@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
@@ -11,7 +12,7 @@ from profile.models import Reminder
 
 class FlightReviewTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='reviewer')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='reviewer'))
         self.client_api = APIClient()
         self.client_api.force_authenticate(self.user)
         self.data = {'kind': 'flight_review', 'last_qualifying_date': '2024-02-29', 'completion_type': 'wings'}
@@ -47,7 +48,7 @@ class FlightReviewTests(TestCase):
         response = self.client_api.put(f'{url}{pk}/', {**self.data, 'last_qualifying_date': '2025-04-02'}, format='json')
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['due_date'], '2027-04-30')
-        other = get_user_model().objects.create_user(username='otherreviewer')
+        other = with_part_91_default(get_user_model().objects.create_user(username='otherreviewer'))
         self.client_api.force_authenticate(other)
         self.assertEqual(self.client_api.put(f'{url}{pk}/', self.data, format='json').status_code, 404)
         self.assertIsNone(flight_review_currency(other))

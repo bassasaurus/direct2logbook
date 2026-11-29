@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 # api/tests/test_serializers.py
 from unittest import mock
 from unittest.mock import patch
@@ -19,11 +20,11 @@ class TailNumberSerializerTests(TestCase):
     def setUp(self):
         # Ensure the "clients" group exists for signals that may expect it
         Group.objects.get_or_create(name='clients')
-        self.user = User.objects.create_user(
+        self.user = with_part_91_default(User.objects.create_user(
             username="ser_user",
             email="ser_user@example.com",
             password="pw12345",
-        )
+        ))
         # Keep this minimal; just what TailNumberSerializer expects to resolve.
         self.aircraft = Aircraft.objects.create(
             user=self.user,
@@ -51,7 +52,7 @@ class TailNumberSerializerTests(TestCase):
         self.assertEqual(obj.user, self.user)
         self.assertEqual(obj.registration, "N123AB")
         self.assertEqual(obj.aircraft, self.aircraft)
-        self.assertTrue(obj.is_91)
+        self.assertFalse(obj.is_91)
         self.assertFalse(obj.is_121)
         self.assertFalse(obj.is_135)
 
@@ -87,11 +88,11 @@ class AircraftSerializerTests(TestCase):
         # Avoid signal explosions that expect the group to exist.
         Group.objects.get_or_create(name='clients')
 
-        self.user = User.objects.create_user(
+        self.user = with_part_91_default(User.objects.create_user(
             username="air_user",
             email="air_user@example.com",
             password="pw12345",
-        )
+        ))
 
         # Keep the model usage minimal — only fields we know exist.
         self.aircraft = Aircraft.objects.create(
@@ -172,11 +173,11 @@ class FlightSerializerTest(TestCase):
         )
 
         User = get_user_model()
-        self.user = User.objects.create_user(
+        self.user = with_part_91_default(User.objects.create_user(
             username="pilot",
             email="pilot@example.com",
             password="secret",
-        )
+        ))
 
         # Required relateds
         self.aircraft = Aircraft.objects.create(

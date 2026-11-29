@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APITestCase
@@ -6,8 +7,8 @@ from rest_framework.test import APITestCase
 @override_settings(SECURE_SSL_REDIRECT=False)
 class MobileProfileTests(APITestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='profile-owner', email='owner@example.com')
-        self.other = get_user_model().objects.create_user(username='profile-other', first_name='Other')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='profile-owner', email='owner@example.com'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='profile-other', first_name='Other'))
         self.url = '/api/mobile/profile/'
 
     def test_authentication_and_owner_scope(self):

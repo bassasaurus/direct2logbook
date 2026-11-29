@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -74,7 +75,7 @@ class CSVRowCorrectionTests(TestCase):
 
     def setUp(self):
         seed_airports()
-        self.user = get_user_model().objects.create_user('row-corrections')
+        self.user = with_part_91_default(get_user_model().objects.create_user('row-corrections'))
         seed_records(self.user)
         self.client.force_login(self.user)
 
@@ -209,7 +210,7 @@ class CSVRowCorrectionTests(TestCase):
         csrf = Client(enforce_csrf_checks=True)
         csrf.force_login(self.user)
         self.assertEqual(csrf.post(self.url(batch), {}).status_code, 403)
-        other = get_user_model().objects.create_user('other-rows')
+        other = with_part_91_default(get_user_model().objects.create_user('other-rows'))
         self.client.force_login(other)
         self.assertEqual(self.client.get(self.url(batch)).status_code, 404)
         self.client.force_login(self.user)

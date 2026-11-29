@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
@@ -14,7 +15,7 @@ from profile.models import Reminder
 @override_settings(SECURE_SSL_REDIRECT=False)
 class RegulatoryDateTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user('regulatory-dates')
+        self.user = with_part_91_default(get_user_model().objects.create_user('regulatory-dates'))
         self.user.profile.active = True
         self.user.profile.save()
         self.client.force_login(self.user)
@@ -268,7 +269,7 @@ class RegulatoryDateTests(TestCase):
     def test_web_reminder_action_rejects_other_users_and_modified_tokens(self):
         from home.reminders import web_reminder_token
         token = web_reminder_token(self.user, {'id': 'instrument-currency', 'kind': 'ipc', 'title': 'IFR'})
-        other = get_user_model().objects.create_user('other-reminder-owner')
+        other = with_part_91_default(get_user_model().objects.create_user('other-reminder-owner'))
         self.client.force_login(other)
         for key in (token, token + 'x'):
             self.client.post(reverse('web_reminder_action'), {'key': key, 'action': 'dismiss'})

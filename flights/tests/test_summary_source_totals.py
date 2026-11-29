@@ -1,4 +1,5 @@
 """Reconcile every stored summary number against independently summed source rows."""
+from flights.tests.factories import with_part_91_default
 from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import patch
@@ -34,8 +35,8 @@ class SummarySourceTotalsTests(TestCase):
         clock = patch('flights.rolling_stats.timezone.localdate', return_value=self.today)
         clock.start()
         self.addCleanup(clock.stop)
-        self.user = get_user_model().objects.create_user(username='source-totals')
-        self.other = get_user_model().objects.create_user(username='unrelated-totals')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='source-totals'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='unrelated-totals'))
         for index, (category, klass) in enumerate(CLASSES.values()):
             aircraft = Aircraft.objects.create(
                 user=self.user, aircraft_type=f'T{index}', aircraft_category=category, aircraft_class=klass,
@@ -103,7 +104,7 @@ class SummarySourceTotalsTests(TestCase):
         flights = [row for row in flights if not row.simulator]
         for summary in Regs.objects.filter(user=self.user):
             for role in ('pilot_in_command', 'second_in_command'):
-                expected = summed([row for row in flights if getattr(row.registration, f'is_{summary.reg_type}') and getattr(row, role)], 'duration')
+                expected = summed([row for row in flights if row.operating_rule == summary.reg_type and getattr(row, role)], 'duration')
                 expected += summed([row for row in imported if getattr(row, f'is_{summary.reg_type}')], role)
                 with self.subTest(table='Regs', rule=summary.reg_type, field=role):
                     self.assertEqual(getattr(summary, role), expected)

@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -8,7 +9,7 @@ from flights.models import Aircraft, Flight, Imported, TailNumber
 @override_settings(SECURE_SSL_REDIRECT=False)
 class AircraftDeleteRedirectTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='delete_redirect')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='delete_redirect'))
         self.user.profile.active = True
         self.user.profile.expired = False
         self.user.profile.save()

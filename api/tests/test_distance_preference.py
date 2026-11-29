@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from django.contrib.auth import get_user_model
 from django.middleware.csrf import CSRF_SESSION_KEY
 from django.test import TestCase, override_settings
@@ -10,8 +11,8 @@ from flights.mileage import format_distance
 @override_settings(SECURE_SSL_REDIRECT=False)
 class DistancePreferenceTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='units')
-        self.other = get_user_model().objects.create_user(username='other_units')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='units'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='other_units'))
         self.url = reverse('distance_preference')
         self.mobile = APIClient()
         self.mobile.force_authenticate(self.user)

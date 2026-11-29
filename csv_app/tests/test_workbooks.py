@@ -1,4 +1,5 @@
 """Real XLS/Numbers fixtures and minimal OOXML exercise the upload boundary."""
+from flights.tests.factories import with_part_91_default
 import csv
 from datetime import date, timedelta
 from decimal import Decimal
@@ -61,6 +62,12 @@ def xlsx_bytes(sheets=None, extras=None):
 
 
 class WorkbookReaderTests(SimpleTestCase):
+    def test_old_numbers_storage_has_actionable_export_instructions(self):
+        from numbers_parser.exceptions import UnsupportedError
+        with patch('numbers_parser.Document', side_effect=UnsupportedError('Pre-BNC storage is unsupported')):
+            with self.assertRaisesRegex(CSVValidationError, r'older format.*Excel \(\.xlsx\) or CSV'):
+                read_upload((FIXTURES/'logbook.numbers').read_bytes(), 'old.numbers')
+
     def test_real_xls_and_numbers_dates_durations_and_exact_landings(self):
         for suffix in ('xls','numbers'):
             with self.subTest(suffix=suffix):
@@ -114,7 +121,7 @@ class WorkbookReaderTests(SimpleTestCase):
 class WorkbookWizardTests(TestCase):
     def setUp(self):
         seed_airports()
-        self.user=get_user_model().objects.create_user('workbook-import')
+        self.user=with_part_91_default(get_user_model().objects.create_user('workbook-import'))
         seed_records(self.user)
         self.client.force_login(self.user)
 
@@ -126,7 +133,7 @@ class WorkbookWizardTests(TestCase):
             with self.subTest(suffix=suffix):
                 # New account per case also verifies that account-owned records are resolved.
                 if suffix!='xls':
-                    self.user=get_user_model().objects.create_user('workbook-'+suffix)
+                    self.user=with_part_91_default(get_user_model().objects.create_user('workbook-'+suffix))
                     seed_records(self.user);self.client.force_login(self.user)
                 raw=xlsx_bytes() if suffix=='xlsx' else (FIXTURES/f'logbook.{suffix}').read_bytes()
                 response=self.upload(raw,'logbook.'+suffix)
@@ -164,7 +171,7 @@ class WorkbookWizardTests(TestCase):
     def test_selection_is_account_owned_and_expires(self):
         response=self.upload(xlsx_bytes([('One',[HEADERS,row()]),('Two',[HEADERS,row()])]),'multi.xlsx')
         batch=response.context['workbook_batch'];url=reverse('csv_workbook',args=[batch.pk])
-        other=get_user_model().objects.create_user('workbook-other');self.client.force_login(other)
+        other=with_part_91_default(get_user_model().objects.create_user('workbook-other'));self.client.force_login(other)
         self.assertEqual(self.client.post(url,{'worksheet':'0'}).status_code,404)
         self.client.force_login(self.user)
         CSVImportBatch.objects.filter(pk=batch.pk).update(created_at=timezone.now()-timedelta(minutes=11))

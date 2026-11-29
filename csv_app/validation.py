@@ -25,7 +25,7 @@ HEADERS = ['date', 'aircraft', 'registration', 'route', 'duration',
            'instrument', 'approaches', 'day landing', 'night landing',
            'simulated instrument', 'instructor', 'dual', 'solo', 'simulator', 'remarks']
 DEVICE_HEADERS = ['device type', 'device id', 'atd type', 'instrument credit eligible']
-OPTIONAL_HEADERS = DEVICE_HEADERS + ['launch method', 'holding', 'approach types', 'night full stops']
+OPTIONAL_HEADERS = DEVICE_HEADERS + ['launch method', 'holding', 'approach types', 'night full stops', 'operating rules']
 ALIASES = {'type': 'aircraft', 'aircraft type': 'aircraft', 'reg': 'registration',
            'pic': 'pilot in command', 'sic': 'second in command', 'xc': 'cross country',
            'x country': 'cross country', 'ifr': 'instrument', 'appr': 'approaches',
@@ -130,7 +130,7 @@ def parse_csv(content):
                 if not raw[4]:
                     raise CSVValidationError('Duration is required.')
                 simulator = number(raw[17]) > 0
-                for index, label, limit in [(1, 'Aircraft type', 10), (2, 'Registration', 10), (3, 'Route', 50)]:
+                for index, label, limit in [(1, 'Aircraft type', 15), (2, 'Registration', 10), (3, 'Route', 50)]:
                     required = index == 1 or not simulator
                     if (required and not raw[index]) or len(raw[index]) > limit:
                         raise CSVValidationError(f'{label} is required and must be at most {limit} characters.')
@@ -180,6 +180,16 @@ def parse_csv(content):
                     if simulator:
                         raise CSVValidationError('Launch method requires an actual glider flight.')
                     values['launch_method'] = method
+                rule = extra.get('operating rules', '').strip()
+                if rule:
+                    from flights.operating_rules import OPERATING_RULE_CODES
+                    rule = re.sub(r'^part\s*', '', rule, flags=re.I).strip()
+                    if rule not in OPERATING_RULE_CODES:
+                        raise CSVValidationError('Operating rules: choose Part 91, 121, 125, 135 or 137.')
+                    if simulator:
+                        raise CSVValidationError('Operating rules apply to aircraft flights.')
+                    values['operating_rule'] = rule
+                    extra['operating rules'] = rule
                 metadata = {name.replace(' ', '_'): extra.get(name, '') for name in DEVICE_HEADERS[:3]}
                 metadata['device_type'] = metadata['device_type'].upper()
                 metadata['atd_type'] = metadata['atd_type'].upper()

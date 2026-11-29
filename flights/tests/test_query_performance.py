@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from flights.tests.owned_fixtures import owned_aircraft_and_tail
 """Measure the real list querysets with their rendered templates, using test data."""
 from datetime import date
@@ -14,8 +15,8 @@ from flights.views import FlightArchiveMonth, FlightList
 class FlightListQueryTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.user = get_user_model().objects.create_user(username='query_owner')
-        cls.other = get_user_model().objects.create_user(username='query_other')
+        cls.user = with_part_91_default(get_user_model().objects.create_user(username='query_owner'))
+        cls.other = with_part_91_default(get_user_model().objects.create_user(username='query_other'))
         aircraft = Aircraft.objects.create(user=cls.user, aircraft_type='C172')
         tail = TailNumber.objects.create(user=cls.user, aircraft=aircraft, registration='N123A')
         cls.flights = Flight.objects.bulk_create([

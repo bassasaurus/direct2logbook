@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from decimal import Decimal
@@ -42,7 +43,7 @@ class SummaryConstraintTests(TestCase):
         self.assertEqual(summary_integrity_issues(apps, 'default'), [])
 
     def test_repeated_flight_writes_keep_one_summary_per_key_and_correct_totals(self):
-        user = get_user_model().objects.create_user(username='summary-signals')
+        user = with_part_91_default(get_user_model().objects.create_user(username='summary-signals'))
         aircraft = Aircraft.objects.create(user=user, aircraft_type='C172', aircraft_category='A',
             aircraft_class='SEL', piston=True, small=True, simple=True)
         tail = TailNumber.objects.create(user=user, aircraft=aircraft, registration='N123A', is_91=True)

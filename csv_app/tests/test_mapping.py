@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from csv_app.tests.record_fixtures import seed_records
 import csv
 import io
@@ -125,7 +126,7 @@ class ColumnMatchingTests(SimpleTestCase):
         data = choices(table, route={'value': 'KSEA-KPDX'})
         form = ColumnMappingForm(data, table=table)
         self.assertFalse(form.is_valid())
-        self.assertIn('Choose Route or', str(form.non_field_errors()))
+        self.assertIn('Choose Route or', str(form.errors['map_3']))
 
     def test_malformed_files_and_invalid_hour_minutes_are_rejected(self):
         for text in ['A,B\nonly-one', 'A\n"unclosed', source_csv(['A'] * 101, [['x'] * 101])]:
@@ -149,7 +150,7 @@ class ColumnMatchingTests(SimpleTestCase):
 class ColumnMappingWizardTests(TestCase):
     def setUp(self):
         seed_airports()
-        self.user = get_user_model().objects.create_user('column-mapping')
+        self.user = with_part_91_default(get_user_model().objects.create_user('column-mapping'))
         seed_records(self.user)
         self.client.force_login(self.user)
 
@@ -312,7 +313,7 @@ class ColumnMappingWizardTests(TestCase):
         protected = Client(enforce_csrf_checks=True)
         protected.force_login(self.user)
         self.assertEqual(protected.post(url, choices(table)).status_code, 403)
-        other = get_user_model().objects.create_user('other-mapping')
+        other = with_part_91_default(get_user_model().objects.create_user('other-mapping'))
         self.client.force_login(other)
         self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.client.post(url, choices(table)).status_code, 404)
@@ -404,7 +405,7 @@ class RequiredFlightMappingTests(SimpleTestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('map_2', form.errors)
         self.assertIn('map_3', form.errors)
-        self.assertIn('PIC, SIC, Solo, or Dual', str(form.non_field_errors()))
+        self.assertIn('PIC, SIC, Solo, or Dual', str(form.errors['map_5']))
         self.assertTrue(form.fields['map_4'].required)
         # Explicitly supplying missing values is supported, rather than guessing them.
         data.update(map_2='constant', value_2='N12345', map_3='constant', value_3='KIAH-KCLL',

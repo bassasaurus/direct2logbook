@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 import json
 from datetime import date
 from decimal import Decimal
@@ -20,7 +21,7 @@ FIELDS = ('night', 'instrument', 'simulated_instrument')
 
 class DecimalFlightHoursTests(TestCase):
     def setUp(self):
-        user = get_user_model().objects.create_user(username='decimal-hours')
+        user = with_part_91_default(get_user_model().objects.create_user(username='decimal-hours'))
         aircraft = Aircraft.objects.create(user=user, aircraft_type='C172',
                                            aircraft_category='A', aircraft_class='SEL')
         tail = TailNumber.objects.create(user=user, aircraft=aircraft, registration='N123')

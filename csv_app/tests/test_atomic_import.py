@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 import csv
 import io
 from decimal import Decimal
@@ -66,7 +67,7 @@ class CSVValidationTests(SimpleTestCase):
         self.assertEqual(rows[0]['remarks'], 'Training')
 
     def test_invalid_data_has_row_number(self):
-        for index, value in [(0, 'bad-date'), (1, ''), (1, 'ABCDEFGHIJK'), (2, 'long' * 5), (4, 'NaN'),
+        for index, value in [(0, 'bad-date'), (1, ''), (1, 'ABCDEFGHIJKLMNOP'), (2, 'long' * 5), (4, 'NaN'),
                              (4, '-1'), (4, '100'), (10, '1.5'), (11, 'bad'), (18, 'x' * 501)]:
             with self.subTest(index=index, value=value):
                 with self.assertRaisesRegex(CSVValidationError, 'Row 2:'):
@@ -90,7 +91,7 @@ class CSVValidationTests(SimpleTestCase):
 class CSVAtomicImportTests(TestCase):
     def setUp(self):
         seed_airports()
-        self.user = get_user_model().objects.create_user(username='csv_atomic', email='atomic@example.com')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='csv_atomic', email='atomic@example.com'))
         self.request = SimpleNamespace(user=self.user)
         self.client.force_login(self.user)
 

@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.template import Template, Context
@@ -45,7 +46,7 @@ class DisplayDateTests(SimpleTestCase):
 
 class ReminderDateInputTests(TestCase):
     def test_named_and_existing_iso_inputs_share_the_same_saved_date(self):
-        user = get_user_model().objects.create_user('date-format-owner')
+        user = with_part_91_default(get_user_model().objects.create_user('date-format-owner'))
         for raw in ('2026-11-30', 'Nov 30, 2026'):
             form = RegulatoryReminderForm({'kind': 'expiration', 'title': 'Review', 'due_date': raw}, user=user)
             self.assertTrue(form.is_valid(), form.errors)

@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from csv_app.tests.record_fixtures import seed_records
 import csv
 import io
@@ -40,7 +41,7 @@ class AirportColumnMatchingTests(SimpleTestCase):
 class CSVAirportValidationTests(TestCase):
     def setUp(self):
         seed_airports()
-        self.user = get_user_model().objects.create_user('csv-airports')
+        self.user = with_part_91_default(get_user_model().objects.create_user('csv-airports'))
         seed_records(self.user)
         self.client.force_login(self.user)
         self.no_icao = MapData.objects.create(name='IATA example', iata='XAA', country='United States')

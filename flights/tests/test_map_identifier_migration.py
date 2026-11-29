@@ -55,7 +55,7 @@ class MapIdentifierMigrationTests(TransactionTestCase):
         updated=MapData.objects.get(pk=airport.pk)
         self.assertEqual(identifier_pairs(updated.identifiers),set(pairs))
         self.assertEqual(MapData.objects.get(pk=empty.pk).identifiers,{})
-        saved=CurrentFlight.objects.get(pk=flight.pk)
+        saved=CurrentFlight.objects.only('pk','route_airport_choices','registration','route_data').get(pk=flight.pk)
         self.assertEqual(saved.route_airport_choices,choice)
         self.assertEqual(saved.registration_id,tail.pk)
         self.assertEqual([item.pk for item in saved.route_data],[airport.pk,airport.pk])

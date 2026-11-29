@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date, timedelta
 from io import BytesIO
 import uuid
@@ -24,8 +25,8 @@ from signature.encryption import SignatureDecryptionError
                    SIGNATURE_ENCRYPTION_KEYS=[Fernet.generate_key().decode()], SIGNATURE_ENCRYPTION_KEY_FILE='')
 class EndorsementTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user('pilot-endorsement', email='pilot@example.test')
-        self.other = get_user_model().objects.create_user('other-endorsement')
+        self.user = with_part_91_default(get_user_model().objects.create_user('pilot-endorsement', email='pilot@example.test'))
+        self.other = with_part_91_default(get_user_model().objects.create_user('other-endorsement'))
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172', aircraft_category='A', aircraft_class='SEL')
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N12345', is_91=True)
         self.day = timezone.localdate() - timedelta(days=1)

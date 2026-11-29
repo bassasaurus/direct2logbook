@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from unittest.mock import patch
 import re
 
@@ -11,7 +12,7 @@ import uuid
 @override_settings(SECURE_SSL_REDIRECT=False)
 class CSVSecurityTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='csv_security')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='csv_security'))
         self.client = Client(enforce_csrf_checks=True)
         self.client.force_login(self.user)
 

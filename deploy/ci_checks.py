@@ -11,7 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 APPS = {
     'accounts', 'api', 'csv_app', 'errors', 'flights', 'home', 'logbook',
-    'operations', 'payments', 'pdf_output', 'profile', 'signature',
+    'operations', 'payments', 'pdf_output', 'profile', 'signature', 'registry_lookup',
 }
 BASELINE = {
     'operations.tests.test_ci_selection', 'operations.tests.test_ci_verification',
@@ -38,6 +38,7 @@ DEPLOY_CHECKS = {
     'operations.tests.test_ci_selection', 'operations.tests.test_smoke',
 }
 RELATED = {
+    'registry_lookup': {'csv_app.tests.test_registry_suggestions'},
     'accounts': {'profile.tests.test_billing_views', 'api.tests.test_api_ownership'},
     'api': {'flights.tests.test_ownership_constraints', 'home.tests.test_pilot_time'},
     'csv_app': {'home.tests.test_pilot_time', 'flights.tests.test_record_validation_parity'},

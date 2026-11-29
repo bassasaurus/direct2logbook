@@ -19,6 +19,8 @@ def key(value):
 
 # Match only distinctive native keys; a filename or a lone 'Date' is not a signature.
 SIGNATURES = (
+    ('checkout-report', {'checkoutdate', 'aircrafttype', 'aircrafttailnr', 'flight', 'seltime', 'meltime'}),
+    ('ramp-log', {'trip', 'dept', 'dest', 'rampout', 'rampin', 'reg', 'flight', 'pic', 'sic'}),
     ('logten', {'flightflightdate', 'aircraftaircraftid'}),
     ('logten', {'flightflightdate', 'flightselectedaircraftid', 'flightselectedaircrafttype'}),
     ('safelog', {'date', 'aircrafttype', 'aircraftregistration', 'durationofflight', 'instrumentapproaches'}),
@@ -29,6 +31,21 @@ SIGNATURES = (
     ('logbook-pro', {'date', 'aircrafttype', 'ident', 'route', 'duration'}),
 )
 ALIASES = {
+    'checkout-report': {
+        'aircrafttailnr': 'registration', 'flight': 'duration',
+        'actinstr': 'instrument', 'siminstr': 'simulated instrument',
+        'simtime': 'simulator', 'xcountry': 'cross country',
+        'instappr': 'approaches',
+        # Day is a time bucket; Land has no day/night split. Neither is a
+        # reliable Day Landings mapping. CHIEF is not a logged flight role.
+    },
+    'ramp-log': {
+        'dept': 'departure', 'dest': 'destination', 'reg': 'registration',
+        'flight': 'duration', 'inst': 'instrument', 'app': 'approaches',
+        'daylndg': 'day landing', 'nightlndg': 'night landing',
+        # In this format Type identifies operating rules, not the aircraft model.
+        'type': 'operating rules',
+    },
     'logten': {
         'flightflightdate': 'date', 'aircrafttypetype': 'aircraft',
         'flightselectedaircraftid': 'registration', 'flightselectedaircrafttype': 'aircraft',
@@ -78,7 +95,7 @@ def read_delimited(content):
             for _, record in zip(range(40), reader):
                 if any(value.strip() for value in record):
                     sample.append(record)
-            native_headers = [row for row in sample if
+            native_headers = [row for row in sample if source_kind(row) or
                 {'date', 'aircraftid'} <= {key(value) for value in row}]
             header = native_headers[-1] if native_headers else sample[0] if sample else []
             score = len(header)
@@ -102,6 +119,25 @@ def read_delimited(content):
 def source_kind(headers):
     names = {key(name) for name in headers}
     return next((name for name, signature in SIGNATURES if signature <= names), '')
+
+
+def flight_table(records):
+    """Recognize a supported table below a report title, retaining row numbers.
+
+    Unknown headers keep the existing manual-mapping flow. A later header must
+    match a known source signature; a date-looking data row is never sufficient.
+    """
+    if source_kind(records[0]):
+        return records[0], records[1:], []
+    candidates = [i for i, row in enumerate(records[:40]) if source_kind(row)]
+    if len(candidates) > 1:
+        raise CSVValidationError('More than one flight table was found. Put each flight table in a separate worksheet or file.')
+    if not candidates:
+        return records[0], records[1:], []
+    index = candidates[0]
+    return records[index], [[] for _ in range(index)] + records[index + 1:], [
+        f'Flight headings found on row {index + 1}. Title and summary rows above them are not imported.'
+    ]
 
 
 def trim_padding(row):
@@ -228,6 +264,17 @@ def adapt_source(headers, records, kind, aircraft=None, ambiguous=()):
         return explicit[0] if len(explicit) == 1 else None
     if kind == 'logten':
         origin, destination, route = (indexes.get(name) for name in ('flightfrom', 'flightto', 'flightroute'))
+    elif kind == 'checkout-report':
+        origin, destination, route = indexes.get('from'), indexes.get('to'), indexes.get('oth1')
+        derived['Flight Date'] = 'date'
+    elif kind == 'ramp-log':
+        origin, destination, route = indexes.get('dept'), indexes.get('dest'), None
+        derived['Flight Date'] = 'date'
+        notices.extend([
+            'Date is taken from Ramp Out. Confirm the date order and any two-digit years before importing.',
+            'Type contains operating rules, not an aircraft model. Missing aircraft types need your review.',
+            'Operating rules are saved on each flight. Trip numbers are not stored.',
+        ])
     elif kind in ('foreflight', 'myflightbook', 'safelog'):
         origin, destination, route = (indexes.get(name) for name in ('from', 'to', 'route'))
     else:
@@ -236,6 +283,9 @@ def adapt_source(headers, records, kind, aircraft=None, ambiguous=()):
     combine = origin is not None and destination is not None and counts[route_key] <= 1
     if combine:
         derived['Complete Route'] = 'route'
+    if kind == 'checkout-report' and any(row and row[indexes['aircrafttype']].strip().upper() in ('FFS', 'FTD', 'BATD', 'AATD') for row in records):
+        derived.update({'Represented Aircraft Type': 'aircraft', 'Flight Registration': 'registration',
+                        'Training Device Type': 'device type', 'Training Device ID': 'device id', 'ATD Level': 'atd type'})
     if kind == 'foreflight':
         derived.update({'Matched Aircraft Type': 'aircraft', 'Flight Registration': 'registration',
                         'Training Device Type': 'device type', 'Training Device ID': 'device id', 'ATD Level': 'atd type'})
@@ -259,6 +309,8 @@ def adapt_source(headers, records, kind, aircraft=None, ambiguous=()):
         if 'landings' in indexes and any(name in indexes for name in ('fsdaylandings', 'fsnightlandings')):
             notices.append('Full-stop day/night landing counts are matched. Total Landings includes other landings; review any differences before importing.')
     duration = next((indexes[name] for name in ('totaltime', 'totalflighttime', 'flighttotaltime', 'duration', 'durationofflight') if name in indexes), None)
+    if kind == 'checkout-report':
+        duration = indexes.get('flight')
     simulator = index_for('simulator')
     if simulator is None and kind == 'logbook-pro':
         simulator = indexes.get('simulator')
@@ -276,11 +328,24 @@ def adapt_source(headers, records, kind, aircraft=None, ambiguous=()):
             continue
         get = lambda index: row[index] if index is not None else ''
         extra = {}
+        if kind == 'checkout-report':
+            extra['Flight Date'] = get(indexes.get('checkoutdate')).strip().split(' ', 1)[0]
+        if kind == 'ramp-log':
+            extra['Flight Date'] = get(indexes.get('rampout')).strip().split(' ', 1)[0]
         if full_stop_index is not None:
             extra['Night Full Stops'] = get(full_stop_index)
         if combine:
             extra['Complete Route'] = full_route(get(origin), get(route), get(destination))
         is_device = False
+        if kind == 'checkout-report' and 'Represented Aircraft Type' in derived:
+            equipment = get(indexes['aircrafttype']).strip().upper()
+            registration = get(indexes['aircrafttailnr']).strip()
+            is_device = equipment in ('FFS', 'FTD', 'BATD', 'AATD')
+            extra.update({'Represented Aircraft Type': '' if is_device else equipment,
+                'Flight Registration': '' if is_device else registration,
+                'Training Device Type': 'ATD' if equipment in ('BATD', 'AATD') else equipment if is_device else '',
+                'Training Device ID': registration if is_device else '',
+                'ATD Level': equipment if equipment in ('BATD', 'AATD') else ''})
         if kind == 'foreflight':
             if approach_columns:
                 total, types, notes = foreflight_approaches([(headers[index], get(index)) for _, index in approach_columns])

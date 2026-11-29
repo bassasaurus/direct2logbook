@@ -64,6 +64,8 @@
     <small class="text-muted">Select only for approved instrument training with an authorized instructor. Enter the instrument portion in Simulated Instrument and select Dual.</small>
   </fieldset>
 </div>
+<input type="hidden" name="operating_rule_present" value="1">
+<fieldset class="col-12 mb-3" id="flight-operating-rule" data-operating-rule-choices data-legacy-rule="{% if form.instance.pk and form.instance.legacy_operating_rules != None %}true{% else %}false{% endif %}"><legend class="form-label fs-6">Operating Rule</legend><div class="d-flex flex-wrap gap-3">{% for choice in form.operating_rule %}<label class="form-check mb-0">{{ choice.tag }} {{ choice.choice_label }}</label>{% endfor %}</div>{{ form.operating_rule.errors }}</fieldset>
 <div class="mb-3 col-12 col-md-6">
   <label class="form-label" for="id_duration">Duration</label>
   {{ form.duration.errors }}
@@ -198,6 +200,8 @@ $(function () {
 
 <script src="{% static 'js/simulator_validation.js' %}?v=staged-1"></script>
 
-<script src="{% static 'js/flight_form_validation.js' %}?v=remarks-export-messages-3" defer></script>
+<script src="{% static 'js/flight_form_validation.js' %}?v=flight-operating-rules-1" defer></script>
 {% if not form.instance.pk %}<script src="{% static 'js/flight_aircraft_defaults.js' %}" defer></script>{% endif %}
 <script src="{% static 'js/glider_launch.js' %}" defer></script>
+
+<script src="{% static 'js/operating_rule_choices.js' %}" defer></script>

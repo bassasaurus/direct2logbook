@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 import datetime
 from datetime import date, timedelta
 from unittest.mock import patch
@@ -11,7 +12,7 @@ from home.currency import medical_duration, type_currency
 
 class CurrencyRolloverTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='currency_rollover')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='currency_rollover'))
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='B737', requires_type=True)
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N123A')
         self.as_of = date(2028, 1, 1)

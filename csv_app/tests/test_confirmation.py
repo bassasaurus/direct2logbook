@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from types import SimpleNamespace
@@ -19,7 +20,7 @@ from flights.models import Flight, Approach
 @override_settings(SECURE_SSL_REDIRECT=False)
 class CSVConfirmationTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='batch_owner')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='batch_owner'))
         self.batch = CSVImportBatch.objects.create(user=self.user, content=content(), row_count=1)
         self.request = SimpleNamespace(user=self.user)
 
@@ -59,7 +60,7 @@ class CSVConcurrentConfirmationTests(TransactionTestCase):
     def test_simultaneous_confirmations_import_only_once(self):
         if connection.vendor != 'postgresql':
             self.skipTest('Row-lock concurrency regression requires PostgreSQL.')
-        user = get_user_model().objects.create_user(username='batch_concurrent')
+        user = with_part_91_default(get_user_model().objects.create_user(username='batch_concurrent'))
         batch = CSVImportBatch.objects.create(user=user, content=content(), row_count=1)
         barrier = Barrier(2)
         def confirm():

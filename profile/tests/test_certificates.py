@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
@@ -10,8 +11,8 @@ from profile.models import Profile
 @override_settings(SECURE_SSL_REDIRECT=False)
 class CertificateProfileTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user('certificate-owner')
-        self.other = get_user_model().objects.create_user('certificate-other')
+        self.user = with_part_91_default(get_user_model().objects.create_user('certificate-owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user('certificate-other'))
         self.user.profile.free_access = True
         self.user.profile.save(update_fields=['free_access'])
         self.client.force_login(self.user)

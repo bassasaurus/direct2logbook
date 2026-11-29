@@ -58,6 +58,7 @@ git merge --ff-only "$revision"
 "$app_python" manage.py migrate --plan
 "$app_python" manage.py migrate --noinput
 "$app_python" manage.py check_database_schema
+"$app_python" manage.py install_registry_cron
 "$app_python" manage.py encrypt_signatures --apply
 "$app_python" manage.py collectstatic --noinput
 sudo -n /usr/bin/supervisorctl start logbook celery

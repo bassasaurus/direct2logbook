@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from csv_app.tests.record_fixtures import seed_records
 import csv
 import io
@@ -18,7 +19,7 @@ from csv_app.tests.airport_fixtures import seed_airports
 class FormatRecognitionTests(SimpleTestCase):
     def test_reordered_aliases_and_optional_fields_keep_values(self):
         headers = HEADERS + OPTIONAL_HEADERS
-        values = row(**{'1': 'EMB145'}) + ['', '', '', '0', '', 'No', '', '']
+        values = row(**{'1': 'EMB145'}) + ['', '', '', '0', '', 'No', '', '', '91']
         order = list(reversed(range(len(headers))))
         headings = [headers[i] for i in order]
         headings[headings.index('pilot in command')] = 'PIC'
@@ -53,7 +54,7 @@ class FormatRecognitionTests(SimpleTestCase):
 class ImportWizardTests(TestCase):
     def setUp(self):
         seed_airports()
-        self.user = get_user_model().objects.create_user('csv-wizard')
+        self.user = with_part_91_default(get_user_model().objects.create_user('csv-wizard'))
         seed_records(self.user)
         self.client.force_login(self.user)
 
@@ -91,7 +92,7 @@ class ImportWizardTests(TestCase):
         self.assertContains(response, 'Check these conversions')
         self.assertContains(response, 'No flights added yet.')
         batch = CSVImportBatch.objects.get(user=self.user)
-        self.assertEqual(list(csv.reader(io.StringIO(batch.content)))[0], HEADERS)
+        self.assertEqual(list(csv.reader(io.StringIO(batch.content)))[0], HEADERS + ['operating rules'])
         self.assertFalse(Flight.objects.filter(user=self.user).exists())
 
     def test_unknown_headings_open_mapping_without_saving_flights(self):

@@ -2,7 +2,7 @@ import hashlib
 import json
 
 
-def flight_revision(flight):
+def flight_revision(flight, *, include_operating_rule=True):
     """Fingerprint editable values, including nested records and route choices."""
     names = (
         'id', 'user_id', 'date', 'aircraft_type_id', 'registration_id', 'route',
@@ -21,6 +21,9 @@ def flight_revision(flight):
     for name in ('device_type', 'device_id', 'atd_type', 'instrument_credit_eligible', 'launch_method', 'intercepting_tracking', 'training_program'):
         if getattr(flight, name, ''):
             values[name] = getattr(flight, name)
+    if include_operating_rule:
+        values['operating_rule'] = flight.operating_rule
+        values['legacy_operating_rules'] = flight.legacy_operating_rules
     # Preserve existing mobile revision fingerprints across the float-to-decimal migration.
     # These values are only serialized for hashing, never used for arithmetic here.
     for name in ('night', 'instrument', 'simulated_instrument'):

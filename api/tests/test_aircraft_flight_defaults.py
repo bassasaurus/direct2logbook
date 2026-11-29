@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 import hashlib
 import json
 import uuid
@@ -16,8 +17,8 @@ from flights.models import Aircraft, Flight, TailNumber
 @override_settings(SECURE_SSL_REDIRECT=False)
 class AircraftFlightDefaultsTests(APITestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='flight-defaults')
-        self.other = get_user_model().objects.create_user(username='other-flight-defaults')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='flight-defaults'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='other-flight-defaults'))
         self.client.force_authenticate(self.user)
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172',
             aircraft_category='A', aircraft_class='SEL', piston=True, small=True, is_default=True)

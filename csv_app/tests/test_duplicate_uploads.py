@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from types import SimpleNamespace
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
@@ -18,7 +19,7 @@ from flights.models import Flight
 @override_settings(SECURE_SSL_REDIRECT=False)
 class DuplicateUploadTests(TestCase):
     def setUp(self):
-        self.user=get_user_model().objects.create_user('duplicate-uploads')
+        self.user=with_part_91_default(get_user_model().objects.create_user('duplicate-uploads'))
         self.client.force_login(self.user)
         seed_airports()
         seed_records(self.user)
@@ -72,7 +73,7 @@ class DuplicateUploadTests(TestCase):
     def test_other_account_is_not_blocked_or_exposed(self):
         batch=self.upload().context['batch']
         confirm_csv_import(SimpleNamespace(user=self.user),batch.pk)
-        other=get_user_model().objects.create_user('other-importer')
+        other=with_part_91_default(get_user_model().objects.create_user('other-importer'))
         seed_records(other)
         self.client.force_login(other)
         response=self.upload()

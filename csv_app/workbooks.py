@@ -205,10 +205,16 @@ def read_xls(raw):
 
 def read_numbers(raw):
     from numbers_parser import Document
+    from numbers_parser.exceptions import UnsupportedError
     with TemporaryDirectory(prefix='d2l-import-') as directory:
         path = Path(directory) / 'upload.numbers'
         path.write_bytes(raw)
-        workbook = Document(path)
+        try:
+            workbook = Document(path)
+        except UnsupportedError:
+            raise CSVValidationError(
+                'This Numbers file uses an unsupported older format. Open it in Numbers and export as Excel (.xlsx) or CSV.'
+            ) from None
         count = 0
         for sheet in workbook.sheets:
             for table in sheet.tables:

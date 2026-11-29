@@ -35,7 +35,7 @@ class MobileSessionView(APIView):
 
     def get(self, request):
         return Response({'account_id': request.user.pk, 'sync_protocol': 1, 'aircraft_sync': True,
-                         'tailnumber_sync': True, 'route_airport_validation': True, 'default_aircraft_sync': True, 'simulator_devices': True})
+                         'tailnumber_sync': True, 'route_airport_validation': True, 'default_aircraft_sync': True, 'simulator_devices': True, 'flight_operating_rules': True})
 
 
 class MobileFlightSyncView(APIView):
@@ -63,7 +63,8 @@ class MobileFlightSyncView(APIView):
             flight = Flight.objects.select_for_update().filter(pk=values['flight_id'], user=request.user).first()
             if flight is None:
                 return Response({'code': 'flight_missing', 'detail': 'Flight is no longer available.'}, status=409)
-            if flight_revision(flight) != values['base_revision']:
+            compatible_revision = (values['action'] == 'update' and 'operating_rule' not in values.get('data', {}) and flight_revision(flight, include_operating_rule=False) == values['base_revision'])
+            if flight_revision(flight) != values['base_revision'] and not compatible_revision:
                 return Response({'code': 'flight_conflict', 'detail': 'Flight changed on the server.',
                                  'server_flight': FlightSerializer(flight, context={'request': request}).data}, status=409)
 

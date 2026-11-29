@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
@@ -13,7 +14,7 @@ from flights.signal_extra import refresh_operating_rule_summaries
 
 class OperatingRuleSummaryTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='rules-summary')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='rules-summary'))
         self.aircraft = Aircraft.objects.create(
             user=self.user, aircraft_type='C172', aircraft_category='A', aircraft_class='SEL')
         self.tails = {
@@ -24,7 +25,7 @@ class OperatingRuleSummaryTests(TestCase):
 
     def flight(self, rule, role, duration):
         return Flight.objects.create(user=self.user, aircraft_type=self.aircraft,
-                                     registration=self.tails[rule], date=date(2026, 1, 1),
+                                     registration=self.tails[rule], operating_rule=rule, date=date(2026, 1, 1),
                                      route='IAH-LAX', duration=duration, **{role: True})
 
     def values(self, rule):
@@ -61,16 +62,20 @@ class OperatingRuleSummaryTests(TestCase):
         flight.delete()
         self.assertEqual(self.values('121'), (0, 0))
 
-    def test_rule_change_moves_hours_between_summaries(self):
-        self.flight('135', 'pilot_in_command', '2.5')
+    def test_only_flight_rule_changes_move_hours_between_summaries(self):
+        flight = self.flight('135', 'pilot_in_command', '2.5')
         tail = self.tails['135']
         tail.is_135, tail.is_91 = False, True
         tail.save()
+        self.assertEqual(self.values('135'), (Decimal('2.5'), 0))
+        self.assertEqual(self.values('91'), (0, 0))
+        flight.operating_rule = '91'
+        flight.save()
         self.assertEqual(self.values('135'), (0, 0))
         self.assertEqual(self.values('91'), (Decimal('2.5'), 0))
 
     def test_other_users_and_null_hours_do_not_affect_totals(self):
-        other = get_user_model().objects.create_user(username='other-rules')
+        other = with_part_91_default(get_user_model().objects.create_user(username='other-rules'))
         Regs.objects.create(user=other, reg_type='91', pilot_in_command='99.0')
         self.flight('91', 'pilot_in_command', None)
         Imported.objects.create(user=self.user, aircraft_type=self.aircraft,

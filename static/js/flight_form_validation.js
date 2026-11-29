@@ -20,6 +20,7 @@
       if (!String(values[name] == null ? '' : values[name]).trim()) errors[name] = 'Required';
     });
     if (!values.simulator) {
+      if (Object.prototype.hasOwnProperty.call(values, 'operating_rule') && !values.legacy_operating_rule && !['91','121','125','135','137'].includes(values.operating_rule)) errors.operating_rule = 'Required';
       ['registration', 'route'].forEach(function (name) {
         if (!String(values[name] || '').trim()) errors[name] = 'Required';
       });
@@ -76,6 +77,9 @@
     function values() {
       const result = {};
       fields.forEach(function (field) { result[field.name] = field.type === 'checkbox' ? field.checked : field.value; });
+      const rules = form.querySelectorAll('input[name="operating_rule"]:checked');
+      result.operating_rule = rules.length === 1 ? rules[0].value : '';
+      result.legacy_operating_rule = form.querySelector('[data-legacy-rule="true"]') !== null;
       return result;
     }
     function update(event) {

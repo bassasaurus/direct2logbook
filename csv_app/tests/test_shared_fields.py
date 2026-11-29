@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -90,7 +91,7 @@ class SharedCSVFieldParsingTests(SimpleTestCase):
 class SharedCSVFieldImportTests(TestCase):
     def setUp(self):
         seed_airports()
-        self.user=get_user_model().objects.create_user('shared-csv-fields')
+        self.user=with_part_91_default(get_user_model().objects.create_user('shared-csv-fields'))
         self.aircraft,self.tail=seed_records(self.user)
         self.request=SimpleNamespace(user=self.user)
         self.client.force_login(self.user)

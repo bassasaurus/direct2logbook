@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import patch
@@ -11,7 +12,7 @@ from home.instrument_credit import instrument_airplane_device_credit
 @override_settings(SECURE_SSL_REDIRECT=False)
 class InstrumentDeviceCreditTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user('instrument-student')
+        self.user = with_part_91_default(get_user_model().objects.create_user('instrument-student'))
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172', aircraft_category='A', aircraft_class='SEL')
 
     def session(self, kind, hours, **kwargs):
@@ -55,7 +56,7 @@ class InstrumentDeviceCreditTests(TestCase):
         self.session('FFS', 9, date=date.today()+timedelta(days=10))
         rotor = Aircraft.objects.create(user=self.user, aircraft_type='R44', aircraft_category='R', aircraft_class='HELO')
         self.session('FFS', 9, aircraft_type=rotor)
-        other = get_user_model().objects.create_user('other-student')
+        other = with_part_91_default(get_user_model().objects.create_user('other-student'))
         other_aircraft = Aircraft.objects.create(user=other, aircraft_type='C172')
         self.session('FFS', 9, user=other, aircraft_type=other_aircraft)
         self.assertEqual(instrument_airplane_device_credit(self.user)['device_credit'], Decimal('3.0'))

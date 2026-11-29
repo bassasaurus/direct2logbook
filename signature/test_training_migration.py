@@ -17,7 +17,7 @@ class IndependentEndorsementMigrationTests(TransactionTestCase):
     def test_existing_linked_and_removed_flight_copies_remain_byte_identical(self):
         import uuid
         executor=MigrationExecutor(connection)
-        before=[('signature','0008_rename_signed_endorsement')]
+        before=[('signature','0008_rename_signed_endorsement'), ('flights','0090_aircraft_type_fifteen_characters')]
         executor.migrate(before)
         apps=executor.loader.project_state(before).apps
         User=apps.get_model('auth','User')

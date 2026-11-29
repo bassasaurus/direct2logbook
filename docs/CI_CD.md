@@ -94,8 +94,9 @@ Deployment runs are serialized in GitHub and locked on the server. A failed
 backup leaves the running app unchanged. Failures after stopping services leave
 them stopped for reviewed repair rather than guessing at a database rollback.
 The script records previous/target/success revisions in the private
-`/home/blakepowell/deploy-state` directory. Deployment never changes server cron
-schedules, Nginx configuration, startup scripts or environment files.
+`/home/blakepowell/deploy-state` directory. Deployment installs or updates only the managed aircraft-registry cron entry,
+preserving other cron jobs. It does not change Nginx configuration, startup
+scripts or environment files.
 
 This is an in-place deployment matching the current server layout, with planned
 downtime. It is not a zero-downtime release system. Cron jobs still run on their

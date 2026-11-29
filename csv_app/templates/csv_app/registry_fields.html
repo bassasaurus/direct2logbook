@@ -1,0 +1,23 @@
+    <div class="text-danger small" data-registry-error aria-live="polite">{{ mapping_form.map_1.errors }}</div>
+    {% if registry_error %}<p class="text-danger" role="alert">{{ registry_error }}</p>{% endif %}
+    {% if registry_rows %}
+    <section class="card my-3" data-registry-panel><div class="card-body p-3">
+      <h6>Confirm Aircraft Types by Tailnumber</h6>
+      <p class="small text-muted">ICAO types are shown where a verified match is available; otherwise the registry model is shown. A registration may have belonged to another aircraft when you flew it. Confirm the correct type before continuing.</p>
+      {% for row in registry_rows %}
+      <div class="border rounded p-2 mb-2" data-registry-row>
+        <strong>{{ row.registration }}</strong><span class="small text-muted ms-2">{{ row.count }} flight{{ row.count|pluralize }}</span>
+        {% if row.date_examples %}<p class="small text-muted my-1">File date examples: {{ row.date_examples }}</p>{% endif %}
+        {% if row.multiple_candidates %}<p class="small text-warning my-1">Multiple registry records. Choose the aircraft you flew; current ownership does not establish its history.</p>{% endif %}
+        <div class="row g-2 mt-1"><div class="col-lg-8">{{ row.reference }}<span data-server-field-feedback>{{ row.reference.errors }}</span>
+          {% if not row.entries %}<p class="small text-muted mb-0">No registry match. Enter Aircraft Type manually.</p>{% endif %}
+        </div><div class="col-lg-4">
+          {{ row.aircraft_type }}<span data-server-field-feedback>{{ row.aircraft_type.errors }}</span>
+          <div class="form-check mt-2">{{ row.confirmed }}<label class="form-check-label" for="{{ row.confirmed.id_for_label }}">{{ row.confirmed.label }}</label><span data-server-field-feedback>{{ row.confirmed.errors }}</span></div>
+        </div></div>
+        <div class="form-check mt-1">{{ row.excluded }}<label class="form-check-label" for="{{ row.excluded.id_for_label }}">{{ row.excluded.label }}</label><span data-server-field-feedback>{{ row.excluded.errors }}</span></div>
+      </div>
+      {% endfor %}
+      <p class="small text-muted mb-0">Confirmations apply only to this import. Existing aircraft and tailnumbers won’t be changed.</p>
+    </div></section>
+    {% endif %}

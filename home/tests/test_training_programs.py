@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
@@ -14,7 +15,7 @@ from home.training_programs import training_program_totals
 @override_settings(SECURE_SSL_REDIRECT=False)
 class TrainingProgramTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user('training-programs')
+        self.user = with_part_91_default(get_user_model().objects.create_user('training-programs'))
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='B737', aircraft_category='A', aircraft_class='MEL')
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N123', is_91=True)
 
@@ -32,7 +33,7 @@ class TrainingProgramTests(TestCase):
         self.session('0.8', '', '')
         self.session('9.0', '', simulator=False)
         self.session('9.0', '142', date=date(2027, 1, 1))
-        other = get_user_model().objects.create_user('other-programs')
+        other = with_part_91_default(get_user_model().objects.create_user('other-programs'))
         other_aircraft = Aircraft.objects.create(user=other, aircraft_type='C172')
         other_tail = TailNumber.objects.create(user=other, aircraft=other_aircraft, registration='N999', is_91=True)
         self.session('9.0', '141', user=other, aircraft_type=other_aircraft, registration=other_tail)

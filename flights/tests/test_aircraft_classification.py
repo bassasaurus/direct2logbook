@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
@@ -49,7 +50,7 @@ class AircraftClassificationFormTests(TestCase):
                     self.assertIn(field, form.errors)
 
     def test_existing_blank_class_is_preserved_until_classification_changes(self):
-        user = get_user_model().objects.create_user(username='classification-legacy')
+        user = with_part_91_default(get_user_model().objects.create_user(username='classification-legacy'))
         aircraft = Aircraft.objects.create(user=user, aircraft_type='TEST', aircraft_category='A',
                                            piston=True, small=True)
         form = AircraftForm(instance=aircraft, user=user, data={**self.payload('A'), 'simple': True})
@@ -61,7 +62,7 @@ class AircraftClassificationFormTests(TestCase):
 
     def test_admin_also_requires_class_and_preserves_untouched_legacy_values(self):
         from flights.admin import AircraftClassificationAdminForm
-        user = get_user_model().objects.create_user(username='classification-admin')
+        user = with_part_91_default(get_user_model().objects.create_user(username='classification-admin'))
         form = AircraftClassificationAdminForm(data={'user': user.pk, 'aircraft_type': 'TEST',
                                                     'aircraft_category': 'LTA', 'aircraft_class': ''})
         self.assertFalse(form.is_valid())
@@ -71,7 +72,7 @@ class AircraftClassificationFormTests(TestCase):
 
     @override_settings(SECURE_SSL_REDIRECT=False)
     def test_web_detail_has_no_missing_class_error_for_glider(self):
-        user = get_user_model().objects.create_user(username='classification-detail')
+        user = with_part_91_default(get_user_model().objects.create_user(username='classification-detail'))
         user.profile.active = True
         user.profile.save(update_fields=['active'])
         aircraft = Aircraft.objects.create(user=user, aircraft_type='TEST', aircraft_category='GL',
@@ -86,7 +87,7 @@ class AircraftClassificationFormTests(TestCase):
 
 class AircraftReclassificationTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='reclassification')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='reclassification'))
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='TEST',
             aircraft_category='A', aircraft_class='SEL', piston=True, small=True)
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N1234', is_91=True)

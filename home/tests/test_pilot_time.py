@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 from decimal import Decimal
 from django.contrib.auth import get_user_model
@@ -13,8 +14,8 @@ from home.pilot_time import pilot_time_report
 @override_settings(SECURE_SSL_REDIRECT=False)
 class ExpandedPilotTimeTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='pilot-time')
-        self.other = get_user_model().objects.create_user(username='other-pilot-time')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='pilot-time'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='other-pilot-time'))
         self.user.profile.active = True
         self.user.profile.save()
         self.aircraft = {}
@@ -122,7 +123,7 @@ class ExpandedPilotTimeTests(TestCase):
         self.assertEqual(next(row for row in report['launches'] if row['code'] == 'GL')['flights'], 1)
 
     def test_unused_categories_and_classes_are_hidden_but_owned_aircraft_are_available(self):
-        empty = get_user_model().objects.create_user(username='empty-pilot-time')
+        empty = with_part_91_default(get_user_model().objects.create_user(username='empty-pilot-time'))
         self.assertEqual(pilot_time_report(empty)['rows'], [])
         self.assertEqual(pilot_time_report(empty)['classes'], [])
         report = pilot_time_report(self.user)

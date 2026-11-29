@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 import uuid
 from django.contrib.auth import get_user_model
 from django.test import override_settings
@@ -9,7 +10,7 @@ from flights.models import Aircraft
 @override_settings(SECURE_SSL_REDIRECT=False)
 class AircraftClassificationAPITests(APITestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='classification-api')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='classification-api'))
         self.client.force_authenticate(self.user)
 
     def send(self, data, **kwargs):

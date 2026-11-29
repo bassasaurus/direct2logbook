@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 from datetime import date
 
 from django.contrib.auth import get_user_model
@@ -12,7 +13,7 @@ from flights.models import Aircraft, Flight, MapData, TailNumber
 class RecordValidationParityTests(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.user = get_user_model().objects.create_user(username='validation')
+        cls.user = with_part_91_default(get_user_model().objects.create_user(username='validation'))
         cls.aircraft = Aircraft.objects.create(
             user=cls.user, aircraft_type='C172', piston=True, turbine=True,
         )
@@ -111,7 +112,7 @@ class RecordValidationParityTests(APITestCase):
     def test_tailnumber_enforces_new_values_and_preserves_legacy_values(self):
         response = self.client.post('/api/tailnumbers/', {'aircraft': 'C172', 'registration': 'N1'}, format='json')
         self.assertEqual(response.status_code, 400, response.data)
-        self.assertEqual(set(response.data), {'registration', 'operating_rules'})
+        self.assertEqual(set(response.data), {'registration'})
         # A legacy tail may be reassigned only once no flights depend on it.
         self.flight.delete()
         replacement = Aircraft.objects.create(user=self.user, aircraft_type='C182')
@@ -128,5 +129,4 @@ class RecordValidationParityTests(APITestCase):
         response = self.client.patch(url, {'is_91': True}, format='json')
         self.assertEqual(response.status_code, 200, response.data)
         response = self.client.patch(url, {'is_91': False}, format='json')
-        self.assertEqual(response.status_code, 400, response.data)
-        self.assertIn('operating_rules', response.data)
+        self.assertEqual(response.status_code, 200, response.data)

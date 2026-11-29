@@ -67,6 +67,11 @@ class ProfileView(LoginRequiredMixin, TemplateView):
     template_name = 'profile/profile.html'
 
     def post(self, request, *args, **kwargs):
+        if request.POST.get('section') == 'defaults':
+            form = save_flight_defaults(request)
+            if form.is_valid():
+                return redirect('profile')
+            return self.render_to_response(self.get_context_data(defaults_form=form))
         profile = get_object_or_404(Profile, user=request.user)
         form = CertificatesForm(request.POST, instance=profile)
         if form.is_valid():
@@ -100,6 +105,8 @@ class ProfileView(LoginRequiredMixin, TemplateView):
         context['signature'] = signature
         context['profile'] = profile
         context.setdefault('certificates_form', CertificatesForm(instance=profile))
+        if 'defaults_form' not in context:
+            _, context['defaults_form'] = flight_defaults_form(user)
         context['customer_id'] = profile.customer_id
         context['user_email'] = str(user.email)
         context['title'] = "D-> | Profile"
@@ -157,3 +164,46 @@ class MedicalUpdateView(LoginRequiredMixin, UpdateView):
         context.update(title='D-> | Update Medical', page_title='Update Medical',
                        parent_name='Reminders', parent_link=reverse('manage_reminders'))
         return context
+
+
+def flight_defaults_form(user, data=None):
+    from flights.models import Aircraft
+    from .forms import DefaultsForm
+    profile = Profile.objects.get(user=user)
+    aircraft = Aircraft.objects.filter(user=user, is_default=True).first()
+    return profile, DefaultsForm(data, user=user, initial={
+        'operating_rule': profile.default_operating_rule, 'aircraft': aircraft,
+        'default_pic': bool(aircraft and aircraft.default_crew_role == 'PIC'),
+        'default_sic': bool(aircraft and aircraft.default_crew_role == 'SIC'),
+        'default_cross_country': bool(aircraft and aircraft.default_cross_country)})
+
+
+def save_flight_defaults(request):
+    from django.db import transaction
+    from django.contrib.auth import get_user_model
+    from flights.models import Aircraft
+    with transaction.atomic():
+        get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        profile, form = flight_defaults_form(request.user, request.POST)
+        if form.is_valid():
+            profile.default_operating_rule = form.cleaned_data['operating_rule']
+            profile.save(update_fields=['default_operating_rule'])
+            Aircraft.objects.filter(user=request.user, is_default=True).update(is_default=False)
+            aircraft = form.cleaned_data['aircraft']
+            if aircraft:
+                Aircraft.objects.filter(user=request.user, pk=aircraft.pk).update(is_default=True,
+                    default_crew_role='PIC' if form.cleaned_data['default_pic'] else 'SIC' if form.cleaned_data['default_sic'] else '',
+                    default_cross_country=form.cleaned_data['default_cross_country'])
+    return form
+
+
+class SettingsView(ProfileView):
+    # Preserve local bookmarks after moving Defaults into Profile.
+    def get(self, request, *args, **kwargs):
+        return redirect('profile')
+
+    def post(self, request, *args, **kwargs):
+        form = save_flight_defaults(request)
+        if form.is_valid():
+            return redirect('profile')
+        return self.render_to_response(self.get_context_data(defaults_form=form))

@@ -1,3 +1,4 @@
+from flights.tests.factories import with_part_91_default
 import uuid
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
@@ -13,8 +14,8 @@ class DefaultAircraftSyncTests(APITestCase):
     path = '/api/mobile/default-aircraft/'
 
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username='default-owner')
-        self.other = get_user_model().objects.create_user(username='default-other')
+        self.user = with_part_91_default(get_user_model().objects.create_user(username='default-owner'))
+        self.other = with_part_91_default(get_user_model().objects.create_user(username='default-other'))
         self.first = Aircraft.objects.create(user=self.user, aircraft_type='C172')
         self.second = Aircraft.objects.create(user=self.user, aircraft_type='A320')
         self.foreign = Aircraft.objects.create(user=self.other, aircraft_type='PA28', is_default=True)
