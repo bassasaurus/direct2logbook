@@ -80,6 +80,15 @@ class CIVerificationTests(SimpleTestCase):
         with self.assertRaises(VerificationError):
             verify(REPOSITORY, SHA, lambda path: {'workflow_runs': [failed, self.run]})
 
+    def test_redeploying_the_same_commit_reuses_its_pass_without_triggering_ci(self):
+        self.run.update(created_at='2020-01-01T00:00:00Z', updated_at='2020-01-01T00:01:00Z')
+        self.assertEqual(verify(REPOSITORY, SHA, self.request), 123)
+        self.assertEqual(verify(REPOSITORY, SHA, self.request), 123)
+        self.assertEqual(len(self.paths), 4)
+        self.assertEqual(self.paths[:2], self.paths[2:])
+        self.assertTrue(all('workflows/ci.yml/runs?' in path or '/attempts/2/jobs?' in path
+                            for path in self.paths))
+
     def test_missing_duplicate_and_incomplete_job_lists_block(self):
         for jobs in ({'total_count': 0, 'jobs': []}, {'total_count': 2, 'jobs': [self.job, self.job]},
                      {'total_count': 2, 'jobs': [self.job]}, {'total_count': 1, 'jobs': None}):

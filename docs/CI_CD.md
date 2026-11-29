@@ -9,10 +9,62 @@ runner; no Docker installation is needed on the production server.
 
 The job installs uv 0.13.6 in a separate tools environment, creates an application
 virtualenv, and synchronizes it to the exact requirement pins. It checks dependency
-compatibility, Django configuration and missing migrations; runs the full Python
-suite and JavaScript map tests; applies migrations to the empty CI database;
-collects static files and checks deployment script syntax. Third-party actions are
+compatibility, Django configuration and missing migrations; runs Python checks
+selected as described below and the complete JavaScript suite; applies migrations
+to the empty CI database; collects static files and checks deployment script syntax. Third-party actions are
 pinned to verified commit SHAs and receive read-only repository permissions.
+
+### Pull requests: targeted Python checks
+
+`deploy/ci_checks.py` selects tests from the actual checkout's Git diff against the
+PR base commit. Checkout includes history so this works for fork PRs, deleted
+files, and renamed files without a GitHub API changed-file pagination limit.
+The diff head must be the commit actually checked out (the PR merge commit in
+Actions); missing/invalid commit context fails the check instead of guessing.
+
+- Python changes run the affected app's tests and explicit related regressions.
+  Common flight view/form entry points have narrower CRUD/validation scopes so
+  UI work does not select unrelated model-migration audit tests.
+  For example, signing changes also exercise mobile signature/profile integration;
+  flight changes include currency, sync, and CSV field/airport regressions.
+- Changed test modules run directly. Deleted test modules are not invoked.
+- Template changes select relevant rendering/form tests. Shared templates,
+  styles, and JavaScript select a cross-page UI smoke set. The complete JavaScript
+  suite remains cheap enough to run on every PR.
+- Models/migrations, dependencies, and unfamiliar code receive a broader cross-app
+  safety set. New/deleted applications do not silently produce an empty test run.
+- Documentation-only and empty diffs still run CI/deployment-verification and
+  project URL checks. CI/deployment changes add deployment-script regressions.
+- CSV backend changes still run the CSV app's capacity/retry tests; those expensive
+  tests are not selected just for a CSV template change.
+
+The job logs selected labels and reasons and puts the Python test scope in the
+Actions summary. Overlapping app/module labels are deduplicated. Update the maps
+in `deploy/ci_checks.py` when adding apps, integrations, or renaming mapped tests;
+a missing mapped test fails explicitly. An empty targeted selection is rejected
+so Django cannot interpret it as a request to run the whole suite.
+
+To inspect a selection locally without running tests (use full commit SHAs and
+the currently checked-out commit as HEAD_SHA):
+
+```bash
+python deploy/ci_checks.py --event pull_request --base BASE_SHA --head HEAD_SHA --plan-only
+```
+
+PR checks provide focused feedback, not exhaustive coverage. Cross-app failures
+can first appear after merge; production remains blocked until master CI passes.
+New pushes to a PR cancel its obsolete in-progress check. Master runs are not
+cancelled in progress. The required check name stays **Django and JavaScript**;
+no branch-protection change or additional Actions permissions are needed.
+
+### Master: one full suite before deployment
+
+Every push to master runs the complete Django suite once, with all JavaScript,
+configuration, migration, static, and deployment-script checks. Non-PR reusable
+CI invocations also use the full suite. The deploy workflow verifies the existing
+successful result for that exact master SHA; it never launches another suite.
+Redeploying the same current master commit reuses its pass, even if that result
+is older. A newer failed, pending, or cancelled rerun still blocks deployment.
 
 `logbook.settings_ci` supplies fake service keys, in-memory mail/broker/cache and
 local file storage. No production secrets, broker or database are required by PR
@@ -167,6 +219,8 @@ Keep the off-server backup and existing restore procedure available.
 ## Sources
 
 - https://docs.github.com/en/actions/tutorials/use-containerized-services/create-postgresql-service-containers
+- https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request
+- https://github.com/actions/checkout#fetch-all-history-for-all-tags-and-branches
 - https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments
 - https://docs.astral.sh/uv/pip/sync/
 
@@ -237,7 +291,7 @@ wait for CI to finish and rerun deployment. The gate does not wait for tests,
 trigger a new CI run, or access production secrets. It uses Python's standard
 library and no new packages or third-party Actions.
 
-PR and master CI still run normally. The production backup, dependency sync,
+PR CI uses targeted Python checks; master CI runs the complete suite. The production backup, dependency sync,
 Django checks, migration plan/application, collectstatic, Supervisor restarts,
 HTTPS health check and read-only smoke tests are unchanged. The server still
 rejects deployment if master advances after the workflow was dispatched.
