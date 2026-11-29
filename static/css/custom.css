@@ -943,3 +943,17 @@ form fieldset.required-choice-empty { border-color: var(--bs-danger, #dc3545) !i
 .endorsement-catalog-nav summary { list-style: none; }
 .endorsement-catalog-nav summary::-webkit-details-marker { display: none; }
 .endorsement-catalog-nav details[open] > summary .endorsement-group-arrow { transform: rotate(180deg); }
+
+/* Shared Home/Training tab rhythm inside a single card. */
+.site-tabs-nav {
+  gap: .125rem;
+  border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+}
+.site-tabs-nav .nav-link {
+  font: inherit;
+  padding: .5rem .875rem;
+  margin-bottom: -1px;
+}
+
+/* Bootstrap flex utilities must not keep completed invitation actions visible. */
+[data-signoff-updates] [hidden] { display: none !important; }

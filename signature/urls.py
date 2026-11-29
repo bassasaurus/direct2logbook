@@ -1,9 +1,10 @@
 from django.urls import path
 from .views import SignatureCreateView, SignatureDeleteView, SignatureUpdateView
 
-from .endorsement_views import endorsement_list, create_endorsement, endorsement_detail, download_endorsement, resend_endorsement, endorsement_audit, revoke_invitation, sign_invitation, preview_endorsement, resend_signing_invitation, invalidate_endorsement
+from .endorsement_views import endorsement_list, create_endorsement, endorsement_detail, download_endorsement, resend_endorsement, endorsement_audit, revoke_invitation, sign_invitation, preview_endorsement, resend_signing_invitation, invalidate_endorsement, invitation_status
 
 urlpatterns = [
+    path('training/invitations/status/', invitation_status, name='endorsement_invitation_status'),
     path('endorsements/<int:pk>/invalidate/', invalidate_endorsement, name='endorsement_invalidate'),
     path('training/invitations/<int:pk>/resend/',resend_signing_invitation,name='endorsement_invitation_resend'),
     path('training/endorsements/preview/', preview_endorsement, name='endorsement_preview'),

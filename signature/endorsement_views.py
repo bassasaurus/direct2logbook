@@ -274,3 +274,31 @@ def resend_signing_invitation(request,pk):
     except Exception:
         messages.error(request,'Email could not be sent. Please try again.')
     return redirect('training')
+
+
+@login_required
+@never_cache
+@require_http_methods(['GET'])
+def invitation_status(request):
+    """Account-owned receipts only: never return the bearer link or draft."""
+    from .models import EndorsementInvitation
+    from django.utils import timezone
+    ids = request.GET.getlist('id')
+    if len(ids) > 200 or any(not value.isdecimal() or len(value) > 18 for value in ids):
+        return JsonResponse({'error': 'Invalid invitation selection.'}, status=400)
+    rows = EndorsementInvitation.objects.filter(user=request.user, pk__in=ids).select_related('endorsement').only(
+        'pk', 'consumed_at', 'revoked_at', 'expires_at', 'endorsement_id', 'endorsement__user_id')
+    updates = []
+    for row in rows:
+        state = 'pending'
+        if row.consumed_at:
+            state = 'signed' if row.endorsement_id and row.endorsement.user_id == request.user.pk else 'unavailable'
+        elif row.revoked_at:
+            state = 'cancelled'
+        elif row.expires_at <= timezone.now():
+            state = 'expired'
+        item = {'id': row.pk, 'state': state}
+        if state == 'signed':
+            item['url'] = reverse('endorsement_detail', args=[row.endorsement_id])
+        updates.append(item)
+    return JsonResponse({'invitations': updates})

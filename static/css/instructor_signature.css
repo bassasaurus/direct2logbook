@@ -1,0 +1,15 @@
+/* Keep the emailed signing form usable in portrait and landscape. */
+form[data-instructor-sign] .signature-pad-container {
+  width: 100%;
+  max-width: 50rem;
+  padding: .5rem;
+}
+form[data-instructor-sign] .signature-pad-wrapper {
+  padding-bottom: 0;
+  height: clamp(8rem, 30vw, 15rem);
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  form[data-instructor-sign] .signature-pad-wrapper {
+    height: clamp(7rem, 38svh, 12rem);
+  }
+}

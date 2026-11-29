@@ -2,15 +2,21 @@
 {% load date_display %}
 {% block card_content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-  <h4 class="mb-0">{{ page_title }}</h4>
+{% if catalog_groups %}
+  <nav class="nav nav-tabs site-tabs-nav w-100" role="tablist" aria-label="Training Sections">
+    <button class="nav-link active" id="training-endorsements-tab" data-bs-toggle="tab" data-bs-target="#training-endorsements" type="button" role="tab" aria-controls="training-endorsements" aria-selected="true">Endorsements</button>
+    <button class="nav-link" id="training-certificates-tab" data-bs-toggle="tab" data-bs-target="#training-certificates" type="button" role="tab" aria-controls="training-certificates" aria-selected="false">Certificates</button>
+  </nav>
+{% else %}<h4 class="mb-0">{{ page_title }}</h4>{% endif %}
 </div>
 
 {% if catalog_groups %}
+<div class="tab-content"><div class="tab-pane fade show active" id="training-endorsements" role="tabpanel" aria-labelledby="training-endorsements-tab" tabindex="0">
 <div class="row g-4">
   <aside class="col-12 col-lg-4 col-xl-3">{% include 'signature/endorsement_catalog_nav.html' %}</aside>
   <div class="col-12 col-lg-8 col-xl-9">
 {% endif %}
-{% for invitation in pending_invitations %}<div class="card mb-3"><div class="card-body d-flex justify-content-between align-items-center"><span>Awaiting Instructor Signature · Sent {{ invitation.created_at|date:'M j, Y' }}</span><form method="post" action="{% url 'endorsement_invitation_resend' invitation.pk %}" class="ms-auto me-3">{% csrf_token %}<button class="btn btn-link">Resend</button></form><form method="post" action="{% url 'endorsement_invitation_cancel' invitation.pk %}">{% csrf_token %}<button class="btn btn-link">Cancel Invitation</button></form></div></div>{% endfor %}
+{% include 'signature/signoff_pending_cards.html' %}
 {% if endorsements %}
 <div class="table-responsive">
   <table class="table table-hover align-middle mb-0">
@@ -37,5 +43,7 @@
 </nav>
 {% endif %}
 {% else %}<p class="mb-0">No endorsements found.</p>{% endif %}
-{% if catalog_groups %}</div></div>{% endif %}
+{% if catalog_groups %}</div></div></div>
+<div class="tab-pane fade" id="training-certificates" role="tabpanel" aria-labelledby="training-certificates-tab" tabindex="0"><p class="mb-0">Coming Soon</p></div>
+</div>{% endif %}
 {% endblock %}

@@ -64,6 +64,7 @@
 
 
 <section class="card mt-3"><div class="card-body"><h5>Lesson Details</h5>
+{% include 'signature/signoff_pending_cards.html' %}
 {% for item in flight.endorsements.all %}<p class="mb-1"><a href="{% url 'endorsement_detail' item.pk %}">{{ item.get_kind_display }} — {{ item.completed_date|date:'M j, Y' }}</a>{% if item.invalidation %}<span class="text-danger"> · Invalidated</span>{% endif %}{% if item.replacement %}<span class="text-muted"> · Replaced</span>{% endif %}</p>{% empty %}<p class="text-muted mb-0">No endorsements recorded.</p>{% endfor %}
 </div></section>
 {% include 'tablefixer.html' %}

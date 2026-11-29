@@ -1,5 +1,4 @@
 """Unsigned presentation only; placeholders never enter a signable document."""
-from string import Formatter
 from django.core.exceptions import ValidationError
 from logbook.date_formats import display_date
 from .catalog import CATALOG, signer_date_applies, field_specs
@@ -10,8 +9,6 @@ def draft_preview(form):
     kind = form.data.get('kind') or form.initial.get('kind')
     if kind not in CATALOG:
         return {'body':'', 'credentials':''}
-    row = CATALOG[kind]
-    tokens = {name for _,name,_,_ in Formatter().parse(row['body']) if name}
     values = {}
     specs = {spec['name']:spec for spec in field_specs(kind)}
     for name, field in form.fields.items():
@@ -26,7 +23,7 @@ def draft_preview(form):
             spec = specs.get(name,{})
             rule = spec.get('visible_when')
             conditional_required = rule and spec.get('required_when_visible') and getattr(form,'cleaned_data',{}).get(rule['field']) in rule['values']
-            value = '[' + (field.label or name.replace('_',' ').title()).replace(' (Optional)', '') + ']' if name in tokens or field.required or conditional_required or name in ('completed_date','platform','weather_limitations','instructor_name','instructor_certificate','instructor_end_date') else ''
+            value = '[' + (field.label or name.replace('_',' ').title()).replace(' (Optional)', '') + ']' if field.required or conditional_required or name == 'completed_date' or (name == 'platform' and kind in ('BFR', 'IPC')) else ''
         values[name] = value.isoformat() if hasattr(value,'isoformat') else value
     values['kind'] = kind
     values['details'] = {name:values[name] for name in form.detail_names}

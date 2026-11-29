@@ -1,6 +1,6 @@
 // Date presentation only. Django validates completion and authorization dates.
 window.setupEndorsementCalendar = input => {
-  if (!window.flatpickr || input._flatpickr) return;
+  if (!input || !window.flatpickr || input._flatpickr) return;
   window.flatpickr(input, {
     dateFormat: 'M j, Y', ariaDateFormat: 'F j, Y', allowInput: true,
     parseDate: (value, format) => {

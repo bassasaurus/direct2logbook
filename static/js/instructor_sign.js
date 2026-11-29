@@ -12,7 +12,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const update = () => { button.disabled = saving || !valid(); };
   const finished = () => {
     form.dispatchEvent(new Event('form-saved'));
-    window.location.replace(window.location.href);
+    const heading = document.createElement('h4');
+    heading.textContent = 'Endorsement Signed'; heading.tabIndex = -1;
+    const message = document.createElement('p');
+    message.textContent = 'The signed endorsement is saved. PDF copies will be emailed to you and the pilot. You can close this page.';
+    form.replaceChildren(heading, message);
+    form.setAttribute('role', 'status');
+    heading.focus();
   };
   const request = options => fetch(window.location.href, {credentials:'same-origin', cache:'no-store', ...options,
     headers:{Accept:'application/json'}}).then(async response => {

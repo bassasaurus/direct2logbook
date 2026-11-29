@@ -1,4 +1,5 @@
 {% load static date_display %}
+<link rel="stylesheet" href="{% static 'css/instructor_signature.css' %}">
 <section class="card mb-3"><div class="card-body">
 {% if finished %}
 {% if invalidation %}
@@ -36,7 +37,7 @@
 <button class="btn btn-primary" type="submit" data-validation-request>Sign &amp; Save Endorsement</button>
 <p class="text-danger mt-2" data-signing-error role="alert" hidden></p>
 </form>
-<script src="{% static 'js/instructor_sign.js' %}?v=async-signing-3" defer></script>
+<script src="{% static 'js/instructor_sign.js' %}?v=inline-signing-4" defer></script>
 {% endif %}
 
 </div></section>

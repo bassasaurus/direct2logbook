@@ -1,4 +1,5 @@
 from django import forms
+from django.templatetags.static import static
 from .models import Signature
 from .strokes import validate_strokes
 from signature_pad import SignaturePadWidget
@@ -7,7 +8,7 @@ from signature_pad import SignaturePadWidget
 class StrokeSignatureWidget(SignaturePadWidget):
     class Media:
         extend = False
-        js = ('js/signature_strokes.js',)
+        js = (static('js/signature_strokes.js') + '?v=responsive-4',)
         css = {'all': ('signature_pad/css/signature_pad_widget.css',)}
 
 

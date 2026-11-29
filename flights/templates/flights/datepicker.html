@@ -1,19 +1,10 @@
-<script type="text/javascript">
-
-  $("#{{ datepicker_id|default:'id_date' }}").datepicker({
-    dateFormat: "M d, yy",
-    changeMonth: true,
-    changeYear: true,
-    yearRange: "1900:+1",
-    showButtonPanel: true,
-    closeText: "Close",
-    beforeShow: function (input, inst) {
-        setTimeout(function () {
-            inst.dpDiv.css({
-                top: $(input).offset().top + 35,
-                left: $(input).offset().left
-            });
-        }, 0);
-    },
+{% load static %}
+<link rel="stylesheet" href="{% static 'vendor/flatpickr/flatpickr.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=month-grid-1">
+<script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
+<script src="{% static 'js/endorsement_calendar.js' %}" defer></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    window.setupEndorsementCalendar(document.getElementById("{{ datepicker_id|default:'id_date'|escapejs }}"));
   });
 </script>
