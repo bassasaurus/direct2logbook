@@ -4,14 +4,15 @@ import io
 
 from flights.airport_resolution import matching_airports, resolve_route, route_segments
 from .validation import CSVValidationError
+from flights.airport_identifiers import identifier_pairs
 
 
 def preferred_codes(airport):
-    aliases = list(airport.codes.all())
+    aliases = identifier_pairs(airport.identifiers)
     codes = [airport.icao.strip().upper()] if airport.icao.strip() else []
     for kind in ('iata', 'faa'):
-        values = sorted({alias.code for alias in aliases if alias.kind == kind})
-        if kind == 'iata' and airport.iata and not any(alias.code == airport.iata and alias.kind in ('faa', 'legacy') for alias in aliases):
+        values = sorted({code for code, code_kind in aliases if code_kind == kind})
+        if kind == 'iata' and airport.iata and not any(code == airport.iata and kind in ('faa', 'legacy') for code, kind in aliases):
             values = sorted(set(values) | {airport.iata})
         if kind == 'iata' and airport.iata in values:
             values.remove(airport.iata)

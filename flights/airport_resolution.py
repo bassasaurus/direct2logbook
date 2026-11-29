@@ -5,7 +5,7 @@ from django.db.models import Q
 
 from flights.models import MapData
 
-ROUTABLE_CODE_KINDS = ('icao', 'iata', 'faa', 'legacy')
+from flights.airport_identifiers import ROUTABLE_CODE_KINDS, identifier_pairs
 
 
 FACILITY_LABELS = {
@@ -26,12 +26,12 @@ def airport_choice_label(airport):
     identifiers = []
     if airport.icao:
         identifiers.append('ICAO ' + airport.icao)
-    aliases = list(airport.codes.all())
+    aliases = identifier_pairs(airport.identifiers)
     for kind, title in (('iata', 'IATA'), ('faa', 'FAA')):
-        codes = sorted({alias.code for alias in aliases if alias.kind == kind})
+        codes = sorted({code for code, code_kind in aliases if code_kind == kind})
         if codes:
             identifiers.append(title + ' ' + ', '.join(codes))
-    if airport.iata and not any(alias.code == airport.iata and alias.kind in ('iata', 'faa') for alias in aliases):
+    if airport.iata and not any(code == airport.iata and kind in ('iata', 'faa') for code, kind in aliases):
         identifiers.append('Code ' + airport.iata)
     facility = 'Closed facility' if airport.airport_type == 'closed' else ''
     return ' - '.join(value for value in (airport.name, location, ' / '.join(identifiers), facility) if value)
@@ -42,8 +42,15 @@ def route_segments(route):
 
 
 def matching_airports(codes):
-    return list(MapData.objects.filter(Q(icao__in=codes) | Q(iata__in=codes) | Q(codes__code__in=codes, codes__kind__in=ROUTABLE_CODE_KINDS))
-                .distinct().prefetch_related('codes').order_by('name', 'pk'))
+    codes = sorted(set(codes))
+    if not codes:
+        return []
+    query = Q(icao__in=codes) | Q(iata__in=codes)
+    for kind in ROUTABLE_CODE_KINDS:
+        # PostgreSQL ?| searches all requested codes in each typed JSON array.
+        # Each expression has a matching GIN index; no per-code query or join.
+        query |= Q(**{f'identifiers__{kind}__has_any_keys': codes})
+    return list(MapData.objects.filter(query).order_by('name', 'pk'))
 
 
 def is_us(airport):
@@ -64,10 +71,10 @@ def distinct_airports(airports):
 
 
 def airport_matches_code(airport, code):
-    aliases = [alias for alias in airport.codes.all() if alias.kind in ROUTABLE_CODE_KINDS]
+    aliases = [(value, kind) for value, kind in identifier_pairs(airport.identifiers) if kind in ROUTABLE_CODE_KINDS]
     if len(code) == 4 and code.isalpha():
-        return airport.icao.strip().upper() == code or any(alias.code == code and alias.kind == 'icao' for alias in aliases)
-    return code in (airport.iata.strip().upper(), airport.icao.strip().upper()) or any(alias.code == code for alias in aliases)
+        return airport.icao.strip().upper() == code or any(value == code and kind == 'icao' for value, kind in aliases)
+    return code in (airport.iata.strip().upper(), airport.icao.strip().upper()) or any(value == code for value, kind in aliases)
 
 
 def resolve_route(route, choices=None, airports=None):

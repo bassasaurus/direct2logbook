@@ -12,7 +12,7 @@ from csv_app.overlaps import possible_overlaps, OverlapReviewRequired
 from csv_app.tests.test_atomic_import import content, row
 from csv_app.tests.record_fixtures import seed_records
 from csv_app.tests.airport_fixtures import seed_airports
-from flights.models import Aircraft, AirportCode, Flight, MapData, TailNumber
+from flights.models import Aircraft, Flight, MapData, TailNumber
 from flights.airport_resolution import resolve_route
 
 
@@ -59,7 +59,8 @@ class OverlappingExportTests(TestCase):
 
     def prepare_local_cfi_flights(self):
         airport = MapData.objects.create(icao='KAXH', name='Houston Southwest')
-        AirportCode.objects.create(airport=airport, code='AXH', kind='faa')
+        airport.identifiers.setdefault('faa', []).append('AXH')
+        airport.save(update_fields=['identifiers'])
         self.aircraft, self.tail = seed_records(self.user)
         self.second_tail = TailNumber.objects.create(
             user=self.user, aircraft=self.aircraft, registration='N54321', is_91=True)

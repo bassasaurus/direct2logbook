@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APITestCase
-from flights.models import Aircraft, AirportCode, Flight, MapData, TailNumber
+from flights.models import Aircraft, Flight, MapData, TailNumber
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -13,7 +13,8 @@ class MobileAirportChecksTests(APITestCase):
         self.foreign = MapData.objects.create(name='Foreign airport', country='Philippines', iata='LBX', icao='RPLU')
         self.bog = MapData.objects.create(name='Bogota', country='Colombia', iata='BOG', icao='SKBO')
         self.faa = MapData.objects.create(name='FAA field', country='United States', icao='')
-        AirportCode.objects.create(airport=self.faa, code='2TX1', kind='faa')
+        self.faa.identifiers.setdefault('faa', []).append('2TX1')
+        self.faa.save(update_fields=['identifiers'])
         self.a = Aircraft.objects.create(user=self.user, aircraft_type='C172')
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.a, registration='N123')
 

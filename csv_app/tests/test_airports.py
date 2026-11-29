@@ -16,7 +16,7 @@ from csv_app.tests.airport_fixtures import seed_airports
 from csv_app.tests.test_atomic_import import content, row, device_row
 from csv_app.tests.test_mapping import choices, source_csv
 from csv_app.validation import CSVValidationError, parse_csv
-from flights.models import AirportCode, Flight, MapData
+from flights.models import Flight, MapData
 
 
 class AirportColumnMatchingTests(SimpleTestCase):
@@ -44,10 +44,13 @@ class CSVAirportValidationTests(TestCase):
         seed_records(self.user)
         self.client.force_login(self.user)
         self.no_icao = MapData.objects.create(name='IATA example', iata='XAA', country='United States')
-        AirportCode.objects.create(airport=self.no_icao, code='XAA', kind='iata')
-        AirportCode.objects.create(airport=self.no_icao, code='9AA', kind='faa')
+        self.no_icao.identifiers.setdefault('iata', []).append('XAA')
+        self.no_icao.save(update_fields=['identifiers'])
+        self.no_icao.identifiers.setdefault('faa', []).append('9AA')
+        self.no_icao.save(update_fields=['identifiers'])
         self.faa_only = MapData.objects.create(name='FAA example', country='United States')
-        AirportCode.objects.create(airport=self.faa_only, code='1G3', kind='faa')
+        self.faa_only.identifiers.setdefault('faa', []).append('1G3')
+        self.faa_only.save(update_fields=['identifiers'])
 
     def normalized(self, route):
         raw = content([row(**{'3': route})])
@@ -60,7 +63,8 @@ class CSVAirportValidationTests(TestCase):
 
     def test_historical_aliases_resolve_through_the_shared_airport_database(self):
         airport = MapData.objects.get(icao='KIAH')
-        AirportCode.objects.create(airport=airport, code='OLD', kind='legacy')
+        airport.identifiers.setdefault('legacy', []).append('OLD')
+        airport.save(update_fields=['identifiers'])
         self.assertEqual(self.normalized('OLD-CLL'), 'KIAH-KCLL')
 
     def test_unknown_and_ambiguous_airports_are_rejected_with_row_numbers(self):
@@ -108,6 +112,6 @@ class CSVAirportValidationTests(TestCase):
     def test_route_lookups_are_batched_instead_of_one_query_per_flight(self):
         raw = content([row(**{'3': 'IAH-CLL'}) for _ in range(100)])
         parsed, _ = parse_csv(raw)
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(2):
             result = normalize_airport_routes(raw, parsed)
         self.assertEqual(len(parse_csv(result)[0]), 100)
