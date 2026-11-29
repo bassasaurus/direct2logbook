@@ -71,6 +71,8 @@ reportlab==5.1.0
 pyarrow==26.0.1
 curl_cffi==0.17.0
 pdfplumber==0.11.11
+pdfminer.six==20260107
+pypdfium2==5.15.2
 requests==2.34.2
 requests-oauthlib==2.0.0
 s3transfer==0.13.0
