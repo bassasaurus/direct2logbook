@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   tests:
     name: Django and JavaScript
@@ -22,7 +26,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ci-only-password
           POSTGRES_DB: direct2logbook_ci
-        ports: [5432:5432]
+        ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready
           --health-interval 5s
@@ -37,6 +41,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12.16'
@@ -51,11 +56,15 @@ jobs:
           "$RUNNER_TEMP/ci-tools/bin/uv" pip sync --python .venv/bin/python requirements.txt
           "$RUNNER_TEMP/ci-tools/bin/uv" pip check --python .venv/bin/python
       - name: Check Django, migrations, tests and static files
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CHECKOUT_SHA: ${{ github.sha }}
         run: |
           .venv/bin/python -m pip check
           .venv/bin/python manage.py check
           .venv/bin/python manage.py makemigrations --check --dry-run
-          .venv/bin/python manage.py test --noinput
+          .venv/bin/python deploy/ci_checks.py --event "$CI_EVENT" --base "$PR_BASE_SHA" --head "$CHECKOUT_SHA"
           .venv/bin/python manage.py migrate --noinput
           .venv/bin/python manage.py collectstatic --noinput
           node --test flights/tests/js/*.test.js csv_app/tests/test_import_ui.cjs csv_app/tests/test_recovery_ui.cjs
