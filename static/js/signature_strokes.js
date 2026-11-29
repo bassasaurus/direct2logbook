@@ -50,6 +50,8 @@ document.addEventListener("DOMContentLoaded", () => {
       form.dispatchEvent(new Event('form-validation'));
     }
 
+    let previousWidth, previousHeight, signatureReference;
+
     // Function to resize the canvas
     function resizeCanvas() {
       // Save current signature as data
@@ -61,6 +63,27 @@ document.addEventListener("DOMContentLoaded", () => {
       // Get the display size of the canvas from its parent wrapper
       const containerWidth = wrapper.clientWidth;
       const containerHeight = wrapper.clientHeight;
+      if (!containerWidth || !containerHeight) return;
+      if (signatureData && !signatureReference && previousWidth && previousHeight) {
+        signatureReference = {data: signatureData, width: previousWidth, height: previousHeight};
+      }
+      if (signatureData && signatureReference) {
+        // Preserve the drawing's proportions and keep every point visible after
+        // rotation or a viewport resize. Letterbox rather than stretching it.
+        const scale = Math.min(containerWidth / signatureReference.width, containerHeight / signatureReference.height);
+        const offsetX = (containerWidth - signatureReference.width * scale) / 2;
+        const offsetY = (containerHeight - signatureReference.height * scale) / 2;
+        signatureData = signatureReference.data.map(stroke => {
+          const resized = {...stroke, points: stroke.points.map(point => ({...point,
+            x: point.x * scale + offsetX, y: point.y * scale + offsetY}))};
+          for (const key of ['minWidth', 'maxWidth', 'dotSize']) {
+            if (typeof stroke[key] === 'number') resized[key] = stroke[key] * scale;
+          }
+          return resized;
+        });
+      }
+      previousWidth = containerWidth;
+      previousHeight = containerHeight;
 
       // For high-DPI displays, adjust the canvas size
       const dpr = window.devicePixelRatio || 1;
@@ -90,7 +113,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Initial resize and setup
     resizeCanvas();
-    signaturePads[canvas.id].addEventListener("endStroke", updateValidity);
+    signaturePads[canvas.id].addEventListener("endStroke", () => {
+      signatureReference = {data: signaturePads[canvas.id].toData(), width: previousWidth, height: previousHeight};
+      updateValidity();
+    });
 
     // Add resize event listener with debounce
     let resizeTimer;
@@ -124,6 +150,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Handle clear button
     clearButton.addEventListener("click", () => {
       signaturePads[canvas.id].clear();
+      signatureReference = null;
       input.value = "";
       canvas.closest("form").elements.strokes.value = "";
       updateValidity();

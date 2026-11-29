@@ -28,7 +28,7 @@ function capture() {
   const window = new EventTarget(); window.devicePixelRatio = 2;
   vm.runInNewContext(script, { SignaturePad: Pad, window, console, setTimeout, clearTimeout, Event,
     document: { addEventListener: (_, callback) => callback(), querySelectorAll: () => [canvas] } });
-  return { form, pad, clear, input, canvas };
+  return { form, pad, clear, input, canvas, wrapper, window };
 }
 
 test('submits normalized strokes from the displayed canvas, not retina pixels or a PNG', () => {
@@ -57,4 +57,23 @@ test('signature validity follows drawing and clearing', () => {
   assert.equal(form.dataset.signatureValid,'true');
   clear.dispatchEvent(new Event('click'));
   assert.equal(form.dataset.signatureValid,'false');
+});
+
+
+test('rotating the signing pad keeps all strokes visible without stretching or repeated shrinkage', async () => {
+  const {form, pad, wrapper, window} = capture();
+  const original = [{minWidth: 1, maxWidth: 3, points: [{x: 60, y: 120}, {x: 300, y: 240}]}];
+  pad.data = original;
+  pad.endStroke();
+  wrapper.clientWidth = 800; wrapper.clientHeight = 120;
+  window.dispatchEvent(new Event('resize'));
+  await new Promise(resolve => setTimeout(resolve, 300));
+  form.dispatchEvent(new Event('submit'));
+  assert.deepEqual(JSON.parse(form.elements.strokes.value), [[[.38,.4],[.5,.8]]]);
+  assert.equal(pad.data[0].minWidth, .4);
+  assert.equal(form.dataset.signatureValid, 'true');
+  wrapper.clientWidth = 600; wrapper.clientHeight = 300;
+  window.dispatchEvent(new Event('resize'));
+  await new Promise(resolve => setTimeout(resolve, 300));
+  assert.equal(JSON.stringify(pad.data), JSON.stringify(original));
 });

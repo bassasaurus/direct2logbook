@@ -549,6 +549,11 @@ class FlightDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, De
         context['other_flight_errors'] = [message for message in self.object.validation_errors
                                          if message != self.object.duplicate_error]
         context['detail_has_errors'] = self.object.has_errors or context['airport_confirmation_form'].has_unresolved
+        from signature.models import EndorsementInvitation
+        from django.utils import timezone
+        context['pending_invitations'] = EndorsementInvitation.objects.filter(
+            user=user, flight=self.object, consumed_at__isnull=True,
+            revoked_at__isnull=True, expires_at__gt=timezone.now()).order_by('-created_at')
         context['title'] = "D-> | Flight Detail"
         context['page_title'] = "Detail"
         context['home_link'] = reverse('home')

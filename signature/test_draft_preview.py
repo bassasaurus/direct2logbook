@@ -99,3 +99,27 @@ class DraftPreviewTests(TestCase):
                     user=self.user,details_only=True)
                 self.assertFalse(form.is_valid())
                 self.assertNotIn('Authorization duration:',draft_preview(form)['body'])
+
+
+    def test_blank_optional_fields_never_become_placeholders_or_optional_clauses(self):
+        for kind, changes, omitted in [
+            ('A03', {'pilot_certificate': ''}, ['[Student Pilot Certificate Number]']),
+            ('A14', {'detail_2': ''}, ['[Document Number', 'Document Number']),
+            ('A76', {'detail_2': ''}, ['[Conditions and Limitations', 'Limitations:']),
+        ]:
+            with self.subTest(kind=kind):
+                form = self.form(kind, **changes)
+                self.assertTrue(form.is_valid(), form.errors)
+                draft = draft_preview(form)
+                self.assertEqual(draft['body'], form.cleaned_data['expected_body'])
+                for text in omitted:
+                    self.assertNotIn(text, draft['body'])
+                # Incomplete required values still get placeholders; optional
+                # blanks stay blank before the whole form is valid too.
+                data = self.data(kind, **changes, pilot_name='')
+                form = EndorsementForm(data, user=self.user, details_only=True)
+                self.assertFalse(form.is_valid())
+                draft = draft_preview(form)
+                self.assertIn('[Pilot Name]', draft['body'])
+                for text in omitted:
+                    self.assertNotIn(text, draft['body'])
