@@ -167,6 +167,7 @@ class CutoverTests(TestCase):
         row.enabled = True
         row.last_run_at = now - timedelta(minutes=6)
         row.save()
+        PeriodicTask.objects.filter(pk=row.pk).update(date_changed=now-timedelta(minutes=20))
         self.assertIn('has not started', str(maintenance_problems(now)))
         execution = TaskExecution.objects.create(task_id='failed-job', task_name=job.task,
             started_at=now, finished_at=now, state='FAILURE', failure_type='ValueError')
@@ -199,3 +200,46 @@ class CutoverTests(TestCase):
         self.assertEqual(monitor.queue, 'celery')
         self.assertEqual(PeriodicTask.objects.get(name=monitor.name).queue, 'celery')
         self.assertTrue(all(job.queue == 'maintenance' for job in JOBS if job != monitor))
+
+
+    def test_repeated_dispatches_do_not_hide_a_dead_maintenance_worker(self):
+        from datetime import timedelta
+        from operations.job_monitoring import maintenance_problems
+        now = timezone.now()
+        job = JOBS[0]
+        PeriodicTask.objects.filter(name=job.name).update(enabled=True,
+            date_changed=now-timedelta(minutes=20), last_run_at=now)
+        self.assertIn('has not started', str(maintenance_problems(now)))
+
+
+    def test_beat_bookkeeping_does_not_reset_admin_activation_or_changes(self):
+        from datetime import timedelta
+        from operations.scheduler import MonitoredModelEntry
+        row = PeriodicTask.objects.get(name=JOBS[0].name)
+        row.enabled = True
+        row.save()
+        baseline = timezone.now()-timedelta(minutes=20)
+        PeriodicTask.objects.filter(pk=row.pk).update(date_changed=baseline)
+        row.refresh_from_db()
+        entry = MonitoredModelEntry(row)
+        entry.model.last_run_at = timezone.now()
+        entry.model.total_run_count = 2
+        entry.model.no_changes = True
+        entry.save()
+        row.refresh_from_db()
+        self.assertEqual(row.date_changed, baseline)
+        self.assertEqual(row.total_run_count, 2)
+        self.assertEqual(row.last_run_at, entry.model.last_run_at)
+        self.assertFalse(PeriodicTask.objects.get(pk=row.pk).no_changes)  # Transient scheduler flag is never persisted.
+
+    def test_missed_run_deadline_uses_admin_selected_schedule_timezone(self):
+        from datetime import datetime, timezone as dt_timezone
+        from django_celery_beat.models import CrontabSchedule
+        from operations.job_monitoring import maintenance_problems
+        cron = CrontabSchedule.objects.create(minute='0', hour='18', timezone='America/Chicago')
+        # 16:00 Central activation; the 18:00 Central slot is now one hour overdue.
+        baseline = datetime(2026, 11, 29, 22, tzinfo=dt_timezone.utc)
+        now = datetime(2026, 11, 30, 1, tzinfo=dt_timezone.utc)
+        PeriodicTask.objects.filter(name=JOBS[0].name).update(enabled=True, crontab=cron,
+            date_changed=baseline, last_run_at=now)
+        self.assertIn('has not started', str(maintenance_problems(now)))

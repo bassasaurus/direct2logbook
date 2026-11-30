@@ -72,11 +72,19 @@ def maintenance_problems(now):
         reason = ''
         if latest and latest.state == 'FAILURE':
             reason = 'last execution failed'
-        elif latest and latest.state == 'STARTED' and latest.started_at < now - timedelta(seconds=job.max_runtime + 60):
-            reason = 'execution exceeded its deadline'
-        elif schedule.last_run_at and schedule.last_run_at < now - timedelta(minutes=5):
-            if not latest or latest.started_at < schedule.last_run_at - timedelta(seconds=5):
-                reason = 'published work has not started'
+        elif latest and latest.state == 'STARTED':
+            if latest.started_at < now - timedelta(seconds=job.max_runtime + 60):
+                reason = 'execution exceeded its deadline'
+        else:
+            # Repeated dispatches must not keep resetting the missing-run deadline.
+            # Use the last actual execution (or Admin activation/edit), then ask the
+            # configured schedule for its next expected slot, allowing five minutes.
+            reference = max(schedule.date_changed, latest.started_at) if latest else schedule.date_changed
+            configured = schedule.schedule
+            configured.nowfun = lambda: now.astimezone(configured.tz)
+            reference = reference.astimezone(configured.tz)
+            if configured.remaining_estimate(reference) < -timedelta(minutes=5):
+                reason = 'scheduled work has not started'
         if reason:
             problems.append(f'  {job.command}: {reason}')
     return [(len(problems), 'Scheduled maintenance:\n' + '\n'.join(problems))] if problems else []
