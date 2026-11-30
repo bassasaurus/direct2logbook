@@ -91,7 +91,7 @@ def job_status(row, now=None):
     actual = row.runs.filter(state__in=['FAILED', 'INTERRUPTED', 'SUCCESS']).first() if latest and latest.state == 'NOT_DUE' else latest
     if actual and actual.state in ('FAILED', 'INTERRUPTED'):
         return 'Failed' if actual.state == 'FAILED' else 'Interrupted'
-    reference = latest.started_at if latest else row.monitored_since
+    reference = (latest.finished_at or latest.started_at) if latest else row.monitored_since
     minute, hour, day, month, weekday = job.cron.split()
     schedule = crontab(minute=minute, hour=hour, day_of_month=day,
                        month_of_year=month, day_of_week=weekday, nowfun=lambda: now)

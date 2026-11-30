@@ -155,6 +155,10 @@ class StatusAndAlertTests(TestCase):
         self.record('SKIPPED')
         self.assertEqual(job_status(self.job, self.now), 'Succeeded')
 
+    def test_completed_long_run_is_not_reported_missing_for_slots_it_overlapped(self):
+        self.record('SUCCESS', minutes=12)
+        self.assertEqual(job_status(self.job, self.now), 'Succeeded')
+
     def test_failure_hourly_cooldown_and_single_recovery(self):
         self.record('FAILED')
         self.assertEqual(check_alerts(self.now), 1)
