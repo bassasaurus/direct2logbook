@@ -114,16 +114,19 @@ class DeploymentScriptTests(SimpleTestCase):
         self.assertFalse((self.root / 'state' / 'last-success').exists())
 
 
-    def test_active_beat_stops_before_schema_changes_and_restarts_after_workers(self):
+    def test_existing_beat_requires_ownership_review_before_service_changes(self):
         config = self.root / 'd2l-beat.conf'
         config.touch()
         result = self.run_deploy(D2L_BEAT_CONFIG=str(config))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        commands = self.commands()
-        beat_stop = commands.index(['sudo', '-n', '/usr/bin/supervisorctl', 'stop', 'celery-beat'])
-        worker_stop = commands.index(['sudo', '-n', '/usr/bin/supervisorctl', 'stop', 'logbook', 'celery'])
-        worker_start = commands.index(['sudo', '-n', '/usr/bin/supervisorctl', 'start', 'logbook', 'celery'])
-        beat_start = commands.index(['sudo', '-n', '/usr/bin/supervisorctl', 'start', 'celery-beat'])
-        self.assertLess(beat_stop, worker_stop)
-        self.assertLess(worker_start, beat_start)
-        self.assertIn('https://direct2logbook.com/health/background/', commands[-1])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(any(c[0] == 'sudo' for c in self.commands()))
+        self.assertIn('Review schedule ownership', result.stderr)
+
+
+    def test_monitoring_setup_failure_keeps_healthy_app_running_for_review(self):
+        result = self.run_deploy(FAIL_COMMAND='app-python manage.py install_cron_monitoring --apply')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(['sudo', '-n', '/usr/bin/supervisorctl', 'start', 'logbook', 'celery'], self.commands())
+        stops = [command for command in self.commands() if command[:4] == ['sudo', '-n', '/usr/bin/supervisorctl', 'stop']]
+        self.assertEqual(len(stops), 1)
+        self.assertFalse((self.root / 'state' / 'last-success').exists())

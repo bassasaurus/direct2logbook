@@ -1,4 +1,4 @@
-"""Reviewed production jobs. Admin can change timing, never executable commands."""
+"""Reviewed crontab jobs; schedules remain owned by crontab."""
 from dataclasses import dataclass
 
 
@@ -12,24 +12,17 @@ class Job:
     max_runtime: int = 900
 
     @property
-    def queue(self):
-        # The alert checker must still execute if the maintenance worker is down.
-        return 'celery' if self.command == 'check_background_jobs' else 'maintenance'
-
-    @property
-    def task(self):
-        return f'operations.maintenance.{self.command}'
-
-    @property
-    def name(self):
-        return f'maintenance-{self.command.replace("_", "-")}'
-
-    @property
     def cron_line(self):
         lock = f'/usr/bin/flock -n /home/blakepowell/logs/{self.lock} ' if self.lock else ''
         options = ''.join(f' --{option}' for option in self.options)
         return (f'{self.cron} cd /home/blakepowell/app && {lock}'
                 f'/home/blakepowell/venv312/bin/python manage.py {self.command}{options}'
+                f' >> /home/blakepowell/logs/{self.log} 2>&1')
+
+    @property
+    def monitored_cron_line(self):
+        return (f'{self.cron} cd /home/blakepowell/app && '
+                f'/home/blakepowell/venv312/bin/python manage.py run_monitored_job {self.command}'
                 f' >> /home/blakepowell/logs/{self.log} 2>&1')
 
 
@@ -49,3 +42,5 @@ JOBS = (
     # Keep the existing Central-time guard, retry window and DST deduplication.
     Job('refresh_aircraft_registry', '*/30 * * * *', 'registry-sync.log', 'registry-sync.lock', ('scheduled',), 7200),
 )
+
+JOB_BY_NAME = {job.command: job for job in JOBS}

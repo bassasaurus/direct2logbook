@@ -1,0 +1,3 @@
+{% extends 'admin/base_site.html' %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> › <a href="{% url 'admin:operations_cronjob_changelist' %}">Scheduled Jobs</a> › {{ job_name }}</div>{% endblock %}
+{% block content %}<p>Most recent 8 KB. URLs, common credential formats and long encoded values are redacted. Full logs remain on the server.</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ log_text }}</pre>{% endblock %}

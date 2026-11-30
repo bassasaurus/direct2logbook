@@ -1,17 +1,13 @@
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
-from django.core.management import call_command
-from django.core.management.base import CommandError
 from django.db import OperationalError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from django_celery_beat.models import PeriodicTask
-from operations.models import ServiceHeartbeat, TaskExecution
+from operations.models import ServiceHeartbeat, TaskExecution, CronJob, CronJobRun
 from operations.task_tracking import task_started, task_finished
 from operations.tasks import worker_heartbeat, prune_task_executions
-from operations.scheduler import MonitoredDatabaseScheduler
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -19,10 +15,11 @@ class BackgroundHealthTests(TestCase):
     def beat(self, name, seconds=0):
         return ServiceHeartbeat.objects.create(name=name, seen_at=timezone.now()-timedelta(seconds=seconds))
 
-    def test_public_endpoint_requires_fresh_scheduler_and_worker_without_leaking_details(self):
+    def test_public_endpoint_requires_fresh_cron_monitor_and_worker_without_leaking_details(self):
         url = reverse('background_health')
         self.assertEqual(self.client.get(url).status_code, 503)
-        self.beat('scheduler')
+        job = CronJob.objects.create(name='check_background_jobs', monitored_since=timezone.now())
+        CronJobRun.objects.create(job=job, state='SUCCESS', started_at=timezone.now(), finished_at=timezone.now())
         self.assertEqual(self.client.get(url).status_code, 503)
         self.beat('worker')
         response = self.client.get(url)
@@ -32,7 +29,9 @@ class BackgroundHealthTests(TestCase):
         self.assertEqual(self.client.post(url).status_code, 405)
 
     def test_stale_or_future_heartbeat_fails_until_worker_recovers(self):
-        self.beat('scheduler'); self.beat('worker', 121)
+        job = CronJob.objects.create(name='check_background_jobs', monitored_since=timezone.now())
+        CronJobRun.objects.create(job=job, state='SUCCESS', started_at=timezone.now(), finished_at=timezone.now())
+        self.beat('worker', 901)
         url = reverse('background_health')
         self.assertEqual(self.client.get(url).status_code, 503)
         worker_heartbeat.run()
@@ -97,41 +96,3 @@ class TaskTrackingTests(TestCase):
                 started_at=now-timedelta(days=32),finished_at=finished)
         self.assertEqual(prune_task_executions.run(),1)
         self.assertEqual(set(TaskExecution.objects.values_list('task_id',flat=True)),{'new','running'})
-
-
-@override_settings(LOCAL_RESTORE_MODE=False)
-class AppScheduleTests(TestCase):
-    def test_install_is_idempotent_and_keeps_admin_changes(self):
-        call_command('install_app_schedules')
-        self.assertEqual(PeriodicTask.objects.count(),18)
-        row = PeriodicTask.objects.get(name='operations-worker-heartbeat')
-        row.enabled=False;row.save()
-        call_command('install_app_schedules')
-        row.refresh_from_db();self.assertFalse(row.enabled)
-        self.assertEqual(PeriodicTask.objects.count(),18)
-
-    @override_settings(LOCAL_RESTORE_MODE=True)
-    def test_restored_database_refuses_scheduling_by_default(self):
-        with self.assertRaises(CommandError):call_command('install_app_schedules')
-        self.assertEqual(PeriodicTask.objects.count(),0)
-
-    def test_conflicting_schedule_rolls_back_setup(self):
-        from django_celery_beat.models import IntervalSchedule
-        interval = IntervalSchedule.objects.create(every=30,period=IntervalSchedule.SECONDS)
-        PeriodicTask.objects.create(name='instructor-correction-requests',task='another.task',interval=interval)
-        with self.assertRaises(CommandError):call_command('install_app_schedules')
-        self.assertEqual(PeriodicTask.objects.count(),1)
-
-    def test_scheduler_records_ticks_and_preserves_admin_schedule_ownership(self):
-        scheduler = MonitoredDatabaseScheduler.__new__(MonitoredDatabaseScheduler)
-        with patch('operations.scheduler.DatabaseScheduler.tick',return_value=500),patch('operations.scheduler.time.monotonic',side_effect=[100,101]):
-            self.assertEqual(scheduler.tick(),15)
-            first = ServiceHeartbeat.objects.get(name='scheduler').seen_at
-            scheduler.tick()
-            self.assertEqual(ServiceHeartbeat.objects.get(name='scheduler').seen_at,first)
-        with patch.object(scheduler,'install_default_entries') as install,patch.object(scheduler,'update_from_dict') as update:
-            scheduler.__dict__['_schedule']={}
-            # Avoid initializing the real scheduler while checking startup ownership.
-            with patch.object(MonitoredDatabaseScheduler,'schedule',{}):
-                scheduler.setup_schedule()
-            install.assert_called_once();update.assert_not_called()

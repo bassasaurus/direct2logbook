@@ -479,12 +479,7 @@ BACKGROUND_JOB_ALERT_EMAIL = config('BACKGROUND_JOB_ALERT_EMAIL', default='')
 AIRPORT_SYNC_REPORT_DIR = config(
     'AIRPORT_SYNC_REPORT_DIR', default=os.path.join(os.path.dirname(BASE_DIR), 'logs', 'airport-sync'))
 
-CELERY_BEAT_SCHEDULE = {**globals().get('CELERY_BEAT_SCHEDULE', {}),
-    'endorsement-expiry-notices': {'task':'signature.tasks.check_endorsement_expiry', 'schedule':300.0},
-    'instructor-correction-requests': {'task':'signature.tasks.deliver_correction_requests', 'schedule':60.0},
-    'lesson-invalidation-warnings': {'task': 'signature.tasks.deliver_lesson_invalidation_warnings', 'schedule': 60.0},
-    'retry-endorsement-delivery': {'task': 'signature.tasks.retry_pending_endorsements', 'schedule': 600.0},
-}
+
 
 # Existing production log/lock directory; restored local databases cannot run maintenance.
 APP_TASK_LOG_DIR = config('APP_TASK_LOG_DIR', default='/home/blakepowell/logs')

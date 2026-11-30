@@ -1,91 +1,78 @@
-# App-managed schedules and monitoring
+# Cron job status and alerts
 
-Django Admin → Periodic Tasks owns timing and enabled/disabled state. Exactly one
-Supervisor `celery-beat` process publishes tasks. A separate single-concurrency
-`celery-maintenance` worker consumes only the `maintenance` queue; the existing
-worker remains available for user requests. The lightweight background-job alert
-checker deliberately uses that original queue, so a dead maintenance worker can
-still trigger an app-managed email alert. The installer requires at least 300 MiB
-available RAM before initially adding these services. Production reported 459 MiB
-available on November 29; no server resize or billing change is made. Task history and service
-heartbeats are under Operations in Admin.
+Crontab owns scheduling. No Beat process, maintenance worker, worker-count change,
+or server resize is required. The existing Celery worker continues to handle
+application requests. Its task execution history remains available in Admin.
 
-## Reviewed production inventory (November 29, 2026)
+## What Admin shows
 
-| Command | Schedule (UTC) |
-| --- | --- |
-| check_stripe_webhooks | Every 5 minutes |
-| reconcile_pdf_requests | Every 5 minutes |
-| cleanup_csv_previews | Every 5 minutes |
-| check_background_jobs | Every 5 minutes |
-| process_account_deletions | Every 5 minutes |
-| check_database_backups | Hourly, :30 |
-| check_disk_space | Hourly, :15 |
-| scheduled_database_backup | Daily, 08:00 |
-| refresh_rolling_stats | Daily, 00:00 |
-| cleanup_unverified_signups | Daily, 03:20 |
-| scheduled_airport_sync | First of month, 08:30 |
-| refresh_aircraft_registry --scheduled | Every 30 minutes; existing Central-time guard |
+Operations → Scheduled Jobs lists the 12 reviewed jobs, UTC cron timing, current
+status, last successful run, next invocation, and duration. Scheduled Job Runs
+shows running, successful, failed, interrupted, overlapping/skipped, and not-due
+invocations with timestamps and exception class. Raw arguments, exception messages,
+credentials and signing links are not stored in these tables.
 
-The registry guard starts at 01:30 America/Chicago, retries failures through 05:30,
-and deduplicates the DST repeat. Source freshness and six-month catalog checks
-remain inside that command. Backup verification and retention remain unchanged.
-Maintenance tasks take a nonblocking file lock, including the old cron lock where
-present, and append to the existing command log. They have bounded runtime and
-queue expiration; they do not automatically replay business side effects.
+The Recent Log view is restricted to superusers and reads the last 8 KB of the
+existing command log on demand. URLs, credentials and long encoded values are
+redacted; HTML is escaped and responses are not cached. Original server logs stay
+unchanged. Only allowlisted filenames can be read; symlinks are rejected.
 
-Existing endorsement tasks, a 30-second worker heartbeat, and bounded 30-day
-execution-history pruning are also seeded. Rerunning `install_app_schedules`
-preserves Admin edits. Maintenance schedules initially stay **disabled**.
+## Execution and ownership
 
-## One-time production cutover
+`run_monitored_job <command>` calls the same management command in the same Python
+process as cron previously used. It records metadata and takes a nonblocking file
+lock; old account/airport/registry locks are preserved. No extra daemon or Python
+process is kept resident. Monitoring DB failures do not prevent a backup or the
+DB-independent disk check from running. Existing command transactions, backup
+verification/retention, and command-specific alerts are preserved.
 
-1. Deploy the reviewed master commit normally. This migrates Operations tables,
-   restarts the existing worker so it knows the new tasks, and seeds schedules.
-   Cron remains responsible for all 12 maintenance jobs at this stage.
-2. Run `sudo bash /home/blakepowell/app/deploy/install-beat.sh` on the server.
-   Root is needed only for Supervisor and narrowly scoped deployment sudo rules.
-   The installer refuses any other configured/running Beat, including worker `-B`.
-   If it refuses, review that scheduler and stop/reconfigure it first; never run two.
-3. The installer starts the dedicated scheduler and waits for actual scheduler and
-   queued worker heartbeats. Only then does `migrate_app_cron --apply` replace the
-   exact 12 reviewed cron entries and enable their Admin schedules. Unreviewed or
-   modified app entries stop the migration. Unrelated cron jobs remain intact.
-4. Confirm `/health/background/` returns HTTP 200, Supervisor reports Beat running,
-   and Operations shows recent executions. Observe the next five-minute jobs,
-   then the next daily backup and reference refresh at their normal times.
+An interrupted process can leave a Running row. Once the next invocation acquires
+the same OS lock, it marks the abandoned record Interrupted. Monitoring never
+retries a failed operation or changes customer records. Finished execution history
+is pruned in bounded batches after 30 days; unfinished runs remain available.
 
-A private original crontab is retained at
-`/home/blakepowell/deploy-state/cron-before-beat.txt`. Normal cutover errors restore
-cron and roll back DB changes. If interrupted after cron removal, rerun the same
-command to finish from that snapshot. Completed migrations preserve later Admin
-changes, including disabling a job. Do not manually restore cron while schedules
-remain enabled. For rollback: stop Beat, disable all `maintenance-` schedules, then
-restore the saved crontab as blakepowell. The snapshot contains the original jobs;
-review any unrelated later cron edits before restoring it.
+The registry retains its 01:30 America/Chicago guard, retry window through 05:30,
+DST deduplication, source freshness rules and six-month catalog checks. A guarded
+invocation outside its refresh window is Not Due, not a successful refresh, and
+cannot clear an earlier real refresh failure.
 
-Subsequent deployments stop Beat before worker/schema changes, restart it after
-Django and the worker, and verify background health. The old registry cron installer
-recognizes the cutover marker and does not recreate its cron entry.
+## Alerts and independent health
 
-## Monitoring
+The existing five-minute `check_background_jobs` cron command also checks job
+history. It alerts on failures, interrupted/overdue runs, and invocations more than
+five minutes late. Each job has an hourly continuing-incident cooldown and one
+recovery notification after a subsequent success. Failed email delivery does not
+advance alert state. These checks use BACKGROUND_JOB_ALERT_EMAIL.
 
-TaskExecution records task name/ID, attempt, state, timestamps and exception class.
-It does not copy arguments, results, exception messages, emails or private links.
-The existing background-job alert digest also reports enabled maintenance tasks
-that failed, exceeded runtime, or were published but did not start within five
-minutes. It does not retry jobs. Existing disk, backup freshness and billing alerts
-retain their own cooldowns. Backup tasks no longer send individual Sentry cron
-check-ins; ordinary exception reporting remains available.
+That same monitored invocation queues a harmless heartbeat on the existing Celery
+worker. `/health/background/` returns generic HTTP 200 only when the cron monitor
+has succeeded and the worker has responded within 15 minutes. Otherwise it returns
+503, including during database failures. An external uptime monitor can watch this
+one endpoint to detect a stopped cron daemon, host, broker, or worker. App email
+cannot report a failure while the host/cron/database/mail infrastructure itself is
+unavailable. No Sentry account setting is changed automatically. Existing optional backup
+check-ins remain intact during this rollout; this monitoring does not require
+Sentry cron monitors. Disable an old Sentry monitor before clearing its configured
+DB_BACKUP_SENTRY_MONITOR_SLUG to avoid a false missed-check-in alert.
 
-An independent uptime service should request `/health/background/`, expecting 200.
-It returns a generic 503 if Beat/worker heartbeats are missing, more than two minutes
-old, or the database is unavailable. This is the external check for a dead scheduler,
-worker, broker or host; app-managed email cannot run while those services are down.
-Configure one Sentry uptime monitor if desired, rather than one cron monitor per job.
-This code does not change Sentry account configuration.
+## Deployment and rollback
 
-Restored local databases refuse schedule setup and maintenance execution. Tests
-use disposable databases and mocked commands; do not start production schedules
-against a restored development copy. Command-level integration tests continue to
-cover actual cleanup, registry, backup and reconciliation behavior separately.
+After the normal verified deployment/migrations, `install_cron_monitoring --apply`
+replaces only the exact 12 reviewed command invocations, preserving their cron
+expressions, logs, comments and unrelated jobs. It keeps a private original at
+`/home/blakepowell/deploy-state/cron-before-monitoring.txt`. Modified, missing,
+duplicate or unknown app entries and timezone overrides require review first.
+Normal errors restore cron and roll back monitor setup; retrying after interruption
+is safe. Reruns preserve the original monitoring baseline.
+
+The registry cron installer recognizes the monitoring marker and does not recreate
+an unmonitored entry. Unused Beat schedules from the earlier, unactivated setup are
+disabled by migration; their history is retained. The Beat service installer and
+cutover commands have been removed. If a Beat service was separately configured,
+deployment stops before service changes and asks for an ownership review.
+
+For rollback, restore the reviewed saved crontab and disable the corresponding
+CronJob monitoring rows; otherwise missing-run alerts would be expected. Review any
+unrelated later cron edits before restoring the entire backup. Restored local
+production databases refuse the installer and job runner. Tests use disposable
+databases, temporary logs, and mocked business commands.
