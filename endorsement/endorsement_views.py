@@ -59,11 +59,23 @@ def endorsement_list(request):
 
 @login_required
 @never_cache
-def create_endorsement(request, flight_id=None, corrects_id=None, correction_request_id=None):
+def create_endorsement(request, flight_id=None, corrects_id=None, correction_request_id=None, edit_invitation_id=None):
     flight = get_object_or_404(Flight.objects.select_related('aircraft_type', 'user'), pk=flight_id, user=request.user) if flight_id else None
     from .catalog import CATALOG
     initial = {'kind': request.GET['kind']} if request.GET.get('kind') in CATALOG else {}
     original = get_object_or_404(Endorsement, pk=corrects_id, user=request.user) if corrects_id else None
+    editing_invitation = None
+    if edit_invitation_id:
+        from .models import EndorsementInvitation
+        from .encryption import decrypt_payload
+        editing_invitation = get_object_or_404(EndorsementInvitation.objects.select_related('flight'),
+            pk=edit_invitation_id, user=request.user)
+        if editing_invitation.endorsement_id:
+            return redirect('endorsement_detail', pk=editing_invitation.endorsement_id)
+        if editing_invitation.consumed_at or (editing_invitation.revoked_at and request.method != 'POST'):
+            raise Http404('This signing request is no longer editable.')
+        initial.update(decrypt_payload(editing_invitation.encrypted_data, request.user.pk)['invitation'])
+        flight = editing_invitation.flight
     correction_request = None
     if correction_request_id:
         from .models import EndorsementCorrectionRequest
@@ -91,12 +103,15 @@ def create_endorsement(request, flight_id=None, corrects_id=None, correction_req
                        correction_reason=original.invalidation.reason[:500])
     if original and original.flight_id:
         flight = original.flight
-    origin = ('flight' if flight else 'training') if not (original or correction_request) else None
+    origin = ('flight' if flight else 'training') if not (original or correction_request or editing_invitation) else None
     form = EndorsementForm(request.POST or None, flight=flight, user=request.user, initial=initial, details_only=True, origin=origin)
     form.correction_request = correction_request
+    form.editing_invitation = editing_invitation
+    if editing_invitation and not request.POST:
+        form.initial.update({key: value for key, value in initial.items() if key != 'submission_id'})
     from .catalog_api import catalog_response
-    catalog = catalog_response(request.user, flight if not (original or correction_request) else None,
-        include_kind=original.kind if original else initial.get('kind') if correction_request else None)
+    catalog = catalog_response(request.user, flight if not (original or correction_request or editing_invitation) else None,
+        include_kind=original.kind if original else initial.get('kind') if correction_request or editing_invitation else None)
     if original and original.kind == 'LES':
         catalog = catalog_response(request.user, flight)
     from django import forms
@@ -128,7 +143,7 @@ def create_endorsement(request, flight_id=None, corrects_id=None, correction_req
     from .draft_preview import draft_preview
     draft = draft_preview(form)
     return render(request, 'endorsement/endorsement_form.html', {'draft_preview':draft, 'form': form, 'flight': flight, 'responsibility': RESPONSIBILITY,
-        'catalog': catalog, 'endorsement_title':endorsement_title, 'endorsement_designator':next((row['faa_designator'] for row in catalog['catalog'] if row['kind']==form['kind'].value()), ''), 'catalog_groups':groups, 'correcting': original, 'page_title':endorsement_title, 'title':'D-> | '+endorsement_title,
+        'catalog': catalog, 'endorsement_title':endorsement_title, 'endorsement_designator':next((row['faa_designator'] for row in catalog['catalog'] if row['kind']==form['kind'].value()), ''), 'catalog_groups':groups, 'correcting': original, 'editing_invitation': editing_invitation, 'page_title':endorsement_title, 'title':'D-> | '+endorsement_title,
         'home_link': reverse('home'), 'parent_link': reverse('flight_detail',args=[flight.pk]) if flight else reverse('training'), 'parent_name': 'Flight Detail' if flight else 'Training'})
 
 

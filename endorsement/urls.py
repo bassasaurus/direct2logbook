@@ -16,6 +16,7 @@ urlpatterns = [
     path('training/endorsements/preview/', preview_endorsement, name='endorsement_preview'),
     path('training/sign/<str:token>/', sign_invitation, name='endorsement_sign_invitation'),
     path('training/endorsements/<int:corrects_id>/correct/', create_endorsement, name='endorsement_correct'),
+    path('training/invitations/<int:edit_invitation_id>/edit/', create_endorsement, name='endorsement_invitation_edit'),
     path('training/invitations/<int:pk>/cancel/', revoke_invitation, name='endorsement_invitation_cancel'),
     path('endorsements/<int:pk>/audit/', endorsement_audit, name='endorsement_audit'),
     path('training/', endorsement_list, name='training'),

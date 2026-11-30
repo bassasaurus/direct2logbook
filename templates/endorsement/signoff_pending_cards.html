@@ -8,6 +8,7 @@
 <span data-signoff-status role="status" aria-live="polite">Awaiting Instructor Signature · Sent {{ invitation.created_at|date:'M j, Y' }}</span>
 <a data-signoff-open hidden>View Signed Endorsement</a>
 <div class="ms-auto" data-signoff-pending-actions><div class="d-flex gap-2">
+<a class="btn btn-link" href="{% url 'endorsement_invitation_edit' invitation.pk %}">Edit</a>
 <div><form method="post" data-invitation-resend action="{% url 'endorsement_invitation_resend' invitation.pk %}">{% csrf_token %}<button class="btn btn-link">Resend</button></form></div>
 <form method="post" action="{% url 'endorsement_invitation_cancel' invitation.pk %}">{% csrf_token %}<button class="btn btn-link">Cancel Invitation</button></form>
 </div></div>
