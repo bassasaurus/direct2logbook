@@ -94,7 +94,8 @@ class Endorsement(models.Model):
 class EndorsementInvalidation(models.Model):
     """An appended custody event; the original signed snapshot stays intact."""
     endorsement = models.OneToOneField(Endorsement, on_delete=models.CASCADE, related_name='invalidation')
-    actor_id = models.PositiveBigIntegerField(editable=False)
+    actor_id = models.PositiveBigIntegerField(editable=False, null=True, blank=True)
+    source = models.CharField(max_length=16, default='manual', choices=[('manual', 'Record owner'), ('flight_change', 'Flight record changed'), ('instructor_void', 'Rescinded by instructor')])
     reason = models.TextField(max_length=2000)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -115,6 +116,19 @@ class EndorsementDelivery(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['endorsement', 'recipient'], name='endorsement_recipient_unique')]
+
+
+class EndorsementInvalidationDelivery(models.Model):
+    """Durable, independently retryable warnings to the original signatories."""
+    invalidation = models.ForeignKey(EndorsementInvalidation, on_delete=models.CASCADE, related_name='deliveries')
+    recipient = models.CharField(max_length=10, choices=[('pilot', 'Pilot'), ('instructor', 'Instructor')])
+    sent_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    last_attempt = models.DateTimeField(null=True, blank=True)
+    failed = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['invalidation', 'recipient'], name='invalidation_recipient_unique')]
 
 
 class InstructorEmailChallenge(models.Model):
@@ -145,6 +159,13 @@ class EndorsementInvitation(models.Model):
     endorsement = models.OneToOneField(Endorsement, null=True, blank=True, on_delete=models.SET_NULL)
 
 
+    @property
+    def endorsement_title(self):
+        from .catalog import short_label
+        draft = decrypt_payload(self.encrypted_data, self.user_id)['invitation']
+        return short_label(draft['kind'])
+
+
 class EndorsementTestingSettings(models.Model):
     """One per database; production testing does not need an environment restart."""
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
@@ -161,3 +182,37 @@ class EndorsementTestingSettings(models.Model):
 
     def __str__(self):
         return 'Endorsement Testing'
+
+
+class EndorsementCorrectionRequest(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    endorsement = models.OneToOneField(Endorsement, null=True, blank=True, on_delete=models.CASCADE, related_name='correction_request')
+    invitation = models.OneToOneField(EndorsementInvitation, null=True, blank=True, on_delete=models.CASCADE, related_name='correction_request')
+    reason = models.TextField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    notified_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    last_attempt = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=(models.Q(endorsement__isnull=False, invitation__isnull=True) | models.Q(endorsement__isnull=True, invitation__isnull=False)), name='correction_request_one_source')]
+
+
+class EndorsementRescissionChallenge(models.Model):
+    endorsement = models.ForeignKey(Endorsement, on_delete=models.CASCADE, related_name='rescission_challenges')
+    token_digest = models.CharField(max_length=64, unique=True)
+    reason = models.TextField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    consumed_at = models.DateTimeField(null=True, blank=True)
+
+
+class EndorsementLifecycle(models.Model):
+    endorsement = models.OneToOneField(Endorsement, on_delete=models.CASCADE, primary_key=True, related_name='lifecycle')
+    expires_on = models.DateField(null=True, blank=True, db_index=True)
+    signing_timezone = models.CharField(max_length=100, default='UTC')
+    expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    notified_at = models.DateTimeField(null=True, blank=True)
+    last_attempt = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveIntegerField(default=0)

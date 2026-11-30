@@ -194,7 +194,7 @@ class SigningSecurityTests(TestCase):
         other={**data,'submission_id':str(uuid.uuid4())}
         other['flight_index']=''
         response=self.client.post(reverse('endorsement_new'),other)
-        self.assertContains(response,'Wait before sending another invitation')
+        self.assertContains(response,'Wait one minute before sending another invitation')
         self.code(path)
         with self.assertRaisesMessage(ValidationError,'Wait before requesting another code'):self.code(path)
         self.assertEqual(Client(enforce_csrf_checks=True).post(path,{'action':'code'}).status_code,403)
@@ -246,6 +246,7 @@ class SigningSecurityTests(TestCase):
         original,_=self.sign()
         original_cipher=original.encrypted_data;original_hash=original.fingerprint
         self.client.force_login(self.user)
+        self.client.post(reverse('endorsement_correct',args=[original.pk]), {'reason':'Correct instructor number'})
         page=self.client.get(reverse('endorsement_correct',args=[original.pk]))
         self.assertEqual(page.context['form']['supersedes'].value(),original.pk)
         data=self.payload();data.update(supersedes=original.pk,correction_reason='Correct instructor number',instructor_certificate='9999999CFI')

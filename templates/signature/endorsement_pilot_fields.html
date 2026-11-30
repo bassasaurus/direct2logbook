@@ -1,0 +1,7 @@
+
+    <h5 id="endorsement-pilot-heading">Pilot / Student</h5>
+    <div class="d-grid gap-3">
+      {% for field in form.visible_fields %}{% if field.name|slice:':6' == 'pilot_' %}
+        <div{% if field.name == 'pilot_grade' %} data-pilot-grade{% endif %}>{% include 'signature/endorsement_field.html' %}</div>
+      {% endif %}{% endfor %}
+    </div>

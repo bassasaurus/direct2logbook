@@ -312,7 +312,11 @@ class FlightList(LoginRequiredMixin, ProfileNotActiveMixin, ListView):
         return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
-        queryset = Flight.objects.filter(user=self.request.user)
+        from django.db.models import Exists, OuterRef
+        from signature.models import Endorsement
+        queryset = Flight.objects.filter(user=self.request.user).annotate(has_signed_lesson=Exists(
+            Endorsement.objects.filter(flight_id=OuterRef('pk'), user=self.request.user, kind='LES',
+                                       invalidation__isnull=True, replacement__isnull=True)))
         if self.request.GET.get('errors') == '1':
             queryset = queryset.filter(flight_error_filter())
         return (queryset
@@ -491,6 +495,8 @@ class FlightUpdate(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, Us
             context['holding'] = HoldingFormSet(instance=self.get_object())
 
         context['airport_confirmation_form'] = AirportConfirmationForm(flight=self.get_object(), review=self.request.GET.get('airports') == 'review')
+        context['signed_lesson_warning'] = self.object.endorsements.filter(
+            kind='LES', invalidation__isnull=True, replacement__isnull=True).exists()
         context['title'] = "D-> | Update Flight"
         context['parent_name'] = 'Logbook'
         context['parent_link'] = reverse('flight_list')
@@ -501,19 +507,20 @@ class FlightUpdate(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, Us
         context = self.get_context_data()
         approaches = context['approaches']
         holding = context['holding']
+        approaches_valid = approaches.is_valid()
+        holding_valid = holding.is_valid()
+        if not (approaches_valid and holding_valid):
+            return self.render_to_response(context)
+        active_lessons = list(self.object.endorsements.filter(
+            kind='LES', invalidation__isnull=True, replacement__isnull=True).values_list('pk', flat=True))
         with transaction.atomic():
             self.object = form.save()
-
-            if approaches.is_valid():
-                approaches.instance = self.object
-                approaches.save()
-            if holding.is_valid():
-                holding.instance = self.object
-                holding.save()
-            else:
-                context.update({'approaches': approaches},
-                               {'holding': holding})
-                return self.render_to_response(context)
+            approaches.instance = self.object
+            approaches.save()
+            holding.instance = self.object
+            holding.save()
+        if active_lessons and self.object.endorsements.filter(pk__in=active_lessons, invalidation__isnull=False).exists():
+            messages.warning(self.request, 'Signed Lesson Details invalidated. You and the signing instructor will be notified. A new signature is required.')
 
         # The flight was already saved above, including all summary signals.
         return HttpResponseRedirect(self.get_success_url())
@@ -525,6 +532,8 @@ class FlightDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, De
 
     def get_context_data(self, **kwargs):
         context = super(FlightDetail, self).get_context_data(**kwargs)
+        context['signed_lesson'] = self.object.endorsements.filter(
+            kind='LES', user=self.request.user, invalidation__isnull=True, replacement__isnull=True).first()
         user = self.request.user
         queryset = Flight.objects.filter(user=user).filter(pk=self.object.pk)
 

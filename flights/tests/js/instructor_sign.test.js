@@ -6,14 +6,14 @@ const path = require('node:path');
 const code = fs.readFileSync(path.join(__dirname,'../../../static/js/instructor_sign.js'),'utf8');
 function signing(responses=[]) {
  const events={},calls=[],navigations=[],dispatched=[];
- const button={disabled:false,textContent:'Sign & Save Endorsement'},feedback={hidden:true};
- const form={replaceChildren:(...nodes)=>{form.confirmation=nodes;},setAttribute(){},dataset:{signatureValid:'false'},elements:{consent:{checked:false},strokes:{value:''},signed_at:{value:''}},
- querySelector:selector=>selector==='[data-signing-error]'?feedback:button,
+ const button={disabled:false,textContent:'Sign & Save Endorsement'},feedback={hidden:true},zoneNote={textContent:''};
+ const form={replaceChildren:(...nodes)=>{form.confirmation=nodes;},setAttribute(){},dataset:{signatureValid:'false'},elements:{consent:{checked:false},strokes:{value:''},signed_at:{value:''},signing_timezone:{value:''}},
+ querySelector:selector=>selector==='[data-signing-error]'?feedback:selector==='[data-signing-timezone]'?zoneNote:button,
  addEventListener:(name,fn)=>events[name]=fn,dispatchEvent:event=>dispatched.push(event.type)};
  const document={createElement:()=>({focus(){}}),querySelector:()=>form,addEventListener:(name,fn)=>fn()};
  const fetch=async(url,options)=>{calls.push(options);const response=responses.shift();if(response instanceof Error)throw response;return response;};
- vm.runInNewContext(code,{document,Date,fetch,FormData:class {},Event:class {constructor(type){this.type=type;}},window:{location:{href:'https://example.test/training/sign/private/',replace:url=>navigations.push(url)}}});
- return {form,events,button,feedback,calls,navigations,dispatched};
+ vm.runInNewContext(code,{document,Date,Intl:{DateTimeFormat:()=>({resolvedOptions:()=>({timeZone:'America/Chicago'})})},fetch,FormData:class {},Event:class {constructor(type){this.type=type;}},window:{location:{href:'https://example.test/training/sign/private/',replace:url=>navigations.push(url)}}});
+ return {form,events,button,feedback,calls,navigations,dispatched,zoneNote};
 }
 const response=(data,ok=true)=>({ok,json:async()=>data});
 const submit=()=>({preventDefault(){}});
@@ -45,4 +45,10 @@ test('failed submission preserves the signature timestamp and enables retry',asy
  assert.equal(state.feedback.hidden,false);assert.equal(state.navigations.length,0);
  await state.events.submit(submit());assert.equal(state.form.elements.signed_at.value,signedAt);
  assert.equal(state.navigations.length,0);assert.equal(state.form.confirmation[0].textContent,'Endorsement Signed');
+});
+
+test('signing captures and explains the local time zone before submission',()=>{
+ const state=signing();
+ assert.equal(state.form.elements.signing_timezone.value,'America/Chicago');
+ assert.match(state.zoneNote.textContent,/midnight.*America\/Chicago/);
 });

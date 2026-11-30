@@ -8,6 +8,7 @@
       <header class="mb-3">
         <h4 class="mb-1">Update Flight {{ flight.pk }}</h4>
       </header>
+      {% if signed_lesson_warning %}<p class="alert alert-warning" role="alert">Changing this flight will invalidate its signed Lesson Details. You and the signing instructor will be notified. A new signature will be required.</p>{% endif %}
       {% if form.non_field_errors %}<div class="text-danger mb-3" role="alert">{{ form.non_field_errors }}</div>{% endif %}
       {% include 'flights/flight_form.html' %}
       <div class="record-form-actions"><button class="btn btn-primary w-100" type="submit">Save changes</button></div>

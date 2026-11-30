@@ -1,0 +1,4 @@
+<!doctype html><html lang="en"><body style="font-family:Arial,sans-serif;color:#212529;font-size:16px;line-height:1.5">
+{% for paragraph in paragraphs %}<p>{{ paragraph|linebreaksbr }}</p>{% endfor %}
+<p>{% for action in actions %}<a href="{{ action.url }}" style="display:inline-block;margin:0 18px 10px 0;color:#2457a6;text-decoration:none;font-weight:600">{{ action.label }}</a>{% endfor %}</p>
+</body></html>

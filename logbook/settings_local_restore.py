@@ -22,6 +22,7 @@ if not STRIPE_SECRET_KEY.startswith('sk_test_') or not STRIPE_PUBLISHABLE_KEY.st
     raise ImproperlyConfigured('Local restore settings require Stripe test secret and publishable keys.')
 
 ENDORSEMENT_PUBLIC_BASE_URL = config('LOCAL_ENDORSEMENT_PUBLIC_URL', default='')
+LOCAL_ENDORSEMENT_DISABLE_INVITATION_LIMITS = config('LOCAL_ENDORSEMENT_DISABLE_INVITATION_LIMITS',default=False,cast=bool)
 LOCAL_RESTORE_LIVE_EMAIL = config('LOCAL_RESTORE_LIVE_EMAIL', default=False, cast=bool)
 if not LOCAL_RESTORE_LIVE_EMAIL:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
@@ -63,7 +64,12 @@ CELERY_TASK_QUEUES = (
     Queue(CELERY_TASK_DEFAULT_QUEUE, routing_key=CELERY_TASK_DEFAULT_ROUTING_KEY),
     Queue(CELERY_ENDORSEMENT_QUEUE, routing_key=CELERY_ENDORSEMENT_QUEUE),
 )
-CELERY_TASK_ROUTES = {'signature.tasks.deliver_endorsement': {'queue': CELERY_ENDORSEMENT_QUEUE}}
+CELERY_TASK_ROUTES = {
+    'signature.tasks.deliver_endorsement': {'queue': CELERY_ENDORSEMENT_QUEUE},
+    'signature.tasks.deliver_correction_requests': {'queue': CELERY_ENDORSEMENT_QUEUE},
+    'signature.tasks.deliver_lesson_invalidation_warnings': {'queue': CELERY_ENDORSEMENT_QUEUE},
+    'signature.tasks.check_endorsement_expiry': {'queue': CELERY_ENDORSEMENT_QUEUE},
+}
 CELERY_TASK_CREATE_MISSING_QUEUES = False
 CELERY_TASK_ALWAYS_EAGER = False
 CELERY_BEAT_SCHEDULE = {}

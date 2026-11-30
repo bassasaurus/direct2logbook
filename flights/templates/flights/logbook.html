@@ -29,7 +29,7 @@
                 {% if flight.has_errors %}
                 text-danger logbook-row-error{% endif %}">
                 <td class="ps-2 pe-4 text-start">
-                  <div class="small text-muted" aria-label="Flight Index {{ flight.pk }}">{{ flight.pk }}</div>
+                  <div class="small text-muted" aria-label="Flight Index {{ flight.pk }}">{{ flight.pk }}{% if flight.has_signed_lesson %}{% include 'signature/lesson_lock.html' %}{% endif %}</div>
                   <a class="logbook-detail-link" href="{% url 'flight_detail' flight.pk %}">{{flight.date|date:"M j, Y"}}</a>
                   {% if flight.has_errors %}
                     <a href="{% url 'flight_update' flight.pk %}" class="btn btn-sm btn-outline-danger">Update</a>

@@ -104,6 +104,7 @@ class CatalogSaveTests(TestCase):
     def _assert_historical_access(self,kind):
         self._save(kind,historical=True)
         item=Endorsement.objects.get()
+        self.client.post(reverse('endorsement_correct',args=[item.pk]), {'reason':'Correct recorded details'})
         correction=self.client.get(reverse('endorsement_correct',args=[item.pk]))
         self.assertEqual(correction.status_code,200)
         self.assertIn(kind,[row['kind'] for row in correction.context['catalog']['catalog']])

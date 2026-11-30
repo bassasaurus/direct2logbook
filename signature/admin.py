@@ -22,7 +22,7 @@ class SignatureAdmin(admin.ModelAdmin):
     signature_preview.short_description = "Signature"
 
 from operations.admin_utils import ReadOnlyRecordAdmin
-from .models import Endorsement, EndorsementInvalidation, EndorsementDelivery, InstructorEmailChallenge, EndorsementInvitation, EndorsementTestingSettings
+from .models import EndorsementLifecycle, EndorsementRescissionChallenge, EndorsementCorrectionRequest, EndorsementInvalidationDelivery, Endorsement, EndorsementInvalidation, EndorsementDelivery, InstructorEmailChallenge, EndorsementInvitation, EndorsementTestingSettings
 
 
 @admin.register(Endorsement)
@@ -48,7 +48,7 @@ class EndorsementAdmin(ReadOnlyRecordAdmin):
             # Delete the endorsement's dependent test records in the same
             # confirmed operation; their individual Admin views stay read-only.
             permissions.difference_update(model._meta.verbose_name for model in
-                                          (EndorsementDelivery, EndorsementInvalidation))
+                                          (EndorsementDelivery, EndorsementInvalidation, EndorsementInvalidationDelivery, EndorsementCorrectionRequest, EndorsementLifecycle, EndorsementRescissionChallenge))
         return deleted, counts, permissions, protected
 
     def delete_model(self, request, obj):
@@ -75,7 +75,7 @@ class EndorsementAdmin(ReadOnlyRecordAdmin):
 
 @admin.register(EndorsementInvalidation)
 class EndorsementInvalidationAdmin(ReadOnlyRecordAdmin):
-    list_display = ('endorsement', 'actor_id', 'created_at')
+    list_display = ('endorsement', 'source', 'actor_id', 'created_at')
 
 
 @admin.register(EndorsementDelivery)
@@ -124,3 +124,23 @@ class EndorsementTestingSettingsAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         obj.updated_by = request.user
         super().save_model(request, obj, form, change)
+
+
+@admin.register(EndorsementInvalidationDelivery)
+class EndorsementInvalidationDeliveryAdmin(ReadOnlyRecordAdmin):
+    list_display = ('invalidation', 'recipient', 'sent_at', 'attempts', 'failed')
+
+
+@admin.register(EndorsementCorrectionRequest)
+class EndorsementCorrectionRequestAdmin(ReadOnlyRecordAdmin):
+    list_display = ('id','user','endorsement','invitation','created_at','resolved_at','notified_at')
+
+
+@admin.register(EndorsementRescissionChallenge)
+class EndorsementRescissionChallengeAdmin(ReadOnlyRecordAdmin):
+    list_display=('endorsement','created_at','expires_at','consumed_at')
+
+
+@admin.register(EndorsementLifecycle)
+class EndorsementLifecycleAdmin(ReadOnlyRecordAdmin):
+    list_display=('endorsement','expires_on','signing_timezone','expires_at','notified_at','attempts')

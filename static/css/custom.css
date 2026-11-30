@@ -957,3 +957,25 @@ form fieldset.required-choice-empty { border-color: var(--bs-danger, #dc3545) !i
 
 /* Bootstrap flex utilities must not keep completed invitation actions visible. */
 [data-signoff-updates] [hidden] { display: none !important; }
+
+/* Expired records are white, with a dark background for legibility in either theme. */
+table.table tr.endorsement-expired { --bs-table-bg: #495057; --bs-table-color: #fff; --bs-table-hover-bg: #495057; --bs-table-hover-color: #fff; }
+html[data-bs-theme] table.table tr.endorsement-expired > td { background-color: #495057 !important; color: #fff !important; }
+table.table tr.endorsement-expired span { color: #fff !important; }
+table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a, table.table tr.endorsement-rescinded span { color: var(--bs-danger, #dc3545) !important; }
+
+/* Invalid controls use borders, without Bootstrap's validation warning icon. */
+.form-control.is-invalid, .was-validated .form-control:invalid,
+.form-select.is-invalid, .was-validated .form-select:invalid,
+.custom-select.is-invalid, .was-validated .custom-select:invalid {
+  border-color: var(--bs-danger, #dc3545) !important;
+}
+.form-control.is-invalid, .was-validated .form-control:invalid {
+  background-image: none !important;
+}
+.form-select.is-invalid, .was-validated .form-select:invalid {
+  --bs-form-select-bg-icon: none !important;
+}
+.form-check-input.is-invalid, .was-validated .form-check-input:invalid {
+  border-color: var(--bs-danger, #dc3545) !important;
+}

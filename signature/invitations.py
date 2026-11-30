@@ -18,6 +18,11 @@ def token_digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def invitation_limits_disabled():
+    return bool(settings.DEBUG and getattr(settings,'LOCAL_RESTORE_MODE',False)
+                and getattr(settings,'LOCAL_ENDORSEMENT_DISABLE_INVITATION_LIMITS',False))
+
+
 def send_invitation(user, form, build_url):
     now = timezone.now()
     with transaction.atomic():
@@ -32,12 +37,15 @@ def send_invitation(user, form, build_url):
                 raise ValidationError('This invitation was already used for different details. Start a new request.')
             return existing
         recent = EndorsementInvitation.objects.filter(user=user, created_at__gt=now-timedelta(hours=1))
-        if recent.count() >= 5 or recent.filter(created_at__gt=now-timedelta(seconds=60)).exists():
-            raise ValidationError('Wait before sending another invitation (maximum five per hour).')
+        if not invitation_limits_disabled():
+            if recent.count()>=5:
+                raise ValidationError('Hourly invitation limit reached (five per account). Try again after an earlier invitation is one hour old.')
+            if recent.filter(created_at__gt=now-timedelta(seconds=60)).exists():
+                raise ValidationError('Wait one minute before sending another invitation.')
         # Never send a signature, a preaccepted consent, or a reusable password.
         data = {name: value.isoformat() if hasattr(value, 'isoformat') else str(value) if name == 'submission_id' else value
                 for name, value in form.cleaned_data.items()
-                if name not in ('signature', 'strokes', 'stroke_aspect_ratio', 'signed_at', 'consent', 'verification_id', 'verification_code')}
+                if name not in ('signature', 'strokes', 'stroke_aspect_ratio', 'signed_at', 'signing_timezone', 'consent', 'verification_id', 'verification_code')}
         import json
         from django.core.serializers.json import DjangoJSONEncoder
         data = json.loads(json.dumps(data, cls=DjangoJSONEncoder))
@@ -50,6 +58,15 @@ def send_invitation(user, form, build_url):
         row = EndorsementInvitation.objects.create(user=user, flight=form.selected_flight, submission_id=form.cleaned_data['submission_id'],
             token_digest=token_digest(token), encrypted_data=encrypt_payload({'invitation': data}, user.pk),
             expires_at=now+timedelta(hours=24), last_sent_at=now)
+        if getattr(form, 'original', None):
+            from .custody import invalidate_signed_record
+            invalidate_signed_record(user, form.original, form.cleaned_data['correction_reason'])
+        from .models import EndorsementCorrectionRequest
+        requests = EndorsementCorrectionRequest.objects.filter(user=user, resolved_at__isnull=True)
+        if getattr(form, 'original', None):
+            requests.filter(endorsement=form.original).update(resolved_at=now)
+        if getattr(form, 'correction_request', None):
+            requests.filter(pk=form.correction_request.pk).update(resolved_at=now)
         email_invitation(data, token, build_url)
         return row
 
@@ -63,7 +80,7 @@ def invitation_form(invitation, signature_data=None, *, details_only=False):
         draft['flight_index'] = ''
     # The public request may only supply signing actions, never replace the draft.
     if signature_data:
-        for key in ('strokes', 'stroke_aspect_ratio', 'signed_at', 'consent', 'verification_id', 'verification_code'):
+        for key in ('strokes', 'stroke_aspect_ratio', 'signed_at', 'signing_timezone', 'consent', 'verification_id', 'verification_code'):
             draft[key] = signature_data.get(key, '')
     # Previously issued invitations may still reference a flight for a formal
     # endorsement. Preserve that reviewed draft; new entry points enforce the
@@ -93,13 +110,22 @@ def email_invitation(data, token, build_url, *, resent=False):
     public_base = getattr(settings, 'ENDORSEMENT_PUBLIC_BASE_URL', '').rstrip('/')
     url = public_base + path if public_base else build_url(path)
     from .catalog import display_label
+    from .correction_requests import review_path
+    correction_path = review_path(invitation_data=data, token=token)
+    correction_url = public_base + correction_path if public_base else build_url(correction_path)
+    from .email_presentation import action_email
+    html=action_email([f"{data['pilot_name']} has requested your {display_label(data['kind'])}.",
+        'Review the details before signing. If anything needs correcting, request changes from the pilot.',
+        'These private links expire in 24 hours. No account is required. Do not forward them.'],
+        [('Sign Now',url),('Request Changes',correction_url)])
     record = 'lesson record' if data['kind'] == 'LES' else 'endorsement'
     sent = send_mail(('Resent: ' if resent else 'Review and sign: ') + display_label(data['kind']),
         f"{data['pilot_name']} has requested your {display_label(data['kind'])} {record}.\n\n"
         f'Review and sign on your own device: {url}\n\n'
+        f'If any details are incorrect, request a correction from the pilot: {correction_url}\n\n'
         'This private link expires in 24 hours. Do not forward it. No account is required. '
         'Review all details and sign only if you performed the stated training/check and are authorized to certify it.',
-        settings.DEFAULT_FROM_EMAIL, [data['instructor_email']], fail_silently=False)
+        settings.DEFAULT_FROM_EMAIL, [data['instructor_email']], fail_silently=False,html_message=html)
     if sent != 1:
         raise ValidationError('Invitation could not be emailed. Please try again.')
 
@@ -111,9 +137,9 @@ def resend_invitation(user, invitation, build_url):
     if row.revoked_at or row.consumed_at:
         raise ValidationError('This invitation is no longer available.')
     now=timezone.now()
-    if now-(row.last_sent_at or row.created_at)<timedelta(seconds=60):
+    if not invitation_limits_disabled() and now-(row.last_sent_at or row.created_at)<timedelta(seconds=60):
         raise ValidationError('Wait one minute before resending.')
-    if row.send_count>=5:
+    if not invitation_limits_disabled() and row.send_count>=5:
         raise ValidationError('Maximum five emails per invitation. Create a new request if needed.')
     review=invitation_form(row,details_only=True)
     if not review.is_valid():

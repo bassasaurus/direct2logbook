@@ -1,0 +1,9 @@
+<section class="card site-page-card"><div class="card-body">
+<h4>{{ endorsement_title }}</h4><p>{{ body }}</p>
+<p>{{ document.instructor_name }} · Certificate {{ document.instructor_certificate }}</p>
+{% if correction_request %}<h5>Correction Requested</h5><p>{{ correction_request.reason }}</p><p>{% if correction_request.resolved_at %}The pilot has sent a revised invitation. Use the newest email to review and sign.{% else %}The pilot will receive your request. Review the corrected details and sign using the new invitation they send.{% endif %}</p>
+{% else %}
+<p>Check that the details are correct.{% if signed %} This signed record is locked. The pilot must invalidate it before creating a replacement.{% else %} Requesting a correction cancels the current signing invitation.{% endif %}</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">Request Correction from Pilot</button></form>
+{% endif %}
+</div></section>
