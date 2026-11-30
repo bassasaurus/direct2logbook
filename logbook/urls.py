@@ -23,7 +23,10 @@ def trigger_error(request):
     division_by_zero = 1 / 0
 
 
+from operations.views import background_health
+
 urlpatterns = [
+    path('health/background/', background_health, name='background_health'),
     path('sentry-debug/', trigger_error),
 
     path('', include('profile.urls')),
