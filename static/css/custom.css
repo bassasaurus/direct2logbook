@@ -960,7 +960,8 @@ form fieldset.required-choice-empty { border-color: var(--bs-danger, #dc3545) !i
 
 /* Expired records are white, with a dark background for legibility in either theme. */
 table.table tr.endorsement-expired { --bs-table-bg: #495057; --bs-table-color: #fff; --bs-table-hover-bg: #495057; --bs-table-hover-color: #fff; }
-table.table tr.endorsement-expired td, table.table tr.endorsement-expired span { color: #fff !important; }
+html[data-bs-theme] table.table tr.endorsement-expired > td { background-color: #495057 !important; color: #fff !important; }
+table.table tr.endorsement-expired span { color: #fff !important; }
 table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a, table.table tr.endorsement-rescinded span { color: var(--bs-danger, #dc3545) !important; }
 
 /* Invalid controls use borders, without Bootstrap's validation warning icon. */
