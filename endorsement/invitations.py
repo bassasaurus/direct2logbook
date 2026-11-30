@@ -36,6 +36,13 @@ def send_invitation(user, form, build_url):
             if draft.get('_details_digest') != details_digest(form):
                 raise ValidationError('This invitation was already used for different details. Start a new request.')
             return existing
+        editing = getattr(form, 'editing_invitation', None)
+        if editing:
+            editing = EndorsementInvitation.objects.select_for_update().get(pk=editing.pk, user=user)
+            if editing.consumed_at or editing.endorsement_id:
+                raise ValidationError('This endorsement has already been signed. Preserve it and create a signed replacement.')
+            if editing.revoked_at:
+                raise ValidationError('This signing request is no longer editable. Start a new request.')
         recent = EndorsementInvitation.objects.filter(user=user, created_at__gt=now-timedelta(hours=1))
         if not invitation_limits_disabled():
             if recent.count()>=5:
@@ -67,6 +74,10 @@ def send_invitation(user, form, build_url):
             requests.filter(endorsement=form.original).update(resolved_at=now)
         if getattr(form, 'correction_request', None):
             requests.filter(pk=form.correction_request.pk).update(resolved_at=now)
+        if editing:
+            editing.revoked_at = now
+            editing.save(update_fields=['revoked_at'])
+            requests.filter(invitation=editing).update(resolved_at=now)
         email_invitation(data, token, build_url)
         return row
 

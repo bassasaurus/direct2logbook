@@ -5,13 +5,13 @@
     <thead><tr><th>Completed</th><th>{% if is_lessons %}Lesson{% else %}Endorsement{% endif %}</th><th>Instructor</th><th>Aircraft</th><th>Flight Index</th><th>Copy</th></tr></thead>
     <tbody>
     {% for row in endorsements %}{% with item=row.endorsement %}
-      <tr data-endorsement-id="{{ item.pk }}" data-endorsement-state="{{ row.status }}"{% if row.status == 'expired' %} class="endorsement-expired"{% elif row.status == 'rescinded' %} class="endorsement-rescinded"{% endif %}>
+      <tr data-endorsement-id="{{ item.pk }}" data-endorsement-state="{{ row.status }}"{% if row.status == 'expired' or row.status == 'invalidated' %} class="endorsement-expired"{% elif row.status == 'rescinded' %} class="endorsement-rescinded"{% endif %}>
         <td>{{ item.completed_date|date:'M j, Y' }}</td>
-        <td>{% if row.status == 'expired' %}<span>{{ item.get_kind_display }} · Expired</span>{% else %}<a{% if row.status == 'rescinded' %} class="text-danger"{% endif %} href="{% url 'endorsement_detail' item.pk %}">{{ item.get_kind_display }}</a>{% if row.status == 'rescinded' %}<span class="text-danger"> · VOID - Rescinded</span>{% endif %}{% endif %}{% if item.invalidation and row.status != 'rescinded' %}<span class="text-danger"> · Invalidated</span>{% endif %}{% if item.replacement %}<span class="small text-muted"> · Replaced</span>{% endif %}</td>
+        <td>{% if row.status == 'expired' or row.status == 'invalidated' %}<span>{{ item.get_kind_display }} · {% if row.status == 'invalidated' %}Invalidated{% else %}Expired{% endif %}</span>{% else %}<a{% if row.status == 'rescinded' %} class="text-danger"{% endif %} href="{% url 'endorsement_detail' item.pk %}">{{ item.get_kind_display }}</a>{% if row.status == 'rescinded' %}<span class="text-danger"> · VOID - Rescinded</span>{% endif %}{% endif %}{% if item.replacement %}<span class="small text-muted"> · Replaced</span>{% endif %}</td>
         <td>{{ row.document.instructor_name }}</td>
         <td>{{ row.document.aircraft_model|default:'—' }}</td>
-        <td>{% if row.status == 'expired' %}{{ row.flight_reference|default:'—' }}{% elif item.flight_id %}<a href="{% url 'flight_detail' item.flight_id %}">{{ row.flight_reference }}</a>{% elif item.flight_index %}{{ row.flight_reference }} <span class="small text-muted">(entry removed)</span>{% else %}—{% endif %}</td>
-        <td>{% if row.status == 'expired' %}<span aria-disabled="true">—</span>{% else %}<a href="{% url 'endorsement_pdf' item.pk %}">PDF</a>{% endif %}</td>
+        <td>{% if row.status == 'expired' or row.status == 'invalidated' %}{{ row.flight_reference|default:'—' }}{% elif item.flight_id %}<a href="{% url 'flight_detail' item.flight_id %}">{{ row.flight_reference }}</a>{% elif item.flight_index %}{{ row.flight_reference }} <span class="small text-muted">(entry removed)</span>{% else %}—{% endif %}</td>
+        <td>{% if row.status == 'expired' or row.status == 'invalidated' %}<span aria-disabled="true">—</span>{% else %}<a href="{% url 'endorsement_pdf' item.pk %}">PDF</a>{% endif %}</td>
       </tr>
     {% endwith %}{% endfor %}
     </tbody>

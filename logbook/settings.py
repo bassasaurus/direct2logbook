@@ -485,3 +485,6 @@ CELERY_BEAT_SCHEDULE = {**globals().get('CELERY_BEAT_SCHEDULE', {}),
     'lesson-invalidation-warnings': {'task': 'signature.tasks.deliver_lesson_invalidation_warnings', 'schedule': 60.0},
     'retry-endorsement-delivery': {'task': 'signature.tasks.retry_pending_endorsements', 'schedule': 600.0},
 }
+
+# Existing production log/lock directory; restored local databases cannot run maintenance.
+APP_TASK_LOG_DIR = config('APP_TASK_LOG_DIR', default='/home/blakepowell/logs')

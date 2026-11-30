@@ -143,3 +143,25 @@ class ReplacementWorkflowTests(SigningFixtures):
         self.assertContains(response, 'The replacement must reference this signed record.')
         self.assertEqual(EndorsementInvitation.objects.filter(consumed_at__isnull=True).count(), 0)
         self.assertEqual(Endorsement.objects.count(), 1)
+
+
+    def test_replacement_notice_identifies_faa_date_and_student(self):
+        original = self.original()
+        url = reverse('endorsement_correct', args=[original.pk])
+        self.client.post(url, {'reason': 'Correct instructor certificate'})
+        response = self.client.get(url)
+        self.assertContains(response, original.reference_label)
+        self.assertNotContains(response, f'>Endorsement {original.pk}</a>. The original')
+
+
+    def test_invalidated_record_is_watermarked_and_muted_in_list(self):
+        original = self.original()
+        self.client.post(reverse('endorsement_invalidate', args=[original.pk]), {'reason': 'Incorrect details'})
+        detail = self.client.get(reverse('endorsement_detail', args=[original.pk]))
+        self.assertContains(detail, 'class="endorsement-watermark"')
+        self.assertContains(detail, '>INVALID</span>')
+        listing = self.client.get(reverse('training'))
+        self.assertContains(listing, 'data-endorsement-state="invalidated" class="endorsement-expired"')
+        self.assertNotContains(listing, f'href="{reverse("endorsement_pdf", args=[original.pk])}"')
+        state = self.client.get(reverse('endorsement_status'), {'id': original.pk}).json()
+        self.assertEqual(state['endorsements'][0]['state'], 'invalidated')

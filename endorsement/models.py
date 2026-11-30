@@ -29,6 +29,13 @@ class Endorsement(models.Model):
         from .catalog import display_label
         return display_label(self.kind)
 
+    @property
+    def reference_label(self):
+        from .catalog import faa_designator
+        from logbook.date_formats import display_date
+        document = self.signed_data['document']
+        return f"{faa_designator(self.kind)} {display_date(self.completed_date)} {document['pilot_name']}"
+
     def save(self, *args, **kwargs):
         if self.pk:
             from django.core.exceptions import ValidationError

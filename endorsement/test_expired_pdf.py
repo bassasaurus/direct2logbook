@@ -99,3 +99,16 @@ class ExpiredEndorsementPDFTests(SimpleTestCase):
             self.assertEqual(pdf.pages[0].height,306)
             for page in pdf.pages:
                 self.assertEqual(''.join(char['text'] for char in page.chars if char['size']>40),'VOID')
+
+
+    def test_invalidated_overrides_expired_and_preserves_the_signed_payload(self):
+        from django.utils import timezone
+        for source in ('manual', 'flight_change'):
+            item = sample_endorsement()
+            original = deepcopy(item.signed_data)
+            item.invalidation = SimpleNamespace(source=source, reason='Sample correction', created_at=timezone.now())
+            with self.subTest(source=source), pdfplumber.open(BytesIO(self.render(item))) as pdf:
+                for page in pdf.pages:
+                    watermark = [char for char in page.chars if char['size'] > 40]
+                    self.assertEqual(''.join(char['text'] for char in watermark), 'INVALID')
+            self.assertEqual(item.signed_data, original)
