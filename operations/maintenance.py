@@ -12,6 +12,11 @@ class Job:
     max_runtime: int = 900
 
     @property
+    def queue(self):
+        # The alert checker must still execute if the maintenance worker is down.
+        return 'celery' if self.command == 'check_background_jobs' else 'maintenance'
+
+    @property
     def task(self):
         return f'operations.maintenance.{self.command}'
 

@@ -3,7 +3,9 @@
 Django Admin → Periodic Tasks owns timing and enabled/disabled state. Exactly one
 Supervisor `celery-beat` process publishes tasks. A separate single-concurrency
 `celery-maintenance` worker consumes only the `maintenance` queue; the existing
-worker remains available for user requests. The installer requires at least 300 MiB
+worker remains available for user requests. The lightweight background-job alert
+checker deliberately uses that original queue, so a dead maintenance worker can
+still trigger an app-managed email alert. The installer requires at least 300 MiB
 available RAM before initially adding these services. Production reported 459 MiB
 available on November 29; no server resize or billing change is made. Task history and service
 heartbeats are under Operations in Admin.

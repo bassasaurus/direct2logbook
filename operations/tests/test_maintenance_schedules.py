@@ -31,7 +31,7 @@ class CronReviewTests(SimpleTestCase):
 
     def test_refuses_partial_changed_unknown_or_duplicate_inventory(self):
         current = original_cron()
-        for modified in [current.replace('*/5', '*/10', 1),
+        for modified in ['CRON_TZ=America/Chicago\n' + current, current.replace('*/5', '*/10', 1),
                          current + JOBS[0].cron_line + '\n',
                          current + '1 * * * * cd /home/blakepowell/app && python manage.py unknown\n',
                          current.replace(JOBS[0].cron_line, '')]:
@@ -46,7 +46,7 @@ class MaintenanceExecutionTests(SimpleTestCase):
             task = TASKS[job.command]
             self.assertEqual(task.name, job.task)
             self.assertFalse(task.acks_late)
-            self.assertEqual(task.queue, 'maintenance')
+            self.assertEqual(task.queue, job.queue)
             self.assertEqual(task.time_limit, job.max_runtime + 60)
 
     @override_settings(LOCAL_RESTORE_MODE=True)
@@ -102,7 +102,7 @@ class CutoverTests(TestCase):
             row = PeriodicTask.objects.get(name=job.name)
             self.assertFalse(row.enabled)
             self.assertEqual(row.task, job.task)
-            self.assertEqual(row.queue, 'maintenance')
+            self.assertEqual(row.queue, job.queue)
             cron = row.crontab
             self.assertEqual(' '.join([cron.minute, cron.hour, cron.day_of_month, cron.month_of_year, cron.day_of_week]), job.cron)
             self.assertEqual(str(cron.timezone), 'UTC')
@@ -192,3 +192,10 @@ class CutoverTests(TestCase):
             with self.assertRaisesMessage(CommandError, 'Cron preserved'):
                 Command().verify_maintenance_queue()
         self.assertEqual(self.cron, original_cron())
+
+
+    def test_alert_checker_uses_the_independent_user_worker_queue(self):
+        monitor = next(job for job in JOBS if job.command == 'check_background_jobs')
+        self.assertEqual(monitor.queue, 'celery')
+        self.assertEqual(PeriodicTask.objects.get(name=monitor.name).queue, 'celery')
+        self.assertTrue(all(job.queue == 'maintenance' for job in JOBS if job != monitor))

@@ -11,6 +11,8 @@ def without_app_cron(current):
     expected = {' '.join(job.cron_line.split()): job.command for job in JOBS}
     for line in current.splitlines():
         normalized = ' '.join(line.split())
+        if normalized.startswith(('CRON_TZ=', 'TZ=')):
+            raise CommandError('Cron timezone override requires review before migration.')
         if normalized in expected:
             command = expected[normalized]
             if command in found:

@@ -72,8 +72,9 @@ class Command(BaseCommand):
         rows = list(PeriodicTask.objects.filter(name__in=[job.name for job in JOBS]))
         if {(row.name, row.task) for row in rows} != {(job.name, job.task) for job in JOBS}:
             raise CommandError('Install the reviewed app schedules first.')
-        if any(row.queue != 'maintenance' for row in rows):
-            raise CommandError('Maintenance schedules must use the isolated maintenance queue.')
+        queues = {job.name: job.queue for job in JOBS}
+        if any(row.queue != queues[row.name] for row in rows):
+            raise CommandError('App schedules must use their reviewed worker queues.')
         if current == original and any(row.enabled for row in rows):
             raise CommandError('Maintenance schedules are already enabled alongside cron. Stop Beat and review.')
         if not apply:

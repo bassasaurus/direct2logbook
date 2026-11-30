@@ -6,6 +6,10 @@ app=/home/blakepowell/app
 python=/home/blakepowell/venv312/bin/python
 cd "$app"
 [[ $(git symbolic-ref --short HEAD) == master ]] || { echo 'Deploy master first.'; exit 1; }
+zone=$(timedatectl show --property=Timezone --value)
+case "$zone" in UTC|Etc/UTC|Etc/GMT) ;; *)
+  echo 'Reviewed cron timing assumes UTC. Review the server timezone before migration.'; exit 1 ;;
+esac
 # Refuse embedded/other schedulers: stop and separately reconfigure them after review.
 if grep -HE '^command=.*(celery.*[[:space:]]beat([[:space:]]|$)|[[:space:]](-B|--beat)([[:space:]]|$))' \
     /etc/supervisor/conf.d/*.conf | grep -v '/d2l-beat.conf:'; then

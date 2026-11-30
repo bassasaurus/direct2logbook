@@ -38,7 +38,7 @@ class Command(BaseCommand):
                 minute=minute, hour=hour, day_of_month=day, month_of_year=month,
                 day_of_week=weekday, timezone='UTC')
             row, created = PeriodicTask.objects.get_or_create(name=job.name, defaults={
-                'task': job.task, 'crontab': cron, 'enabled': False, 'queue': 'maintenance',
+                'task': job.task, 'crontab': cron, 'enabled': False, 'queue': job.queue,
                 'expire_seconds': 300, 'description': 'Migrated production cron; activate with migrate_app_cron.'})
             if row.task != job.task:
                 raise CommandError('A maintenance schedule name belongs to another task.')
