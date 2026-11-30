@@ -3,7 +3,7 @@ from decimal import ROUND_HALF_UP
 from xml.sax.saxutils import escape
 import logging
 from flights.models import Flight, Total, Stat, Regs, Power, Weight, AircraftAttributeTotal
-from signature.models import Signature
+from profile.models import Profile
 from urllib.parse import urlparse, unquote
 from decimal import Decimal
 import datetime
@@ -183,11 +183,11 @@ def _static_image_reader(static_path: str):
 
 
 def _derive_storage_key_from_signature(sig):
-    """Derive storage key from Signature instance regardless of field type."""
-    sig_name = getattr(sig.signature, 'name', None)
+    """Read a legacy storage key from the Profile signature, when applicable."""
+    sig_name = getattr(getattr(sig, 'signature', None), 'name', None)
     if sig_name:
         return sig_name
-    field = getattr(sig, 'signature', None)
+    field = getattr(sig, 'rendered_signature', None)
     if isinstance(field, str) and field.startswith(('http://', 'https://')):
         parsed = urlparse(field)
         key = unquote(parsed.path.lstrip('/'))
@@ -218,8 +218,8 @@ def _build_pdf(user):
     story = []
 
     # try:
-    #     if Signature.objects.filter(user=user).exists():
-    #         sig = Signature.objects.get(user=user)
+    #     if Profile.objects.filter(user=user).exists():
+    #         sig = Profile.objects.get(user=user)
     #         raw = getattr(sig, 'signature', None)
     #         sig_key_dbg = _derive_storage_key_from_signature(sig)
     #         logger.info(
@@ -259,8 +259,8 @@ def _build_pdf(user):
         # Draw signature from storage if exists (use storage name, not URL)
         try:
             logger.debug("PDF sig: checking signature for user=%s", user.pk)
-            if Signature.objects.filter(user=user).exists():
-                sig = Signature.objects.get(user=user)
+            if Profile.objects.filter(user=user).exists():
+                sig = Profile.objects.get(user=user)
                 raw = sig.rendered_signature
                 if raw and isinstance(raw, str) and raw.startswith('data:image'):
                     import base64
@@ -874,8 +874,8 @@ def celery_debug_probe(user_pk):
     details = {"env": info, "user": user_pk}
     try:
         user = User.objects.get(pk=user_pk)
-        if Signature.objects.filter(user=user).exists():
-            sig = Signature.objects.get(user=user)
+        if Profile.objects.filter(user=user).exists():
+            sig = Profile.objects.get(user=user)
             key = _derive_storage_key_from_signature(sig)
             details["sig_key"] = key
             if key:

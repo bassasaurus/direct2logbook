@@ -4,7 +4,7 @@ from io import BytesIO
 from django.test import SimpleTestCase
 from PIL import Image
 
-from signature.forms import SignatureForm
+from profile.signature_forms import SignatureForm
 
 
 class SignatureFormTest(SimpleTestCase):

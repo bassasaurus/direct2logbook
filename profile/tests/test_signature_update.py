@@ -4,7 +4,8 @@ from PIL import Image
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from signature.models import Signature
+from profile.models import Profile
+from profile.tests.signature_fixtures import save_signature
 
 TEST_SIGNATURE_KEY = "c2lnbmF0dXJlLXRlc3Qta2V5LW9ubHktMzItYnl0ZXM="
 
@@ -21,8 +22,8 @@ class SignatureUpdateTests(TestCase):
         self.user = get_user_model().objects.create_user('signature-web-owner')
         self.other = get_user_model().objects.create_user('signature-web-other')
         self.user.profile.free_access = True; self.user.profile.save()
-        self.signature = Signature.objects.create(user=self.user, signature=image('black'))
-        self.foreign = Signature.objects.create(user=self.other, signature=image('white'))
+        self.signature = save_signature(self.user, image('black'))
+        self.foreign = save_signature(self.other, image('white'))
         self.client.force_login(self.user)
 
     def test_profile_update_link_opens_own_existing_signature_editor(self):
@@ -45,7 +46,7 @@ class SignatureUpdateTests(TestCase):
         self.assertEqual(self.signature.rendered_signature, replacement)
         self.assertEqual(self.signature.user_id, self.user.pk)
         self.assertEqual(self.foreign.rendered_signature, image('white'))
-        self.assertEqual(Signature.objects.filter(user=self.user).count(), 1)
+        self.assertEqual(Profile.objects.filter(user=self.user).count(), 1)
 
     def test_invalid_or_anonymous_updates_do_not_change_signature(self):
         response = self.client.post(reverse('signature_update'), {'signature': ''})
@@ -55,3 +56,13 @@ class SignatureUpdateTests(TestCase):
         self.assertEqual(self.signature.rendered_signature, image('black'))
         self.client.logout()
         self.assertEqual(self.client.post(reverse('signature_update'), {'signature': image('red')}).status_code, 302)
+
+    def test_removing_signature_keeps_profile_account_and_other_users_signature(self):
+        original_pk = self.user.profile.pk
+        response = self.client.post(reverse('signature_delete', args=[original_pk]), {'post':'yes'})
+        self.assertEqual(response.status_code,302)
+        saved = Profile.objects.get(pk=original_pk)
+        self.assertEqual(saved.user_id,self.user.pk)
+        self.assertEqual(saved.encrypted_signature,'')
+        self.foreign.refresh_from_db()
+        self.assertEqual(self.foreign.rendered_signature,image('white'))

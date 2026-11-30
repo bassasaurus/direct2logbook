@@ -2,7 +2,7 @@ from django.test import SimpleTestCase
 from django.urls import resolve, reverse
 
 from pdf_output.views import PDFView
-from signature.views import SignatureCreateView, SignatureDeleteView
+from profile.signature_views import SignatureCreateView, SignatureDeleteView
 
 
 class TestPDFOutputURLs(SimpleTestCase):

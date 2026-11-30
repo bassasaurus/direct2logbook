@@ -12,7 +12,6 @@ from home.currency import medical_expiry_date
 from home.reminders import medical_expiration_alert
 from profile.models import Profile
 from profile.billing import cancellation_scheduled, billing_period_expired
-from signature.models import Signature
 from api.mobile_signature import signature_revision
 
 
@@ -54,8 +53,7 @@ def snapshot(user):
         status = 'Expiring soon'
     else:
         status = 'Active'
-    signature = Signature.objects.filter(user=user).first()
-    signature_image = signature.rendered_signature if signature else None
+    signature_image = profile.rendered_signature
     due_date = medical_expiry_date(profile)
     medical_status = medical_expiration_alert(due_date)
     return {

@@ -111,7 +111,7 @@ INSTALLED_APPS = [
     'pdf_output',
     'csv_app',
     'registry_lookup',
-    'signature',
+    'endorsement.apps.EndorsementConfig',
     'signature_pad',
 
     'rest_framework',

@@ -29,7 +29,7 @@ from csv_app.models import CSVImportBatch
 from flights.models import Aircraft, Flight, TailNumber, Approach, Holding, Imported
 from payments.models import BillingProvisioning
 from profile.models import Reminder
-from signature.models import Signature
+from profile.tests.signature_fixtures import save_signature
 from pdf_output.models import PDFRequest
 
 
@@ -81,7 +81,7 @@ class UserDeletionTests(TestCase):
             flight_object=self.flight, approach_type='ILS', number=1)
         self.holding = Holding.objects.create(flight_object=self.flight, hold=True)
         Imported.objects.create(user=self.user, aircraft_type=self.aircraft, total_time=2)
-        Signature.objects.create(user=self.user, signature='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII=')
+        save_signature(user=self.user, image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII=')
         Reminder.objects.create(user=self.user, title='BFR',
                                 kind=Reminder.Kind.EXPIRATION, due_date=date(2027, 1, 1))
         PDFRequest.objects.create(user=self.user, task_id='pdf-deletion')

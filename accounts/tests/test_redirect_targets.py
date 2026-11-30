@@ -15,7 +15,7 @@ from accounts import views as account_views
 from profile import views as profile_views
 from payments.checkout import create_session
 from flights import views as flight_views
-from signature import views as signature_views
+from profile import signature_views
 
 
 class RedirectTargetTests(SimpleTestCase):

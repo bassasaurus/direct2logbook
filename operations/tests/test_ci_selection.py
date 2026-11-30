@@ -14,6 +14,11 @@ from deploy.ci_checks import (
 
 
 class CISelectionTests(SimpleTestCase):
+    def test_profile_changes_cover_reusable_signature_integrations(self):
+        labels = select_tests(['profile/models.py'])['labels']
+        for label in ('api.tests.test_mobile_signature','endorsement.tests','pdf_output.tests.test_pdf_rendering_security'):
+            self.assertIn(label,labels)
+
     def test_documentation_and_empty_diffs_have_explicit_nonempty_baseline(self):
         for paths in ([], ['docs/CI_CD.md'], ['README.md', '.gitignore']):
             with self.subTest(paths=paths):
@@ -22,8 +27,8 @@ class CISelectionTests(SimpleTestCase):
                 self.assertEqual(set(plan['labels']), BASELINE)
 
     def test_signing_code_selects_its_app_and_related_signature_flows(self):
-        labels = select_tests(['signature/endorsement_views.py'])['labels']
-        self.assertIn('signature', labels)
+        labels = select_tests(['endorsement/endorsement_views.py'])['labels']
+        self.assertIn('endorsement', labels)
         self.assertIn('api.tests.test_mobile_signature', labels)
         self.assertIn('profile.tests.test_signature_update', labels)
         self.assertNotIn('csv_app', labels)
@@ -49,7 +54,7 @@ class CISelectionTests(SimpleTestCase):
         for path in ('static/css/custom.css', 'static/js/signature_strokes.js', 'templates/base.html'):
             with self.subTest(path=path):
                 labels = select_tests([path])['labels']
-                self.assertIn('signature.test_live_signoffs', labels)
+                self.assertIn('endorsement.test_live_signoffs', labels)
                 self.assertIn('home.tests.test_iacra_layout', labels)
                 self.assertFalse(set(labels) & APPS)
 
@@ -60,14 +65,14 @@ class CISelectionTests(SimpleTestCase):
                 labels = select_tests([path])['labels']
                 self.assertIn('api.tests.test_mobile_sync', labels)
                 self.assertIn('csv_app.tests.test_atomic_import', labels)
-                self.assertIn('signature.test_signing_security', labels)
+                self.assertIn('endorsement.test_signing_security', labels)
                 self.assertIn('home.tests.test_passenger_currency', labels)
 
     def test_changed_test_modules_are_run_directly_and_deleted_tests_do_not_break_selection(self):
-        labels = select_tests(['signature/test_month_fields.py', 'signature/test_removed.py'])['labels']
-        self.assertIn('signature.test_month_fields', labels)
-        self.assertNotIn('signature.test_removed', labels)
-        self.assertNotIn('signature', labels)
+        labels = select_tests(['endorsement/test_month_fields.py', 'endorsement/test_removed.py'])['labels']
+        self.assertIn('endorsement.test_month_fields', labels)
+        self.assertNotIn('endorsement.test_removed', labels)
+        self.assertNotIn('endorsement', labels)
 
     def test_every_app_and_template_rule_resolves_to_existing_test_labels(self):
         for app in APPS:
@@ -85,8 +90,8 @@ class CISelectionTests(SimpleTestCase):
                 select_tests([])
 
     def test_full_app_labels_remove_duplicate_child_modules(self):
-        self.assertEqual(compact_labels(['signature', 'signature.test_training', 'signature', 'api.tests.test_mobile_sync']),
-                         ['signature', 'api.tests.test_mobile_sync'])
+        self.assertEqual(compact_labels(['endorsement', 'endorsement.test_training', 'endorsement', 'api.tests.test_mobile_sync']),
+                         ['endorsement', 'api.tests.test_mobile_sync'])
 
     def test_master_and_reusable_runs_always_use_the_full_suite_without_a_pr_diff(self):
         with patch('deploy.ci_checks.changed_paths', side_effect=AssertionError('No PR diff expected')):
@@ -104,7 +109,7 @@ class CISelectionTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             run_tests({'mode': 'targeted', 'labels': []}, runner)
         with self.assertRaises(ValueError):
-            run_tests({'mode': 'full', 'labels': ['signature']}, runner)
+            run_tests({'mode': 'full', 'labels': ['endorsement']}, runner)
         runner.assert_not_called()
 
     def test_runner_passes_explicit_labels_for_prs_and_no_labels_for_master(self):

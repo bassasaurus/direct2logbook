@@ -8,16 +8,16 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from flights.models import Flight
-from signature.models import Endorsement
-from signature.endorsements import EndorsementForm, sign_endorsement, capture_request_digest
-from signature.endorsement_pdf import endorsement_pdf, endorsement_pdf_filename
-from signature.tasks import queue_endorsement_delivery
+from endorsement.models import Endorsement
+from endorsement.endorsements import EndorsementForm, sign_endorsement, capture_request_digest
+from endorsement.endorsement_pdf import endorsement_pdf, endorsement_pdf_filename
+from endorsement.tasks import queue_endorsement_delivery
 
 
 def snapshot(item):
     payload = item.signed_data
     invalidation = getattr(item, 'invalidation', None)
-    from signature.rendering import render_signature
+    from endorsement.rendering import render_signature
     return {'id': item.pk, 'submission_id': str(item.submission_id), 'flight_index': item.flight_index,
             'flight_reference': payload.get('flight_reference'), 'flight_id': item.flight_id, 'kind': item.kind, 'kind_label':item.get_kind_display(), 'completed_date': item.completed_date.isoformat(),
             'supersedes_id': item.supersedes_id, 'replaced_by_id': Endorsement.objects.filter(supersedes=item).values_list('pk', flat=True).first(),
@@ -35,7 +35,7 @@ class MobileEndorsementsView(APIView):
     def get(self, request, flight_id):
         flight = get_object_or_404(Flight, pk=flight_id, user=request.user)
         items = Endorsement.objects.filter(user=request.user, flight=flight).prefetch_related('deliveries')
-        from signature.models import EndorsementInvitation
+        from endorsement.models import EndorsementInvitation
         from django.utils import timezone
         invitations = EndorsementInvitation.objects.filter(user=request.user, flight=flight,
             consumed_at__isnull=True, revoked_at__isnull=True, expires_at__gt=timezone.now())
@@ -75,9 +75,9 @@ class MobileTrainingEndorsementsView(MobileEndorsementsView):
         from django.core.paginator import Paginator
         items = Endorsement.objects.filter(user=request.user).exclude(kind='LES').prefetch_related('deliveries').order_by('-completed_date', '-pk')
         page = Paginator(items, 50).get_page(request.GET.get('page'))
-        from signature.models import EndorsementInvitation
-        from signature.encryption import decrypt_payload
-        from signature.catalog import CATALOG,short_label
+        from endorsement.models import EndorsementInvitation
+        from endorsement.encryption import decrypt_payload
+        from endorsement.catalog import CATALOG,short_label
         from django.utils import timezone
         pending = EndorsementInvitation.objects.filter(user=request.user,consumed_at__isnull=True,revoked_at__isnull=True,expires_at__gt=timezone.now()).order_by('-created_at')
         invitations = []
@@ -119,7 +119,7 @@ class MobileEndorsementInvitationView(APIView):
         form = EndorsementForm(request.data, flight=flight, user=request.user, details_only=True, origin='flight' if flight else 'training')
         if not form.is_valid():
             return Response({'errors': form.errors.get_json_data()}, status=400)
-        from signature.invitations import send_invitation
+        from endorsement.invitations import send_invitation
         try:
             row = send_invitation(request.user, form, request.build_absolute_uri)
         except ValidationError as error:
@@ -134,12 +134,12 @@ class MobileEndorsementCatalogView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        from signature.catalog_api import catalog_response
+        from endorsement.catalog_api import catalog_response
         flight = get_object_or_404(Flight,pk=request.GET['flight_id'],user=request.user) if request.GET.get('flight_id') else None
         return Response(catalog_response(request.user, flight))
 
     def post(self, request):
-        from signature.catalog_api import preview_response
+        from endorsement.catalog_api import preview_response
         if not isinstance(request.data, dict):
             return Response({'detail':'Supply endorsement details.'}, status=400)
         flight = get_object_or_404(Flight,pk=request.data['origin_flight_id'],user=request.user) if request.data.get('origin_flight_id') else None
@@ -150,8 +150,8 @@ class MobileEndorsementCatalogView(APIView):
 class MobileEndorsementInvitationResendView(APIView):
     permission_classes=[IsAuthenticated]
     def post(self,request,pk):
-        from signature.models import EndorsementInvitation
-        from signature.invitations import resend_invitation
+        from endorsement.models import EndorsementInvitation
+        from endorsement.invitations import resend_invitation
         row=get_object_or_404(EndorsementInvitation,pk=pk,user=request.user)
         try:
             resend_invitation(request.user,row,request.build_absolute_uri)

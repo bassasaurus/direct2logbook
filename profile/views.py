@@ -16,7 +16,6 @@ from django.views import View
 from django.http import JsonResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
-from signature.models import Signature
 import base64
 
 
@@ -97,10 +96,7 @@ class ProfileView(LoginRequiredMixin, TemplateView):
         context['checkout_request'] = signing.dumps(
             {'user': user.pk, 'nonce': uuid.uuid4().hex}, salt=SALT)
 
-        try:
-            signature = Signature.objects.get(user=user)
-        except:
-            signature = None
+        signature = profile if profile.encrypted_signature else None
 
         context['signature'] = signature
         context['profile'] = profile

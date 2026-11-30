@@ -10,7 +10,7 @@ function setup(state, hidden=false) {
   const row={dataset:{endorsementId:'10',endorsementState:'signed'}};
   const updated={childNodes:['new red row']};
   const region={dataset:{endorsementStatusUrl:'/training/endorsements/status/'}, querySelectorAll:()=>[row],replaceChildren:(...nodes)=>region.replaced=nodes};
-  const document={hidden, querySelector:()=>region, addEventListener:(name,fn)=>{events[name]=fn;if(name==='DOMContentLoaded')fn();}};
+  const document={hidden, querySelector:()=>region, querySelectorAll:()=>[region], addEventListener:(name,fn)=>{events[name]=fn;if(name==='DOMContentLoaded')fn();}};
   vm.runInNewContext(code,{document,navigator:{onLine:true},window:{location:{href:'https://example.test/training/',origin:'https://example.test'},addEventListener:(name,fn)=>events[name]=fn},URL,AbortController,
     setTimeout:(fn,delay)=>{timers.push({fn,delay});return timers.length;},clearTimeout(){},
     DOMParser:class{parseFromString(){return {querySelector:()=>updated};}},

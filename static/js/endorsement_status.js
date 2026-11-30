@@ -1,7 +1,6 @@
 /* Keep later rescission/expiry changes visible after the signing card is gone. */
 document.addEventListener('DOMContentLoaded', () => {
-  const region = document.querySelector('[data-endorsement-status-url]');
-  if (!region) return;
+  for (const region of document.querySelectorAll('[data-endorsement-status-url]')) {
   let timer, busy = false, stopped = false, controller;
   async function poll() {
     clearTimeout(timer);
@@ -22,7 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!rows.some(row => states.get(row.dataset.endorsementId) !== row.dataset.endorsementState)) return;
       const html = await fetch(window.location.href, {credentials:'same-origin', cache:'no-store', signal:controller.signal});
       if (!html.ok) return;
-      const updated = new DOMParser().parseFromString(await html.text(), 'text/html').querySelector('[data-signoff-records]');
+      const updated = new DOMParser().parseFromString(await html.text(), 'text/html').querySelector(region.id ? `#${region.id}` : '[data-signoff-records]');
       if (updated) region.replaceChildren(...updated.childNodes);
     } catch { /* Retry silently; leave the existing list usable. */ }
     finally { clearTimeout(timeout); busy = false; if (!stopped && !document.hidden) timer = setTimeout(poll, 5000); }
@@ -32,4 +31,5 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('pageshow', event => { if (event.persisted) { stopped = false; poll(); } });
   window.addEventListener('pagehide', () => { stopped = true; clearTimeout(timer); controller?.abort(); });
   poll();
+  }
 });

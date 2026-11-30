@@ -15,9 +15,9 @@ def render_sample(first_name, last_name, capture=None, signature=None):
     with ExitStack() as stack:
         for model in ('Total', 'Stat', 'Regs', 'Power', 'Weight', 'AircraftAttributeTotal'):
             stack.enter_context(patch('pdf_output.pdf_generate_task.' + model + '.objects.filter', return_value=[]))
-        signatures = stack.enter_context(patch('pdf_output.pdf_generate_task.Signature.objects.filter'))
+        signatures = stack.enter_context(patch('pdf_output.pdf_generate_task.Profile.objects.filter'))
         signatures.return_value.exists.return_value = signature is not None
-        stack.enter_context(patch('pdf_output.pdf_generate_task.Signature.objects.get',
+        stack.enter_context(patch('pdf_output.pdf_generate_task.Profile.objects.get',
                                   return_value=SimpleNamespace(signature=signature, rendered_signature=signature)))
         flights = stack.enter_context(patch('pdf_output.pdf_generate_task.Flight.objects.filter'))
         rows = []

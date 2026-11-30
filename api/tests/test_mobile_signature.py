@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APITestCase
 from api.mobile_signature import signature_revision
-from signature.models import Signature
+from profile.models import Profile
 
 TEST_SIGNATURE_KEY = "c2lnbmF0dXJlLXRlc3Qta2V5LW9ubHktMzItYnl0ZXM="
 
@@ -21,7 +21,7 @@ class MobileSignatureTests(APITestCase):
 
     def test_authentication_required(self):
         self.assertIn(self.client.put(self.url, self.payload, format='json').status_code, (401, 403))
-        self.assertFalse(Signature.objects.exists())
+        self.assertFalse(Profile.objects.exclude(encrypted_signature='').exists())
 
     def test_creates_png_visible_in_profile_and_retries_safely(self):
         self.client.force_authenticate(self.user)
@@ -33,8 +33,8 @@ class MobileSignatureTests(APITestCase):
         self.assertIsNotNone(image.getbbox())
         self.assertEqual(self.client.get('/api/mobile/profile/').data['signature'], raw)
         self.assertEqual(self.client.put(self.url, self.payload, format='json').status_code, 200)
-        self.assertEqual(Signature.objects.filter(user=self.user).count(), 1)
-        self.assertFalse(Signature.objects.filter(user=self.other).exists())
+        self.assertEqual(Profile.objects.filter(user=self.user).count(), 1)
+        self.assertFalse(Profile.objects.filter(user=self.other).exclude(encrypted_signature='').exists())
 
     def test_replaces_existing_and_rejects_stale_revision(self):
         self.client.force_authenticate(self.user)
@@ -44,14 +44,14 @@ class MobileSignatureTests(APITestCase):
         self.assertEqual(second.status_code, 200)
         self.assertNotEqual(first['signature'], second.data['signature'])
         self.assertEqual(self.client.put(self.url, self.payload, format='json').status_code, 409)
-        self.assertEqual(Signature.objects.get(user=self.user).rendered_signature, second.data['signature'])
+        self.assertEqual(Profile.objects.get(user=self.user).rendered_signature, second.data['signature'])
 
     def test_invalid_input_preserves_signature(self):
         self.client.force_authenticate(self.user)
         self.client.put(self.url, self.payload, format='json')
-        before = Signature.objects.get(user=self.user).rendered_signature
+        before = Profile.objects.get(user=self.user).rendered_signature
         for strokes in ([], [[[.5, .5]]], [[[0, 0], [2, 1]]], [[[0, 0, 0]]], [[[0, 0]]] * 201):
             response = self.client.put(self.url, {**self.payload, 'strokes': strokes}, format='json')
             self.assertEqual(response.status_code, 400, response.data)
         self.assertEqual(self.client.put(self.url, {**self.payload, 'user': self.other.pk}, format='json').status_code, 400)
-        self.assertEqual(Signature.objects.get(user=self.user).rendered_signature, before)
+        self.assertEqual(Profile.objects.get(user=self.user).rendered_signature, before)

@@ -52,3 +52,11 @@ test('signing captures and explains the local time zone before submission',()=>{
  assert.equal(state.form.elements.signing_timezone.value,'America/Chicago');
  assert.match(state.zoneNote.textContent,/midnight.*America\/Chicago/);
 });
+
+test('lesson signing confirms saving without promising emailed copies',async()=>{
+ const state=signing([response({signed:true})]);
+ state.form.dataset.recordKind='LES';valid(state);
+ await state.events.submit(submit());
+ assert.match(state.form.confirmation[1].textContent,/lesson record is saved/);
+ assert.doesNotMatch(state.form.confirmation[1].textContent,/email/i);
+});
