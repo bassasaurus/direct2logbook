@@ -107,3 +107,11 @@ class TailnumberSyncTests(APITestCase):
 
     def test_session_advertises_offline_tailnumber_support(self):
         self.assertTrue(self.client.get('/api/mobile/session/').data['tailnumber_sync'])
+
+    def test_pruned_receipt_blocks_old_create_without_repeating_the_write(self):
+        self.assertEqual(self.send().status_code, 200)
+        MobileSyncReceipt.objects.update(response=None)
+        response = self.send()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data['code'], 'sync_receipt_expired')
+        self.assertEqual(TailNumber.objects.filter(user=self.user).count(), 1)

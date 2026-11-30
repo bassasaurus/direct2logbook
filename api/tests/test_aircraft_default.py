@@ -89,3 +89,13 @@ class DefaultAircraftSyncTests(APITestCase):
     def test_empty_baseline_matches_offline_initial_selection(self):
         self.assertEqual(self.client.get(self.path).data['revision'],
                          'dfa61a1cc9252b9445b3f8bf6e6f4bf89acbfafba3266a146d8cf1f67fe62d3b')
+
+    def test_pruned_receipt_cannot_reapply_an_old_default(self):
+        request = self.operation('C172')
+        self.assertEqual(self.client.post(self.path, request, format='json').status_code, 200)
+        self.assertEqual(self.client.post(self.path, self.operation('A320'), format='json').status_code, 200)
+        MobileSyncReceipt.objects.filter(operation_id=request['operation_id']).update(response=None)
+        response = self.client.post(self.path, request, format='json')
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data['code'], 'sync_receipt_expired')
+        self.assertTrue(Aircraft.objects.get(pk=self.second.pk).is_default)

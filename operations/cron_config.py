@@ -23,6 +23,10 @@ def monitored_crontab(current):
             raise CommandError('Unreviewed application cron entry; nothing changed.')
         else:
             result.append(line)
-    if found != {job.command for job in JOBS}:
-        raise CommandError('Expected all 12 reviewed cron jobs; nothing changed.')
+    required = {job.command for job in JOBS if not job.install_if_missing}
+    if not required.issubset(found):
+        raise CommandError('Expected all existing reviewed cron jobs; nothing changed.')
+    for job in JOBS:
+        if job.install_if_missing and job.command not in found:
+            result.append(job.monitored_cron_line)
     return '\n'.join(result).rstrip() + '\n'

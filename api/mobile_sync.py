@@ -10,6 +10,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.views import APIView
 
 from api.models import MobileSyncReceipt
+from api.sync_receipts import replay_receipt
 from api.revisions import flight_revision
 from api.serializers import FlightSerializer
 from flights.models import Approach, Flight
@@ -21,6 +22,8 @@ class OperationSerializer(serializers.Serializer):
     flight_id = serializers.IntegerField(min_value=1, required=False)
     base_revision = serializers.CharField(max_length=64, required=False)
     data = serializers.DictField(required=False)
+    review_duplicates = serializers.BooleanField(required=False)
+    duplicate_review_token = serializers.CharField(required=False, allow_blank=True, max_length=2048)
 
     def validate(self, attrs):
         if attrs['action'] != 'create' and not all(key in attrs for key in ('flight_id', 'base_revision')):
@@ -35,7 +38,7 @@ class MobileSessionView(APIView):
 
     def get(self, request):
         return Response({'account_id': request.user.pk, 'sync_protocol': 1, 'aircraft_sync': True,
-                         'tailnumber_sync': True, 'route_airport_validation': True, 'default_aircraft_sync': True, 'simulator_devices': True, 'flight_operating_rules': True})
+                         'tailnumber_sync': True, 'route_airport_validation': True, 'default_aircraft_sync': True, 'simulator_devices': True, 'flight_operating_rules': True, 'duplicate_review': True})
 
 
 class MobileFlightSyncView(APIView):
@@ -54,9 +57,7 @@ class MobileFlightSyncView(APIView):
             user=request.user, operation_id=values['operation_id'],
         ).first()
         if previous:
-            if previous.request_hash != fingerprint:
-                return Response({'code': 'operation_reused', 'detail': 'Operation ID already used with different data.'}, status=409)
-            return Response(previous.response)
+            return replay_receipt(previous, fingerprint)
 
         flight = None
         if values['action'] != 'create':
@@ -82,6 +83,12 @@ class MobileFlightSyncView(APIView):
                 ]
             serializer = FlightSerializer(flight, data=data, context={'request': request})
             serializer.is_valid(raise_exception=True)
+            if flight is None and values.get('review_duplicates'):
+                from api.duplicate_review import review_duplicates
+                review = review_duplicates(request.user, serializer.validated_data,
+                                           values.get('duplicate_review_token'), request)
+                if review is not None:
+                    return review
             if flight is not None:
                 Approach.objects.filter(flight_object=flight).delete()
             flight = serializer.save(user=request.user)

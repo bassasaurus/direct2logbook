@@ -7,6 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from api.models import MobileSyncReceipt
+from api.sync_receipts import replay_receipt
 from api.serializers import TailNumberSerializer
 
 
@@ -30,9 +31,7 @@ class MobileTailnumberSyncView(APIView):
         get_user_model().objects.select_for_update().get(pk=request.user.pk)
         previous = MobileSyncReceipt.objects.filter(user=request.user, operation_id=values['operation_id']).first()
         if previous:
-            if previous.request_hash != fingerprint:
-                return Response({'detail': 'Operation ID already used for different data.'}, status=409)
-            return Response(previous.response)
+            return replay_receipt(previous, fingerprint)
         data = {key: value for key, value in values['data'].items()
                 if key in ('registration', 'aircraft', 'is_91', 'is_135', 'is_121', 'is_125', 'is_137')}
         registration = data.get('registration')
