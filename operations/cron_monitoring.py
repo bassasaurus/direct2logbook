@@ -10,6 +10,7 @@ from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import DatabaseError
+from django.db.models import OuterRef, Subquery
 from django.utils import timezone
 
 from .maintenance import JOB_BY_NAME
@@ -102,6 +103,16 @@ def job_status(row, now=None):
 
 def prune_history(now=None):
     before = (now or timezone.now())-timedelta(days=30)
+    meaningful = CronJobRun.objects.filter(job_id=OuterRef('pk'), state__in=['SUCCESS', 'FAILED', 'INTERRUPTED'])
+    successful = CronJobRun.objects.filter(job_id=OuterRef('pk'), state='SUCCESS')
+    outcomes = CronJob.objects.annotate(
+        latest_outcome=Subquery(meaningful.values('pk')[:1]),
+        latest_success=Subquery(successful.values('pk')[:1]),
+    ).values_list('latest_outcome', 'latest_success')
+    keep = {pk for pair in outcomes for pk in pair if pk is not None}
     for model in (CronJobRun, TaskExecution):
-        ids = list(model.objects.filter(finished_at__lt=before).order_by('finished_at').values_list('pk', flat=True)[:1000])
+        expired = model.objects.filter(finished_at__lt=before)
+        if model is CronJobRun:
+            expired = expired.exclude(pk__in=keep)
+        ids = list(expired.order_by('finished_at').values_list('pk', flat=True)[:1000])
         model.objects.filter(pk__in=ids).delete()
