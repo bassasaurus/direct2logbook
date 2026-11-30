@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from endorsement.encryption import encrypt_payload
 from endorsement.endorsements import digest
-from endorsement.models import Endorsement, EndorsementDelivery, EndorsementInvalidation, EndorsementInvitation, EndorsementTestingSettings
+from endorsement.models import Endorsement, EndorsementDelivery, EndorsementInvalidation, EndorsementInvitation, EndorsementTestingSettings, InstructorTestResult, InstructorTestResultEvent
 from endorsement.tasks import deliver_endorsement
 
 
@@ -30,6 +30,8 @@ class EndorsementAdminDeletionTests(TestCase):
 
     def test_enabled_superuser_sees_confirmation_and_deletes_related_records(self):
         item=self.endorsement()
+        result=InstructorTestResult.objects.create(endorsement=item,outcome='passed',test_date=item.completed_date)
+        InstructorTestResultEvent.objects.create(record=result,outcome='passed',test_date=item.completed_date)
         EndorsementDelivery.objects.create(endorsement=item,recipient='pilot')
         EndorsementInvalidation.objects.create(endorsement=item,actor_id=self.user.pk,reason='Test record')
         EndorsementInvitation.objects.create(user=self.user,endorsement=item,submission_id=uuid.uuid4(),
@@ -47,18 +49,25 @@ class EndorsementAdminDeletionTests(TestCase):
         self.assertEqual(self.client.post(delete,{'post':'yes'}).status_code,302)
         self.assertFalse(Endorsement.objects.exists())
         self.assertFalse(EndorsementDelivery.objects.exists())
+        self.assertFalse(InstructorTestResult.objects.exists())
+        self.assertFalse(InstructorTestResultEvent.objects.exists())
         self.assertFalse(EndorsementInvalidation.objects.exists())
         self.assertIsNone(EndorsementInvitation.objects.get().endorsement_id)
         self.assertFalse(Reminder.objects.filter(pk=reminder.pk).exists())
 
     def test_bulk_deletion_requires_confirmation_and_removes_selected_only(self):
         first=self.endorsement();second=self.endorsement();keep=self.endorsement()
+        for item in (first,second,keep):
+            result=InstructorTestResult.objects.create(endorsement=item)
+            InstructorTestResultEvent.objects.create(record=result,outcome='pending')
         url=reverse('admin:signature_endorsement_changelist')
         data={'action':'delete_selected','_selected_action':[first.pk,second.pk]}
         self.assertContains(self.client.post(url,data),'Are you sure')
         self.assertEqual(Endorsement.objects.count(),3)
         self.assertEqual(self.client.post(url,{**data,'post':'yes'}).status_code,302)
         self.assertEqual(list(Endorsement.objects.values_list('pk',flat=True)),[keep.pk])
+        self.assertEqual(list(InstructorTestResult.objects.values_list('endorsement_id',flat=True)),[keep.pk])
+        self.assertEqual(InstructorTestResultEvent.objects.count(),1)
 
     def test_disabling_switch_blocks_individual_and_bulk_deletion(self):
         self.toggle.allow_endorsement_deletion=False
@@ -86,7 +95,7 @@ class EndorsementAdminDeletionTests(TestCase):
         item=self.endorsement()
         self.assertEqual(self.client.post(reverse('admin:signature_endorsement_change',args=[item.pk]),{'kind':'IPC'}).status_code,403)
         request=RequestFactory().get('/admin/');request.user=self.user
-        for model in (EndorsementDelivery,EndorsementInvalidation,EndorsementInvitation):
+        for model in (EndorsementDelivery,EndorsementInvalidation,EndorsementInvitation,InstructorTestResult,InstructorTestResultEvent):
             self.assertFalse(admin.site._registry[model].has_delete_permission(request))
         item.refresh_from_db();self.assertEqual(item.kind,'BFR')
 
