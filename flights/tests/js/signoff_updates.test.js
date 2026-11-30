@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 const code = fs.readFileSync(path.join(__dirname, '../../../static/js/signoff_updates.js'), 'utf8');
 const flush = () => new Promise(resolve => setImmediate(resolve));
-function setup(responses = [], recordRefresh = false, recordFailures = 0) {
+function setup(responses = [], recordRefresh = false, recordFailures = 0, target = '[data-signoff-records]') {
   const timers = new Map(), events = {}, calls = [];
   let nextTimer = 1;
   const status = {textContent: 'Awaiting Instructor Signature', classList: {add(value) {status.color = value;}}};
@@ -13,9 +13,9 @@ function setup(responses = [], recordRefresh = false, recordFailures = 0) {
   const card = {dataset: {signoffCard: '12'}, remove(){this.removed=true;}, animate(frames,options){this.animation=options;return {finished:Promise.resolve()};}, querySelector(selector) {
     return selector === '[data-signoff-status]' ? status : selector === '[data-signoff-pending-actions]' ? actions : link;
   }};
-  const region = {dataset: {signoffUpdates: '/training/invitations/status/'}, querySelectorAll: () => [card]};
+  const region = {dataset: {signoffUpdates: '/training/invitations/status/', signoffRecordsTarget:target}, querySelectorAll: () => [card]};
   const records = {replaceChildren(...nodes) {this.nodes=nodes;}};
-  const document = {hidden: false, querySelector: selector => selector==='[data-signoff-records]' ? (recordRefresh ? records : null) : region, addEventListener(name, callback) {
+  const document = {hidden: false, querySelectorAll: () => [region], querySelector: selector => selector===target ? (recordRefresh ? records : null) : region, addEventListener(name, callback) {
     if (name === 'DOMContentLoaded') callback(); else events[name] = callback;
   }};
   const navigator = {onLine: true};
@@ -81,4 +81,12 @@ test('a failed list update keeps the signed link available and retries before re
   const state=setup([{state:'signed',url:'/endorsements/42/'},{state:'signed',url:'/endorsements/42/'}],true,1);
   await flush();assert.equal(state.card.removed,undefined);assert.equal(state.link.hidden,false);
   state.fire(5000);await flush();assert.equal(state.card.removed,true);assert.equal(state.timers.size,0);
+});
+
+test('CFI signing refreshes its own record region rather than the pilot list', async () => {
+  const state=setup([{state:'signed',url:'/endorsements/42/'}],true,0,'#cfi-records');
+  await flush();
+  assert.equal(state.status.textContent,'Signed');
+  assert.deepEqual(state.records.nodes,['signed row']);
+  assert.equal(state.card.removed,true);
 });

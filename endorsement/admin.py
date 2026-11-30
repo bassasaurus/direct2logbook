@@ -10,8 +10,8 @@ from .models import EndorsementLifecycle, EndorsementRescissionChallenge, Endors
 
 @admin.register(Endorsement)
 class EndorsementAdmin(ReadOnlyRecordAdmin):
-    list_display = ('id', 'user', 'kind', 'completed_date', 'flight_index', 'created_at')
-    list_filter = ('kind', 'completed_date')
+    list_display = ('id', 'user', 'kind', 'completed_date', 'issuing_instructor', 'flight_index', 'created_at')
+    list_filter = ('kind', 'completed_date', 'issuing_instructor')
     search_fields = ('user__username', 'user__email', 'fingerprint')
 
     def has_delete_permission(self, request, obj=None):
@@ -31,7 +31,7 @@ class EndorsementAdmin(ReadOnlyRecordAdmin):
             # Delete the endorsement's dependent test records in the same
             # confirmed operation; their individual Admin views stay read-only.
             permissions.difference_update(model._meta.verbose_name for model in
-                                          (EndorsementDelivery, EndorsementInvalidation, EndorsementInvalidationDelivery, EndorsementCorrectionRequest, EndorsementLifecycle, EndorsementRescissionChallenge))
+                                          (EndorsementDelivery, EndorsementInvalidation, EndorsementInvalidationDelivery, EndorsementCorrectionRequest, EndorsementLifecycle, EndorsementRescissionChallenge, InstructorTestResult, InstructorTestResultEvent))
         return deleted, counts, permissions, protected
 
     def delete_model(self, request, obj):
@@ -127,3 +127,17 @@ class EndorsementRescissionChallengeAdmin(ReadOnlyRecordAdmin):
 @admin.register(EndorsementLifecycle)
 class EndorsementLifecycleAdmin(ReadOnlyRecordAdmin):
     list_display=('endorsement','expires_on','signing_timezone','expires_at','notified_at','attempts')
+
+
+from .models import InstructorTestResult, InstructorTestResultEvent
+
+
+@admin.register(InstructorTestResult)
+class InstructorTestResultAdmin(ReadOnlyRecordAdmin):
+    list_display = ('endorsement', 'outcome', 'test_date', 'updated_at')
+    list_filter = ('outcome',)
+
+
+@admin.register(InstructorTestResultEvent)
+class InstructorTestResultEventAdmin(ReadOnlyRecordAdmin):
+    list_display = ('record', 'outcome', 'test_date', 'recorded_at')

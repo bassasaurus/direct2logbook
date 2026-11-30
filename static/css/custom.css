@@ -985,3 +985,23 @@ table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a,
   font-weight: 700; transform: rotate(-35deg); pointer-events: none;
   user-select: none; z-index: 1;
 }
+
+/* Consistent registration columns on Aircraft and Aircraft Detail. */
+.aircraft-tailnumber-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .125rem .375rem;
+}
+@media (min-width: 768px) {
+  .aircraft-tailnumber-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+@media (min-width: 992px) {
+  .aircraft-tailnumber-grid { grid-template-columns: repeat(15, minmax(0, 1fr)); }
+}
+.aircraft-tailnumber-grid > a {
+  min-width: 0;
+  padding: .125rem 0;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  text-align: left;
+}

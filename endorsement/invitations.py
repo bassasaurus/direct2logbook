@@ -23,7 +23,11 @@ def invitation_limits_disabled():
                 and getattr(settings,'LOCAL_ENDORSEMENT_DISABLE_INVITATION_LIMITS',False))
 
 
-def send_invitation(user, form, build_url):
+def send_invitation(user, form, build_url, *, signing_method='email'):
+    if signing_method not in ('email', 'account'):
+        raise ValidationError('Choose a signing method.')
+    if signing_method == 'account':
+        require_account_signer(user, form)
     now = timezone.now()
     with transaction.atomic():
         get_user_model().objects.select_for_update().get(pk=user.pk)
@@ -33,6 +37,8 @@ def send_invitation(user, form, build_url):
                 raise ValidationError('This invitation expired or was cancelled. Start a new request.')
             draft = decrypt_payload(existing.encrypted_data, user.pk)['invitation']
             from .verification import details_digest
+            if draft.get('_signing_method', 'email') != signing_method:
+                raise ValidationError('This request already uses a different signing method. Edit it to change methods.')
             if draft.get('_details_digest') != details_digest(form):
                 raise ValidationError('This invitation was already used for different details. Start a new request.')
             return existing
@@ -58,13 +64,16 @@ def send_invitation(user, form, build_url):
         data = json.loads(json.dumps(data, cls=DjangoJSONEncoder))
         data['flight_index'] = form.selected_flight.pk if form.selected_flight else None
         from .verification import details_digest
+        data['_signing_method'] = signing_method
         data['_entry_point'] = 'flight' if form.selected_flight else 'training'
         data['_details_digest'] = details_digest(form)
         data['_flight_snapshot'] = flight_snapshot(form.selected_flight)
         token = secrets.token_urlsafe(32)
-        row = EndorsementInvitation.objects.create(user=user, flight=form.selected_flight, submission_id=form.cleaned_data['submission_id'],
+        row = EndorsementInvitation.objects.create(user=user, flight=form.selected_flight,
+            issuing_instructor=bool(form.cleaned_data.get('issuing_instructor')), submission_id=form.cleaned_data['submission_id'],
             token_digest=token_digest(token), encrypted_data=encrypt_payload({'invitation': data}, user.pk),
-            expires_at=now+timedelta(hours=24), last_sent_at=now)
+            expires_at=now+timedelta(hours=24), last_sent_at=now if signing_method == 'email' else None,
+            send_count=1 if signing_method == 'email' else 0)
         if getattr(form, 'original', None):
             from .custody import invalidate_signed_record
             invalidate_signed_record(user, form.original, form.cleaned_data['correction_reason'])
@@ -78,7 +87,8 @@ def send_invitation(user, form, build_url):
             editing.revoked_at = now
             editing.save(update_fields=['revoked_at'])
             requests.filter(invitation=editing).update(resolved_at=now)
-        email_invitation(data, token, build_url)
+        if signing_method == 'email':
+            email_invitation(data, token, build_url)
         return row
 
 
@@ -150,6 +160,8 @@ def email_invitation(data, token, build_url, *, resent=False):
 
 @transaction.atomic
 def resend_invitation(user, invitation, build_url):
+    if invitation.account_signing:
+        raise ValidationError('Use Sign Here, or Edit to choose Mobile Device.')
     get_user_model().objects.select_for_update().get(pk=user.pk)
     row = EndorsementInvitation.objects.select_for_update().get(pk=invitation.pk,user=user)
     if row.revoked_at or row.consumed_at:
@@ -171,3 +183,8 @@ def resend_invitation(user, invitation, build_url):
     row.expires_at=now+timedelta(hours=24)
     row.save(update_fields=['token_digest','last_sent_at','send_count','expires_at'])
     return row
+
+
+def require_account_signer(user, form):
+    if not user.is_authenticated or not user.profile.cfi_features_enabled or not form.cleaned_data.get('issuing_instructor') or form.cleaned_data.get('instructor_email', '').casefold() != user.email.casefold():
+        raise ValidationError('Sign Here is available only for your own instructor endorsements with Instructor Features enabled.')

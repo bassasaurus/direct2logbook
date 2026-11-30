@@ -381,7 +381,7 @@ class Flight(models.Model):
 
     device_type = models.CharField(max_length=3, choices=DeviceType.choices, blank=True, default='')
     training_program = models.CharField(max_length=3, blank=True, default='',
-        choices=[('', 'Not specified'), ('141', 'Part 141'), ('142', 'Part 142')])
+        choices=[('', 'Not specified'), ('121', 'Part 121'), ('141', 'Part 141'), ('142', 'Part 142')])
     device_id = models.CharField(max_length=100, blank=True, default='', verbose_name='Device ID')
     atd_type = models.CharField(max_length=4, blank=True, default='', choices=[('BATD', 'BATD'), ('AATD', 'AATD')])
     instrument_credit_eligible = models.BooleanField(default=False)
@@ -430,7 +430,7 @@ class Flight(models.Model):
             models.CheckConstraint(condition=models.Q(night_full_stop_count__isnull=True) | models.Q(night_full_stop_count=0) | (models.Q(landings_night__isnull=False, night__isnull=False, night__gt=0, night_full_stop_count__lte=models.F('landings_night'))), name='flight_night_full_stops_valid'),
             models.CheckConstraint(condition=models.Q(simulator=True, simulator__isnull=False) | ~models.Q(route__regex=r'^\s*$'), name='flight_route_nonempty'),
             models.CheckConstraint(condition=models.Q(simulator=True, simulator__isnull=False) | models.Q(registration__isnull=False), name='flight_registration_required'),
-            models.CheckConstraint(condition=models.Q(training_program__in=['', '141', '142']), name='flight_training_program_valid'),
+            models.CheckConstraint(condition=models.Q(training_program__in=['', '121', '141', '142']), name='flight_training_program_valid'),
             models.CheckConstraint(condition=models.Q(training_program='') | models.Q(simulator=True, simulator__isnull=False), name='flight_training_program_sim_only'),
             models.CheckConstraint(condition=models.Q(device_type__in=['', 'FFS', 'FTD', 'ATD']), name='flight_device_type_valid'),
             models.CheckConstraint(condition=models.Q(launch_method__in=['', 'AEROTOW', 'GROUND', 'SELF']), name='flight_launch_method_valid'),

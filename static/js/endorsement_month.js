@@ -60,7 +60,11 @@ window.setupEndorsementMonth = input => {
   container.addEventListener('keydown', event => { if (event.key === 'Escape') { close(); trigger.focus(); } });
   document.addEventListener('click', event => { if (!container.contains(event.target)) close(); });
   const required = input.required; input.type = 'hidden'; input.required = false;
-  input.after(container); input.monthPicker = {trigger, year, grid};
+  input.after(container); input.monthPicker = {trigger, year, grid, setValue(value) {
+    const match = /^(\d{4})-(\d{2})/.exec(value || '');
+    selected = match ? `${match[1]}-${match[2]}` : '';
+    input.value = selected; year.value = match ? match[1] : today.getFullYear(); render();
+  }};
   window.setEndorsementMonthRequired(input, required); render();
 };
 window.setEndorsementMonthRequired = (input, required) => {
@@ -69,5 +73,5 @@ window.setEndorsementMonthRequired = (input, required) => {
 };
 document.addEventListener('DOMContentLoaded', () => {
   const input = document.getElementById('id_instructor_end_date');
-  if (input) window.setupEndorsementMonth(input);
+  if (input && !input.closest('[data-instructor-date-from-settings]')) window.setupEndorsementMonth(input);
 });

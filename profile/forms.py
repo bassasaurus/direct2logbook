@@ -34,6 +34,7 @@ class CertificatesForm(forms.ModelForm):
             'student_pilot_certificate', 'sport_pilot_certificate', 'recreational_pilot_certificate',
             'private_pilot_certificate', 'commercial_pilot_certificate', 'atp_certificate',
             'flight_instructor_certificate', 'instrument_instructor', 'multi_engine_instructor',
+            'ground_instructor', 'advanced_ground_instructor', 'flight_engineer',
         )
         labels = {
             'student_pilot_certificate': 'Student Pilot',
@@ -45,6 +46,9 @@ class CertificatesForm(forms.ModelForm):
             'flight_instructor_certificate': 'Flight Instructor',
             'instrument_instructor': 'Instrument Instructor',
             'multi_engine_instructor': 'Multi-Engine Instructor',
+            'ground_instructor': 'Ground Instructor',
+            'advanced_ground_instructor': 'Advanced Ground Instructor',
+            'flight_engineer': 'Flight Engineer',
         }
 
     def __init__(self, *args, **kwargs):
@@ -56,6 +60,8 @@ class CertificatesForm(forms.ModelForm):
         cleaned = super().clean()
         if cleaned.get('instrument_instructor') or cleaned.get('multi_engine_instructor'):
             cleaned['flight_instructor_certificate'] = True
+        if cleaned.get('advanced_ground_instructor'):
+            cleaned['ground_instructor'] = True
         return cleaned
 
 
@@ -84,3 +90,45 @@ class DefaultsForm(forms.Form):
         if cleaned.get('default_pic') and cleaned.get('default_sic'):
             self.add_error('default_sic', 'Choose PIC or SIC.')
         return cleaned
+
+
+class CfiFeaturesForm(forms.ModelForm):
+    from endorsement.month_fields import MonthEndDateField
+    instructor_end_date = MonthEndDateField(required=False, label='Expiration / Recent Experience Month')
+    class Meta:
+        model = Profile
+        fields = ('cfi_features_enabled', 'instructor_kind', 'instructor_certificate_number', 'instructor_date_type', 'instructor_end_date')
+        labels = {'cfi_features_enabled': 'Enable Instructor Features', 'instructor_certificate_number':'Certificate Number', 'instructor_kind':'Instructor Type'}
+        widgets = {'instructor_date_type':forms.Select(attrs={'class':'form-select'}), 'instructor_kind':forms.Select(attrs={'class':'form-select'}), 'cfi_features_enabled': forms.CheckboxInput(attrs={'class':'form-check-input'}),
+                   'instructor_certificate_number': forms.TextInput(attrs={'class':'form-control', 'placeholder':'Certificate Number', 'autocomplete':'off'})}
+
+
+    def __init__(self, *args, **kwargs):
+        if args and args[0] is not None and 'instructor_kind' not in args[0]:
+            data = args[0].copy()
+            data['instructor_kind'] = kwargs['instance'].instructor_kind
+            args = (data, *args[1:])
+        if args and args[0] is not None and 'instructor_date_type' not in args[0]:
+            data = args[0].copy(); data['instructor_date_type'] = kwargs['instance'].instructor_date_type
+            args = (data, *args[1:])
+        if args and args[0] is not None and 'instructor_end_date' not in args[0]:
+            data = args[0].copy(); data['instructor_end_date'] = kwargs['instance'].instructor_end_date
+            args = (data, *args[1:])
+        super().__init__(*args, **kwargs)
+        self.fields['instructor_end_date'].widget.attrs.update({'class':'form-control','placeholder':'Month/Year'})
+
+    def clean_instructor_end_date(self):
+        import calendar
+        value = self.cleaned_data.get('instructor_end_date')
+        return value.replace(day=calendar.monthrange(value.year, value.month)[1]) if value else None
+
+    def clean_instructor_certificate_number(self):
+        from .certificate_numbers import instructor_certificate_number
+        return instructor_certificate_number(self.cleaned_data.get('instructor_certificate_number'),
+            flight_instructor=self.cleaned_data.get('instructor_kind', 'flight_instructor') != 'ground_instructor')
+
+    def clean(self):
+        data = super().clean()
+        if data.get('cfi_features_enabled') and not data.get('instructor_certificate_number') and 'instructor_certificate_number' not in self.errors:
+            self.add_error('instructor_certificate_number', 'Enter Certificate Number.')
+        return data

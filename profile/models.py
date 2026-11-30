@@ -28,9 +28,17 @@ class Profile(models.Model):
     private_pilot_certificate = models.BooleanField(default=False)
     commercial_pilot_certificate = models.BooleanField(default=False)
     atp_certificate = models.BooleanField(default=False)
+    cfi_features_enabled = models.BooleanField(default=False)
+    instructor_kind = models.CharField(max_length=20, default='flight_instructor', choices=[('flight_instructor', 'Flight Instructor'), ('ground_instructor', 'Ground Instructor')])
+    instructor_date_type = models.CharField(max_length=4, choices=[('RE', 'Recent Experience'), ('Exp.', 'Certificate Expiration')], default='RE')
+    instructor_end_date = models.DateField(null=True, blank=True)
+    instructor_certificate_number = models.CharField(max_length=40, blank=True, default='')
     flight_instructor_certificate = models.BooleanField(default=False)
     instrument_instructor = models.BooleanField(default=False)
     multi_engine_instructor = models.BooleanField(default=False)
+    ground_instructor = models.BooleanField(default=False)
+    advanced_ground_instructor = models.BooleanField(default=False)
+    flight_engineer = models.BooleanField(default=False)
 
     medical_issue_date = models.DateField(default=date.today)
     first_class = models.BooleanField(default=False)
@@ -58,6 +66,9 @@ class Profile(models.Model):
         constraints = [models.CheckConstraint(
             condition=models.Q(flight_instructor_certificate=True) | models.Q(instrument_instructor=False, multi_engine_instructor=False),
             name='profile_instructor_ratings_require_cfi',
+        ), models.CheckConstraint(
+            condition=models.Q(ground_instructor=True) | models.Q(advanced_ground_instructor=False),
+            name='profile_advanced_ground_requires_ground',
         )]
 
     def set_signature_strokes(self, strokes, aspect_ratio=3):

@@ -6,14 +6,15 @@ const path = require('node:path');
 const code = fs.readFileSync(path.join(__dirname,'../../../static/js/instructor_sign.js'),'utf8');
 function signing(responses=[]) {
  const events={},calls=[],navigations=[],dispatched=[];
+ const reviewNote={hidden:false};
  const button={disabled:false,textContent:'Sign & Save Endorsement'},feedback={hidden:true},zoneNote={textContent:''};
  const form={replaceChildren:(...nodes)=>{form.confirmation=nodes;},setAttribute(){},dataset:{signatureValid:'false'},elements:{consent:{checked:false},strokes:{value:''},signed_at:{value:''},signing_timezone:{value:''}},
  querySelector:selector=>selector==='[data-signing-error]'?feedback:selector==='[data-signing-timezone]'?zoneNote:button,
  addEventListener:(name,fn)=>events[name]=fn,dispatchEvent:event=>dispatched.push(event.type)};
- const document={createElement:()=>({focus(){}}),querySelector:()=>form,addEventListener:(name,fn)=>fn()};
+ const document={createElement:()=>({focus(){}}),querySelector:selector=>selector==='[data-signing-review-note]'?reviewNote:form,addEventListener:(name,fn)=>fn()};
  const fetch=async(url,options)=>{calls.push(options);const response=responses.shift();if(response instanceof Error)throw response;return response;};
  vm.runInNewContext(code,{document,Date,Intl:{DateTimeFormat:()=>({resolvedOptions:()=>({timeZone:'America/Chicago'})})},fetch,FormData:class {},Event:class {constructor(type){this.type=type;}},window:{location:{href:'https://example.test/training/sign/private/',replace:url=>navigations.push(url)}}});
- return {form,events,button,feedback,calls,navigations,dispatched,zoneNote};
+ return {reviewNote,form,events,button,feedback,calls,navigations,dispatched,zoneNote};
 }
 const response=(data,ok=true)=>({ok,json:async()=>data});
 const submit=()=>({preventDefault(){}});
@@ -59,4 +60,11 @@ test('lesson signing confirms saving without promising emailed copies',async()=>
  await state.events.submit(submit());
  assert.match(state.form.confirmation[1].textContent,/lesson record is saved/);
  assert.doesNotMatch(state.form.confirmation[1].textContent,/email/i);
+});
+
+test('instructor signing redirects to its list and hides the review notice after success',async()=>{
+ const state=signing([response({signed:true,redirect_url:'/training/?tab=cfi'})]);valid(state);
+ await state.events.submit(submit());
+ assert.equal(state.reviewNote.hidden,true);
+ assert.deepEqual(state.navigations,['/training/?tab=cfi']);
 });

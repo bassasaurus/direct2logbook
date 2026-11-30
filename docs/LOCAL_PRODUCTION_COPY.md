@@ -106,7 +106,7 @@ Signed endorsement PDFs are always delivered in the background, including when
 local live email is enabled. The local worker also consumes the isolated
 endorsements queue. Signing saves the record and its pending delivery receipts
 before returning a confirmation; it does not wait for PDF generation or email.
-If the worker is stopped, start it again or use Retry Pending Copies.
+If the worker is stopped, start it again or use Retry Email Delivery.
 
 Stop any existing server on port 8000 before starting this one. The wrapper uses
 `logbook.settings_local_restore`, which forces:

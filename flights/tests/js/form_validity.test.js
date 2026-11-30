@@ -5,12 +5,12 @@ const vm = require('node:vm');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname,'../../../static/js/form_validity.js'),'utf8');
 
-function setup() {
+function setup({savedState=false, errors=false} = {}) {
   const window = new EventTarget(); window.queueMicrotask = queueMicrotask;
   const module = {exports:{}};
   vm.runInNewContext(source,{window,module});
-  const form = new EventTarget(); form.dataset = {};
-  const field = {name:'required',disabled:false,willValidate:true,validity:{valid:false},closest:()=>null};
+  const form = new EventTarget(); form.dataset = savedState ? {saveState:'true', saveErrors:String(errors)} : {};
+  const field = {name:'required',type:'text',value:'original',disabled:false,willValidate:true,validity:{valid:false},closest:()=>null};
   form.elements = [field]; form.elements.namedItem = name => form.elements.find(item => item.name === name);
   const button = {disabled:false,matches:()=>false,name:'action',value:'save'};
   const navigation = {disabled:false,matches:()=>true};
@@ -86,4 +86,32 @@ test('password confirmation must match before enabling submission', () => {
   assert.equal(formIsValid(form),false);
   confirmation.value=password.value;
   assert.equal(formIsValid(form),true);
+});
+
+test('settings show Saved until changed, Save when edited, and Saved again when reverted', async () => {
+  const {form,field,button} = setup({savedState:true});
+  field.validity.valid=true;
+  form.dispatchEvent(new Event('form-validation'));
+  assert.equal(button.textContent,'Saved'); assert.equal(button.disabled,true);
+  field.value='changed'; form.dispatchEvent(new Event('input')); await Promise.resolve();
+  assert.equal(button.textContent,'Save'); assert.equal(button.disabled,false);
+  field.validity.valid=false; form.dispatchEvent(new Event('input')); await Promise.resolve();
+  assert.equal(button.textContent,'Save'); assert.equal(button.disabled,true);
+  field.value='original'; form.dispatchEvent(new Event('change')); await Promise.resolve();
+  assert.equal(button.textContent,'Saved'); assert.equal(button.disabled,true);
+});
+test('settings prevent unchanged submits and display Saving during a valid changed submission', async () => {
+  const {form,field,button,window} = setup({savedState:true}); field.validity.valid=true;
+  const unchanged=new Event('submit',{cancelable:true});form.dispatchEvent(unchanged);
+  assert.equal(unchanged.defaultPrevented,true);
+  field.value='changed';
+  form.dispatchEvent(new Event('submit',{cancelable:true}));await Promise.resolve();
+  assert.equal(button.textContent,'Saving…');assert.equal(button.disabled,true);
+  window.dispatchEvent(new Event('pageshow'));await Promise.resolve();
+  assert.equal(button.textContent,'Save');assert.equal(button.disabled,false);
+});
+test('server-rejected values remain Save rather than being labeled Saved', () => {
+  const {form,field,button} = setup({savedState:true, errors:true});field.validity.valid=true;
+  form.dispatchEvent(new Event('form-validation'));
+  assert.equal(button.textContent,'Save');assert.equal(button.disabled,false);
 });

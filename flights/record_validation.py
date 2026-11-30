@@ -64,8 +64,8 @@ def validate_flight(data, instance):
         errors['registration'] = f'{tail.registration} is assigned to {tail.aircraft.aircraft_type}. Choose a tailnumber for {aircraft.aircraft_type}.'
     device = effective_values(data, instance, ('simulator', 'device_type', 'device_id', 'atd_type',
         'instrument_credit_eligible', 'dual', 'simulated_instrument', 'duration', 'training_program'))
-    if device['training_program'] not in (None, '', '141', '142'):
-        errors['training_program'] = 'Choose Part 141 or Part 142.'
+    if device['training_program'] not in (None, '', '121', '141', '142'):
+        errors['training_program'] = 'Choose Part 121, 141 or 142.'
     if not device['simulator'] and device['training_program']:
         errors['training_program'] = 'Select Sim first.'
     if not device['simulator']:

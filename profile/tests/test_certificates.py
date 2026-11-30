@@ -21,7 +21,8 @@ class CertificateProfileTests(TestCase):
         page = self.client.get(reverse('profile'))
         for text in ('Certificates Held', 'Student Pilot', 'Sport Pilot', 'Recreational Pilot',
                      'Private Pilot', 'Commercial Pilot', 'Airline Transport Pilot (ATP)',
-                     'Flight Instructor', 'Instrument Instructor', 'Multi-Engine Instructor'):
+                     'Flight Instructor', 'Instrument Instructor', 'Multi-Engine Instructor',
+                     'Ground Instructor', 'Advanced Ground Instructor', 'Flight Engineer'):
             self.assertContains(page, text)
         for field in CertificatesForm.Meta.fields:
             self.assertFalse(getattr(self.user.profile, field))
@@ -62,3 +63,23 @@ class CertificateProfileTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.user.profile.refresh_from_db()
         self.assertFalse(self.user.profile.atp_certificate)
+
+    def test_ground_instructor_and_flight_engineer_persist_with_parent_rating(self):
+        response = self.client.post(reverse('profile'), {'advanced_ground_instructor':'on', 'flight_engineer':'on'})
+        self.assertEqual(response.status_code,302)
+        self.user.profile.refresh_from_db()
+        self.assertTrue(self.user.profile.ground_instructor)
+        self.assertTrue(self.user.profile.advanced_ground_instructor)
+        self.assertTrue(self.user.profile.flight_engineer)
+        self.assertFalse(self.user.profile.flight_instructor_certificate)
+        self.other.profile.refresh_from_db()
+        self.assertFalse(self.other.profile.flight_engineer)
+        self.client.post(reverse('profile'), {})
+        self.user.profile.refresh_from_db()
+        self.assertFalse(self.user.profile.ground_instructor)
+        self.assertFalse(self.user.profile.advanced_ground_instructor)
+        self.assertFalse(self.user.profile.flight_engineer)
+
+    def test_database_rejects_advanced_rating_without_ground_instructor(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Profile.objects.filter(pk=self.user.profile.pk).update(advanced_ground_instructor=True)

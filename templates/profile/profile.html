@@ -35,7 +35,6 @@
 </div>
 </section>
 {% include 'profile/subscription.html' %}
-{% include 'profile/defaults_card.html' %}
 <section aria-labelledby="certificates-heading" class="card record-form-card profile-section mx-auto mb-3">
   <div class="card-body">
     <h5 id="certificates-heading">Certificates Held</h5>
@@ -100,6 +99,10 @@
   const ratings = ['instrument_instructor', 'multi_engine_instructor'].map(name => form.elements.namedItem(name));
   ratings.forEach(field => field.addEventListener('change', () => { if (field.checked) instructor.checked = true; }));
   instructor.addEventListener('change', () => { if (!instructor.checked) ratings.forEach(field => { field.checked = false; }); });
+  const ground = form.elements.namedItem('ground_instructor');
+  const advanced = form.elements.namedItem('advanced_ground_instructor');
+  advanced.addEventListener('change', () => { if (advanced.checked) ground.checked = true; });
+  ground.addEventListener('change', () => { if (!ground.checked) advanced.checked = false; });
 })();
   $('#csv').click(function(e) {
     swal({

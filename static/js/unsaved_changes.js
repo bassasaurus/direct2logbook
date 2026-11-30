@@ -47,7 +47,7 @@
     state.form.addEventListener('reset', function () { setTimeout(update, 0); });
     state.form.addEventListener('form-saved', function () {
       state.initial = snapshot(state.form);
-      state.submitting = true;
+      state.submitting = false;
       update();
     });
   });

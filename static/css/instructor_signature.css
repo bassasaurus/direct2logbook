@@ -13,3 +13,12 @@ form[data-instructor-sign] .signature-pad-wrapper {
     height: clamp(7rem, 38svh, 12rem);
   }
 }
+
+form[data-instructor-sign] .signature-pad-container,
+form[data-instructor-sign] .signature-pad-wrapper {
+  background-color: var(--bs-body-bg);
+  border-color: var(--bs-border-color);
+}
+html[data-bs-theme="dark"] form[data-instructor-sign] canvas {
+  filter: invert(1);
+}

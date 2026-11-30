@@ -132,6 +132,10 @@ def field_specs(kind):
         roles = row.get('issuer_roles') or (['flight_instructor','ground_instructor'] if row['issuer']=='authorized_instructor' else [row['issuer']])
         specs += [{'name':'issuer_role', 'label':'Instructor Qualification', 'type':'choice', 'required':True,
                    'initial':roles[0], 'hidden':len(roles)==1, 'choices':[[role,ISSUERS[role]] for role in roles]}]
+    if row.get('group') == 'solo':
+        for spec in specs:
+            if spec['name'] in ('authorization_days', 'weather_limitations') or 'weather' in spec['label'].casefold():
+                spec['placement'] = 'authorization'
     return specs
 
 

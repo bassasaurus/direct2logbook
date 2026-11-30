@@ -4,7 +4,11 @@ from .endorsement_views import instructor_solo_rescission, instructor_solo_resci
 
 from .endorsement_views import endorsement_list, create_endorsement, endorsement_detail, download_endorsement, resend_endorsement, endorsement_audit, revoke_invitation, sign_invitation, preview_endorsement, resend_signing_invitation, invalidate_endorsement, invitation_status, endorsement_status
 
+from .endorsement_views import instructor_test_result, sign_here
+
 urlpatterns = [
+    path('training/invitations/<int:pk>/sign/', sign_here, name='endorsement_sign_here'),
+    path('training/cfi/<int:pk>/result/', instructor_test_result, name='instructor_test_result'),
     path('training/endorsements/status/', endorsement_status, name='endorsement_status'),
     path('training/solo/confirm/<str:token>/',instructor_solo_rescission_confirm,name='instructor_solo_rescission_confirm'),
     path('training/solo/<str:token>/',instructor_solo_rescission,name='instructor_solo_rescission'),

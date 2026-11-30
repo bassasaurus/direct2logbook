@@ -36,18 +36,13 @@
         <div class="d-flex align-items-center gap-3 mb-1">
         <a class="text-dark"
           href="{% url 'aircraft_detail' aircraft.grouper.pk %}">
-            <h4 class="mb-0" data-aircraft-type>{{ aircraft.grouper }}</h4>
+            <h4 class="mb-0" data-aircraft-type data-preserve-case>{{ aircraft.grouper }}</h4>
           </a>
           <span class="text-muted">{{ aircraft.list|length }} Tailnumber{{ aircraft.list|length|pluralize }}</span>
 
         </div>
 
-    <div style="display: inline;">
-      {% for tailnumber in aircraft.list %}
-        <a data-tailnumber
-        href="{% url 'tailnumber_detail' tailnumber.pk %}">{{ tailnumber.registration }}</a>
-      {% endfor %}
-    </div>
+    {% include 'tailnumbers/tailnumber_grid.html' with tailnumbers=aircraft.list %}
     <hr>
   </div>
   {% endfor %}

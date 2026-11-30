@@ -1,0 +1,16 @@
+<form id="cfi-result-{{ item.pk }}" method="post" action="{% url 'instructor_test_result' item.pk %}" data-cfi-result data-unsaved-changes data-has-result="{% if row.result_lockable %}true{% else %}false{% endif %}">
+{% csrf_token %}
+<div class="d-flex align-items-end gap-2 flex-wrap">
+<fieldset data-result-fields class="mb-0"{% if row.result_lockable %} disabled{% endif %}>
+<legend class="visually-hidden">Student Test Result</legend>
+<div class="d-flex flex-wrap gap-2 mb-2">
+{% for option in row.result_form.outcome %}<div class="form-check mb-0"><label class="form-check-label text-nowrap">{{ option.tag }} {{ option.choice_label }}</label></div>{% endfor %}
+</div>
+<label class="visually-hidden" for="{{ row.result_form.test_date.id_for_label }}">Test Date</label>
+<div class="position-relative">{{ row.result_form.test_date }}<span class="ion-calendar position-absolute top-50 end-0 translate-middle-y me-3" style="pointer-events:none" aria-hidden="true"></span></div>
+{% if not row.result_form.first_attempt.is_hidden %}<div class="form-check mt-2">{{ row.result_form.first_attempt }} <label class="form-check-label" for="{{ row.result_form.first_attempt.id_for_label }}">First Attempt</label></div>{% endif %}
+</fieldset>
+<button class="btn btn-primary btn-sm" type="submit" data-validation-request{% if row.result_lockable %} hidden disabled{% endif %}>Save</button>
+</div>
+<p class="small mb-0" data-result-feedback role="status" aria-live="polite"></p>
+</form>

@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+{% include 'profile/defaults_card.html' %}
+<section class="card record-form-card profile-section mx-auto mb-3" aria-labelledby="appearance-heading">
+  <div class="card-body">
+    <h5 id="appearance-heading">Appearance</h5>
+    <fieldset>
+      <legend class="visually-hidden">Appearance</legend>
+      <div class="row g-2" data-appearance-options>
+        <div class="col-4"><input class="btn-check" type="radio" name="appearance" id="appearance-system" value="system" data-appearance-choice autocomplete="off"><label class="btn btn-outline-primary w-100 py-2" for="appearance-system">System</label></div>
+        <div class="col-4"><input class="btn-check" type="radio" name="appearance" id="appearance-light" value="light" data-appearance-choice autocomplete="off"><label class="btn btn-outline-primary w-100 py-2" for="appearance-light">Light</label></div>
+        <div class="col-4"><input class="btn-check" type="radio" name="appearance" id="appearance-dark" value="dark" data-appearance-choice autocomplete="off"><label class="btn btn-outline-primary w-100 py-2" for="appearance-dark">Dark</label></div>
+      </div>
+    </fieldset>
+    <p class="small text-danger mb-0" data-appearance-feedback role="status" aria-live="polite"></p>
+  </div>
+</section>
+<section class="card record-form-card profile-section mx-auto mb-3" aria-labelledby="cfi-features-heading">
+  <div class="card-body">
+    <h5 id="cfi-features-heading">Instructor Features</h5>
+    <form method="post" action="{% url 'settings' %}" data-save-state="true" data-save-errors="{% if cfi_features_form.errors %}true{% else %}false{% endif %}">
+      {% csrf_token %}<input type="hidden" name="section" value="cfi_features">
+      {{ cfi_features_form.non_field_errors }}
+      <div class="form-check mb-3">{{ cfi_features_form.cfi_features_enabled }}<label class="form-check-label" for="{{ cfi_features_form.cfi_features_enabled.id_for_label }}">Enable Instructor Features</label>{{ cfi_features_form.cfi_features_enabled.errors }}</div>
+      <div class="mb-3"><label class="form-label" for="{{ cfi_features_form.instructor_kind.id_for_label }}">Instructor Type</label>{{ cfi_features_form.instructor_kind }}{{ cfi_features_form.instructor_kind.errors }}</div>
+      <div class="mb-3"><label class="form-label" for="{{ cfi_features_form.instructor_certificate_number.id_for_label }}">Certificate Number</label>{{ cfi_features_form.instructor_certificate_number }}{{ cfi_features_form.instructor_certificate_number.errors }}</div>
+      <div data-instructor-date-settings{% if cfi_features_form.instructor_kind.value == 'ground_instructor' %} hidden{% endif %}>
+        <div class="mb-3"><label class="form-label" for="{{ cfi_features_form.instructor_date_type.id_for_label }}">Instructor Date</label>{{ cfi_features_form.instructor_date_type }}{{ cfi_features_form.instructor_date_type.errors }}</div>
+        <div class="mb-3"><label class="form-label" for="{{ cfi_features_form.instructor_end_date.id_for_label }}">Month / Year</label>{{ cfi_features_form.instructor_end_date }}{{ cfi_features_form.instructor_end_date.errors }}</div>
+      </div>
+      <button class="btn btn-primary" type="submit" disabled>{% if cfi_features_form.errors %}Save{% else %}Saved{% endif %}</button>
+    </form>
+  </div>
+</section>
+<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}">
+<script src="{% static 'js/endorsement_month.js' %}" defer></script>
+<script src="{% static 'js/instructor_certificate.js' %}" defer></script>
+{% endblock %}

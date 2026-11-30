@@ -1,7 +1,7 @@
 {% load static %}
 <section id="defaults" class="card record-form-card profile-section mx-auto mb-3"><div class="card-body">
 <h5 id="defaults-heading">Defaults</h5><p class="small text-muted">Used for new flights. Saved flights are unchanged.</p>
-<form method="post" action="{% url 'profile' %}" id="flight-default-settings">
+<form method="post" action="{% url 'settings' %}" id="flight-default-settings" data-save-state="true" data-save-errors="{% if defaults_form.errors %}true{% else %}false{% endif %}">
 <input type="hidden" name="section" value="defaults">{% csrf_token %}{{ defaults_form.non_field_errors }}
 <div class="mb-2">{{ defaults_form.aircraft.label_tag }}{{ defaults_form.aircraft }}{{ defaults_form.aircraft.errors }}</div>
 <div id="aircraft-default-selections"{% if not defaults_form.aircraft.value %} hidden{% endif %}><div class="d-flex flex-wrap gap-3 mb-2">
@@ -10,7 +10,7 @@
 <label class="form-check">{{ defaults_form.default_cross_country }} XC</label>
 </div></div>{{ defaults_form.default_pic.errors }}{{ defaults_form.default_sic.errors }}
 <fieldset class="mb-3" data-operating-rule-choices><legend class="form-label fs-6">Operating Rule</legend><div class="d-flex flex-wrap gap-3">{% for choice in defaults_form.operating_rule %}<label class="form-check mb-0">{{ choice.tag }} {{ choice.choice_label }}</label>{% endfor %}</div>{{ defaults_form.operating_rule.errors }}</fieldset>
-<button class="btn btn-primary mt-2" type="submit">Save</button></form>
+<button class="btn btn-primary mt-2" type="submit" disabled>{% if defaults_form.errors %}Save{% else %}Saved{% endif %}</button></form>
 {{ defaults_form.aircraft_metadata|json_script:'settings-aircraft-defaults' }}
 </div></section>
 <script src="{% static 'js/settings_defaults.js' %}" defer></script>

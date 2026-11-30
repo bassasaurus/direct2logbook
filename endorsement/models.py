@@ -13,6 +13,7 @@ class Endorsement(models.Model):
     submission_id = models.UUIDField()
     kind = models.CharField(max_length=3, choices=CHOICES)
     completed_date = models.DateField()
+    issuing_instructor = models.BooleanField(default=False, editable=False)
     encrypted_data = models.TextField(editable=False)
     fingerprint = models.CharField(max_length=64, editable=False)
     request_fingerprint = models.CharField(max_length=64, editable=False)
@@ -28,6 +29,11 @@ class Endorsement(models.Model):
     def get_kind_display(self):
         from .catalog import display_label
         return display_label(self.kind)
+
+    @property
+    def is_test_endorsement(self):
+        from .catalog import CATALOG
+        return self.kind == 'A03' or CATALOG.get(self.kind, {}).get('group') in ('knowledge', 'practical')
 
     @property
     def reference_label(self):
@@ -107,6 +113,7 @@ class InstructorEmailChallenge(models.Model):
 
 
 class EndorsementInvitation(models.Model):
+    issuing_instructor = models.BooleanField(default=False, editable=False)
     flight = models.ForeignKey('flights.Flight', null=True, on_delete=models.SET_NULL, related_name='signing_invitations')
     last_sent_at = models.DateTimeField(null=True, blank=True)
     send_count = models.PositiveSmallIntegerField(default=1)
@@ -120,6 +127,10 @@ class EndorsementInvitation(models.Model):
     consumed_at = models.DateTimeField(null=True, blank=True)
     endorsement = models.OneToOneField(Endorsement, null=True, blank=True, on_delete=models.SET_NULL)
 
+
+    @property
+    def account_signing(self):
+        return decrypt_payload(self.encrypted_data, self.user_id)['invitation'].get('_signing_method') == 'account'
 
     @property
     def endorsement_title(self):
@@ -178,3 +189,31 @@ class EndorsementLifecycle(models.Model):
     notified_at = models.DateTimeField(null=True, blank=True)
     last_attempt = models.DateTimeField(null=True, blank=True)
     attempts = models.PositiveIntegerField(default=0)
+
+
+class InstructorTestResult(models.Model):
+    class Outcome(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        PASSED = 'passed', 'Passed'
+        FAILED = 'failed', 'Failed'
+        DISCONTINUED = 'discontinued', 'Discontinued'
+
+    endorsement = models.OneToOneField(Endorsement, on_delete=models.CASCADE, related_name='test_result')
+    outcome = models.CharField(max_length=12, choices=Outcome.choices, default=Outcome.PENDING)
+    test_date = models.DateField(null=True, blank=True)
+    first_attempt = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(outcome='pending') | models.Q(test_date__isnull=False), name='instructor_test_result_date_required')]
+
+
+class InstructorTestResultEvent(models.Model):
+    record = models.ForeignKey(InstructorTestResult, on_delete=models.CASCADE, related_name='history')
+    outcome = models.CharField(max_length=12, choices=InstructorTestResult.Outcome.choices)
+    test_date = models.DateField(null=True, blank=True)
+    first_attempt = models.BooleanField(default=False)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-recorded_at', '-pk']

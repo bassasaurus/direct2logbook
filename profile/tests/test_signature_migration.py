@@ -28,7 +28,7 @@ class ProfileSignatureMigrationTests(TransactionTestCase):
             Signature.objects.create(user_id=users[1].pk,signature=image)
             MigrationExecutor(connection).migrate(after)
             from profile.models import Profile as CurrentProfile
-            first, second = [CurrentProfile.objects.get(user_id=user.pk) for user in users]
+            first, second = [CurrentProfile.objects.only('encrypted_signature', 'company', 'user_id').get(user_id=user.pk) for user in users]
             self.assertEqual(first.encrypted_signature,token)
             self.assertEqual(first.rendered_signature,image)
             self.assertEqual(second.rendered_signature,image)
@@ -39,5 +39,6 @@ class ProfileSignatureMigrationTests(TransactionTestCase):
             self.assertEqual(Signature.objects.get(user_id=users[0].pk).encrypted_data,token)
             self.assertFalse(Signature.objects.exclude(signature=None).exclude(signature='').exists())
         finally:
-            User.objects.filter(username__in=['encrypted-old','image-old']).delete()
             MigrationExecutor(connection).migrate(latest)
+            from django.contrib.auth import get_user_model
+            get_user_model().objects.filter(username__in=['encrypted-old','image-old']).delete()

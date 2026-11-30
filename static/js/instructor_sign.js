@@ -18,8 +18,11 @@ document.addEventListener('DOMContentLoaded', () => {
     return form.elements.consent.checked && (form.dataset.signatureValid === 'true' || Array.isArray(strokes) && strokes.some(s => s.length > 1));
   }
   const update = () => { button.disabled = saving || !valid(); };
-  const finished = () => {
+  const finished = result => {
     form.dispatchEvent(new Event('form-saved'));
+    const reviewNote = document.querySelector('[data-signing-review-note]');
+    if (reviewNote) reviewNote.hidden = true;
+    if (result?.redirect_url) {window.location.replace(result.redirect_url);return;}
     const heading = document.createElement('h4');
     heading.textContent = 'Endorsement Signed'; heading.tabIndex = -1;
     const message = document.createElement('p');
@@ -48,12 +51,12 @@ document.addEventListener('DOMContentLoaded', () => {
     button.textContent = 'Saving Endorsement…';
     try {
       const result = await request({method:'POST', body:new FormData(form)});
-      if (result.signed) { finished(); return; }
+      if (result.signed) { finished(result); return; }
       throw new Error(result.error || 'Unable to confirm saving. Your signature is still here. Try again.');
     } catch (error) {
       // A dropped response can follow a successful commit. Check the receipt
       // before asking the instructor to retry the unchanged signature.
-      try { if ((await request({method:'GET'})).signed) { finished(); return; } } catch {}
+      try { const result = await request({method:'GET'}); if (result.signed) { finished(result); return; } } catch {}
       feedback.textContent = error.message === 'Failed to fetch' ? 'Unable to confirm saving. Your signature is still here. Try again.' : error.message;
       feedback.hidden = false;
     }

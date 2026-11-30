@@ -67,10 +67,7 @@ class ProfileView(LoginRequiredMixin, TemplateView):
 
     def post(self, request, *args, **kwargs):
         if request.POST.get('section') == 'defaults':
-            form = save_flight_defaults(request)
-            if form.is_valid():
-                return redirect('profile')
-            return self.render_to_response(self.get_context_data(defaults_form=form))
+            return SettingsView.as_view()(request, *args, **kwargs)
         profile = get_object_or_404(Profile, user=request.user)
         form = CertificatesForm(request.POST, instance=profile)
         if form.is_valid():
@@ -101,8 +98,6 @@ class ProfileView(LoginRequiredMixin, TemplateView):
         context['signature'] = signature
         context['profile'] = profile
         context.setdefault('certificates_form', CertificatesForm(instance=profile))
-        if 'defaults_form' not in context:
-            _, context['defaults_form'] = flight_defaults_form(user)
         context['customer_id'] = profile.customer_id
         context['user_email'] = str(user.email)
         context['title'] = "D-> | Profile"
@@ -193,13 +188,28 @@ def save_flight_defaults(request):
     return form
 
 
-class SettingsView(ProfileView):
-    # Preserve local bookmarks after moving Defaults into Profile.
-    def get(self, request, *args, **kwargs):
-        return redirect('profile')
+class SettingsView(LoginRequiredMixin, TemplateView):
+    template_name = 'profile/settings.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if 'defaults_form' not in context:
+            _, context['defaults_form'] = flight_defaults_form(self.request.user)
+        from .forms import CfiFeaturesForm
+        context.setdefault('cfi_features_form', CfiFeaturesForm(instance=Profile.objects.get(user=self.request.user)))
+        context.update(title='D-> | Settings', page_title='Settings',
+                       parent_name='Home', parent_link=reverse('home'))
+        return context
 
     def post(self, request, *args, **kwargs):
+        if request.POST.get('section') == 'cfi_features':
+            from .forms import CfiFeaturesForm
+            form = CfiFeaturesForm(request.POST, instance=request.user.profile)
+            if form.is_valid():
+                form.save()
+                return redirect('settings')
+            return self.render_to_response(self.get_context_data(cfi_features_form=form), status=400)
         form = save_flight_defaults(request)
         if form.is_valid():
-            return redirect('profile')
-        return self.render_to_response(self.get_context_data(defaults_form=form))
+            return redirect('settings')
+        return self.render_to_response(self.get_context_data(defaults_form=form), status=400)

@@ -22,7 +22,7 @@
 </div></section>{% endif %}
 {% for index,record in document.supporting_records.items %}<section class="card mb-3"><div class="card-body"><h5>Supporting Training Record · {{ index }}</h5><p>{{ record.date|display_date }} · {{ record.aircraft }} · {{ record.route }} · {{ record.duration }} hours</p><p>{{ record.remarks }}</p></div></section>{% endfor %}
 {% if correction_reason %}<p>Correction: {{ correction_reason }}</p>{% endif %}
-<p class="small text-muted">Review the details before signing. If anything is incorrect, use the correction link in your invitation email to ask the pilot for corrected details. Access through the email link confirms possession of that link, not FAA qualifications.</p>
+<p class="small text-muted" data-signing-review-note>{% if account_signing %}Review the Details Before Signing. You Are Signing From Your Instructor Account. This Does Not Verify FAA Qualifications.{% else %}Review the details before signing. If anything is incorrect, use the correction link in your invitation email to ask the pilot for corrected details. Access through the email link confirms possession of that link, not FAA qualifications.{% endif %}</p>
 {% if error %}<p class="text-danger" role="alert">{{ error }}</p>{% endif %}
 <form method="post" data-instructor-sign data-record-kind="{{ document.kind }}" data-unsaved-changes>
 {% csrf_token %}{{ signature_form.media }}
@@ -39,7 +39,7 @@
 <button class="btn btn-primary" type="submit" data-validation-request>Sign &amp; Save Endorsement</button>
 <p class="text-danger mt-2" data-signing-error role="alert" hidden></p>
 </form>
-<script src="{% static 'js/instructor_sign.js' %}?v=lesson-record-6" defer></script>
+<script src="{% static 'js/instructor_sign.js' %}?v=instructor-return-7" defer></script>
 {% endif %}
 
 </div></section>

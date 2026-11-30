@@ -58,7 +58,7 @@ class WebAircraftDefaultTests(TestCase):
     def test_mobile_selection_is_selected_in_web_settings(self):
         payload = self.operation('737')
         self.assertEqual(self.mobile.post(self.path, payload, format='json').status_code, 200)
-        page = self.web.get(reverse('profile'))
+        page = self.web.get(reverse('settings'))
         self.assertContains(page, f'<option value="{self.second.pk}" selected>737</option>')
         self.assertNotContains(page, 'FOREIGN')
         self.assertEqual(FlightForm(user=self.user).initial['aircraft_type'], self.second.pk)
@@ -79,7 +79,7 @@ class WebAircraftDefaultTests(TestCase):
         page = self.web.get(reverse('aircraft_list'))
         self.assertEqual(len(page.context['aircraft_groups']), 2)
         self.assertNotContains(page, 'aircraft-default-option')
-        settings = self.web.get(reverse('profile'))
+        settings = self.web.get(reverse('settings'))
         self.assertContains(settings, '<h5 id="defaults-heading">Defaults</h5>')
         self.assertContains(settings, 'C172')
         self.assertContains(settings, '737')

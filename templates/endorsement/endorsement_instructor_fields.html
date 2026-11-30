@@ -1,10 +1,18 @@
 
-    <h5 id="endorsement-instructor-heading">Instructor</h5>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+      <h5 id="endorsement-instructor-heading" class="mb-0">Instructor</h5>
+      {{ form.issuing_instructor }}{{ form.issuing_instructor.errors }}
+    </div>
     <div class="d-grid gap-3">
       <div>{% include 'endorsement/endorsement_field.html' with field=form.instructor_name %}</div>
       <div>{% include 'endorsement/endorsement_field.html' with field=form.instructor_certificate %}</div>
       <div><div id="endorsement-instructor-qualification"></div><p id="endorsement-guidance" class="small text-muted mt-2 mb-0"></p></div>
+      {% if can_sign_here %}
+      <div hidden data-instructor-date-from-settings>{{ form.instructor_date_type.as_hidden }}{{ form.instructor_end_date.as_hidden }}</div>
+      <div data-instructor-date-summary><a href="{% url 'settings' %}">Instructor Expiration / Recent Experience Settings</a>{% if not form.instructor_end_date.value %}<p class="small text-danger mb-0">Set Month / Year in Settings.</p>{% endif %}</div>
+      {% else %}
       <div>{% include 'endorsement/endorsement_field.html' with field=form.instructor_date_type %}</div>
       <div>{% include 'endorsement/endorsement_field.html' with field=form.instructor_end_date %}</div>
+      {% endif %}
       <div>{% include 'endorsement/endorsement_field.html' with field=form.instructor_email %}</div>
     </div>

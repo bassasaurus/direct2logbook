@@ -1,21 +1,22 @@
 /* Account-owned signing receipts. No signature data or private signing URLs. */
 document.addEventListener('DOMContentLoaded', () => {
-  const region = document.querySelector('[data-signoff-updates]');
-  if (!region) return;
+  for (const region of document.querySelectorAll('[data-signoff-updates]')) {
   const pending = new Map([...region.querySelectorAll('[data-signoff-card]')]
     .map(card => [Number(card.dataset.signoffCard), card]));
   let timer, controller, busy = false, delay = 5000, stopped = false;
   async function refreshRecords() {
-    const current = document.querySelector('[data-signoff-records]');
-    if (!current) return false;
+    const selector = region.dataset.signoffRecordsTarget || '[data-signoff-records]';
+    const current = document.querySelector(selector);
+    if (!current || current.querySelector?.('[data-cfi-result][data-dirty="true"]')) return false;
     try {
       const response = await fetch(window.location.href, {credentials: 'same-origin', cache: 'no-store',
         headers: {Accept: 'text/html'}, signal: controller.signal});
       if (!response.ok) return false;
       const updated = new DOMParser().parseFromString(await response.text(), 'text/html')
-        .querySelector('[data-signoff-records]');
+        .querySelector(selector);
       if (!updated) return false;
       current.replaceChildren(...updated.childNodes);
+      document.dispatchEvent?.(new Event('endorsement-records-updated'));
       return true;
     } catch { return false; }
   }
@@ -74,4 +75,5 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('pageshow', event => {if (event.persisted) {stopped = false; poll();}});
   window.addEventListener('pagehide', () => {stopped = true; clearTimeout(timer); controller?.abort();});
   poll();
+  }
 });

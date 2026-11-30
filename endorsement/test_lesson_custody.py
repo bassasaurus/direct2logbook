@@ -139,7 +139,7 @@ class LessonCustodyTests(SigningFixtures):
         self.queue.assert_not_called()
         self.client.force_login(self.user)
         detail = self.client.get(reverse('endorsement_detail', args=[item.pk]))
-        self.assertNotContains(detail, 'Retry Pending Copies')
+        self.assertNotContains(detail, 'Retry Email Delivery')
 
     def test_lesson_invalidation_keeps_custody_without_notifications(self):
         item = self.lesson()
