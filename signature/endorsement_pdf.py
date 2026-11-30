@@ -34,6 +34,15 @@ class EndorsementDocument(SimpleDocTemplate):
 
 
 
+def endorsement_pdf_filename(endorsement):
+    from .record_names import record_title
+    from .solo_rescission import status
+    state = status(endorsement)
+    event = getattr(endorsement, 'invalidation', None)
+    label = 'VOID' if state == 'rescinded' else 'Invalidated' if event else 'EXPIRED' if state == 'expired' else 'Signed'
+    return record_title(endorsement.signed_data['document'], label) + '.pdf'
+
+
 def endorsement_pdf(endorsement):
     payload = endorsement.signed_data
     data = payload['document']
@@ -50,6 +59,8 @@ def endorsement_pdf(endorsement):
     styles['Heading2'].leading = 10
     styles['Code'].fontSize = 7
     styles['Code'].leading = 9
+    styles['Code'].leftIndent = 0
+    styles['Code'].rightIndent = 0
     for name in ('BodyText','Normal','Code','Heading2','Title'):
         styles[name].spaceBefore = 0
         styles[name].spaceAfter = 0

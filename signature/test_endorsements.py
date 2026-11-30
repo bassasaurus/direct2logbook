@@ -126,6 +126,7 @@ class EndorsementTests(TestCase):
         self.assertEqual(mail.outbox[0].to, ['pilot@example.test'])
         self.assertEqual(mail.outbox[1].to, ['instructor@example.test'])
         self.assertEqual(mail.outbox[0].attachments[0][2], 'application/pdf')
+        self.assertEqual(mail.outbox[0].subject, mail.outbox[0].attachments[0][0][:-4])
         deliver_endorsement(item.pk)
         self.assertEqual(len(mail.outbox), 2)
         pdf = endorsement_pdf(item)
@@ -164,7 +165,11 @@ class EndorsementTests(TestCase):
         self.assertFalse(Endorsement.objects.exists())
         item, _ = self.sign()
         self.assertContains(self.client.get(reverse('endorsement_detail', args=[item.pk])), 'Download / Print PDF')
-        self.assertEqual(self.client.get(reverse('endorsement_pdf', args=[item.pk])).status_code, 200)
+        response = self.client.get(reverse('endorsement_pdf', args=[item.pk]))
+        self.assertEqual(response.status_code, 200)
+        from signature.endorsement_pdf import endorsement_pdf_filename
+        from django.utils.http import content_disposition_header
+        self.assertEqual(response['Content-Disposition'], content_disposition_header(True, endorsement_pdf_filename(item)))
 
     def test_endorsement_list_shows_separate_records_and_training_breadcrumb(self):
         bfr,_=self.sign('BFR')

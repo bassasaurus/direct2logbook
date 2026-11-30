@@ -50,7 +50,7 @@ class SoloRescissionTests(SigningFixtures):
         self.assertEqual({m.to[0] for m in mail.outbox},{'pilot@example.test','instructor@example.test'})
         self.assertTrue(all('VOID' in m.subject for m in mail.outbox))
         self.assertTrue(all(len(m.attachments) == 1 for m in mail.outbox))
-        self.assertTrue(all(m.attachments[0].filename.startswith('void-endorsement-') for m in mail.outbox))
+        self.assertTrue(all(m.attachments[0].filename.endswith(' - VOID.pdf') for m in mail.outbox))
         self.client.force_login(self.user)
         page=self.client.get(reverse('training'))
         self.assertContains(page,'VOID - Rescinded');self.assertContains(page,'class="text-danger"')

@@ -1,3 +1,4 @@
+from django.utils.http import content_disposition_header
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -10,7 +11,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from flights.models import Flight
 from signature.models import Endorsement
 from signature.endorsements import EndorsementForm, RESPONSIBILITY, sign_endorsement, capture_request_digest
-from signature.endorsement_pdf import endorsement_pdf
+from signature.endorsement_pdf import endorsement_pdf, endorsement_pdf_filename
 from signature.catalog import signer_date_applies
 from signature.tasks import queue_endorsement_delivery
 
@@ -142,7 +143,7 @@ def endorsement_detail(request, pk):
 def download_endorsement(request, pk):
     endorsement = get_object_or_404(Endorsement, pk=pk, user=request.user)
     response = HttpResponse(endorsement_pdf(endorsement), content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="endorsement-{endorsement.pk}.pdf"'
+    response['Content-Disposition'] = content_disposition_header(True, endorsement_pdf_filename(endorsement))
     response['Cache-Control'] = 'no-store'
     return response
 

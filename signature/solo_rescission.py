@@ -56,7 +56,8 @@ def send_confirmation(endorsement, reason):
     from .email_presentation import action_email
     html=action_email([f"Confirm withdrawal of the solo authorization for {data['pilot_name']}.",reason,
         'Nothing is rescinded until you review and confirm. This private link expires in 15 minutes.'],[('Rescind',url)])
-    sent=send_mail('Confirm withdrawal of solo authorization',
+    from .record_names import record_title
+    sent=send_mail(record_title(data, 'Confirm Rescission'),
         f"Review your withdrawal request for {data['pilot_name']}:\n\n{reason}\n\nConfirm on your own device: {url}\n\nThis private link expires in 15 minutes. Nothing is rescinded until you confirm. If you did not request this, ignore the email.",
         settings.DEFAULT_FROM_EMAIL,[data['instructor_email']],fail_silently=False,html_message=html)
     if sent!=1:raise ValidationError('Confirmation email could not be sent. Try again.')

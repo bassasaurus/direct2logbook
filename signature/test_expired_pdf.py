@@ -10,7 +10,7 @@ from .endorsement_pdf import endorsement_pdf
 
 
 def sample_endorsement(expires='2026-11-01', body=None):
-    document = {'kind':'A06','completed_date':'2026-08-03','instructor_name':'Sample Instructor - TEST ONLY',
+    document = {'kind':'A06','pilot_name':'Sample Pilot - TEST ONLY','completed_date':'2026-08-03','instructor_name':'Sample Instructor - TEST ONLY',
                 'instructor_certificate':'0000000CFI','instructor_date_type':'RE','instructor_end_date':'2027-08-31',
                 'details':{'issuer_role':'flight_instructor'},'reference':'FAA AC 61-65K A.6'}
     if expires:
@@ -37,6 +37,27 @@ class ExpiredEndorsementPDFTests(SimpleTestCase):
                 for page in pdf.pages:
                     self.assertEqual((page.width, page.height), (396, 306))
                     self.assertEqual(page.rotation, 0)
+
+    def test_filename_uses_endorsement_title_and_status(self):
+        from .endorsement_pdf import endorsement_pdf_filename
+        from .catalog import display_label
+        from django.utils import timezone
+        with patch('signature.expiry.timezone.localdate',return_value=date(2026,11,29)):
+            item = sample_endorsement('2027-01-01')
+            self.assertEqual(endorsement_pdf_filename(item), display_label('A06')+' - Sample Pilot - TEST ONLY - Signed.pdf')
+            item = sample_endorsement()
+            self.assertEqual(endorsement_pdf_filename(item), display_label('A06')+' - Sample Pilot - TEST ONLY - EXPIRED.pdf')
+            item.invalidation = SimpleNamespace(source='instructor_void',reason='Test',created_at=timezone.now())
+            self.assertEqual(endorsement_pdf_filename(item), display_label('A06')+' - Sample Pilot - TEST ONLY - VOID.pdf')
+            with patch('signature.record_names.display_label',return_value='../Unsafe/Name\r\n'):
+                name = endorsement_pdf_filename(item)
+                self.assertNotIn('/',name);self.assertNotIn('\r',name);self.assertNotIn('\n',name)
+
+    def test_sha256_aligns_with_the_left_edge_of_the_signature(self):
+        with pdfplumber.open(BytesIO(self.render(sample_endorsement()))) as pdf:
+            page = pdf.pages[0]
+            sha = next(word for word in page.extract_words() if word['text'] == 'SHA-256:')
+            self.assertAlmostEqual(sha['x0'], page.images[0]['x0'], places=2)
 
     def test_expired_authorization_overlays_red_diagonal_text_without_changing_payload(self):
         item=sample_endorsement();original=deepcopy(item.signed_data)

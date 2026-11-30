@@ -119,7 +119,8 @@ def email_invitation(data, token, build_url, *, resent=False):
         'These private links expire in 24 hours. No account is required. Do not forward them.'],
         [('Sign Now',url),('Request Changes',correction_url)])
     record = 'lesson record' if data['kind'] == 'LES' else 'endorsement'
-    sent = send_mail(('Resent: ' if resent else 'Review and sign: ') + display_label(data['kind']),
+    from .record_names import record_title
+    sent = send_mail(record_title(data, 'Awaiting Signature (Resent)' if resent else 'Awaiting Signature'),
         f"{data['pilot_name']} has requested your {display_label(data['kind'])} {record}.\n\n"
         f'Review and sign on your own device: {url}\n\n'
         f'If any details are incorrect, request a correction from the pilot: {correction_url}\n\n'

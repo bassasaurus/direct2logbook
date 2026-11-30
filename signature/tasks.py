@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 from signature.models import Endorsement, EndorsementDelivery
 from signature.endorsements import RESPONSIBILITY
-from signature.endorsement_pdf import endorsement_pdf
+from signature.endorsement_pdf import endorsement_pdf, endorsement_pdf_filename
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ def deliver_endorsement(self, pk):
                 from .solo_rescission import SOLO_AUTHORIZATIONS, rescission_path
                 if recipient=='instructor' and endorsement.kind in SOLO_AUTHORIZATIONS:
                     review_note += '\n\nManage or withdraw this solo authorization: ' + public_url(rescission_path(endorsement)) + '\nWithdrawal requires a fresh confirmation email to your original instructor address.'
-                message = EmailMessage(subject=f"Your signed {endorsement.get_kind_display()} {record}",
+                message = EmailMessage(subject=endorsement_pdf_filename(endorsement)[:-4],
                     body='Your signed printable PDF is attached. ' + RESPONSIBILITY + review_note,
                     to=[payload['document'][recipient + '_email']],
                     headers={'Message-ID': f'<endorsement-{endorsement.pk}-{recipient}@direct2logbook.com>'})
@@ -61,7 +61,7 @@ def deliver_endorsement(self, pk):
                     if endorsement.kind in SOLO_AUTHORIZATIONS:
                         actions.append(('Rescind',public_url(rescission_path(endorsement))))
                 message.attach_alternative(action_email(['Your signed printable PDF is attached.',RESPONSIBILITY],actions),'text/html')
-                message.attach(f'endorsement-{endorsement.pk}.pdf', pdf, 'application/pdf')
+                message.attach(endorsement_pdf_filename(endorsement), pdf, 'application/pdf')
                 if message.send() != 1:
                     raise RuntimeError('Email service did not accept the message')
                 delivery.sent_at = timezone.now()
@@ -108,7 +108,7 @@ def deliver_lesson_invalidation_warnings():
                 record = 'Lesson Details' if endorsement.kind == 'LES' else 'Endorsement'
                 reference = f'Flight {endorsement.flight_index}' if endorsement.kind == 'LES' else f'{endorsement.get_kind_display()} {endorsement.pk}'
                 message = EmailMessage(
-                    subject=f'{record} {"VOID - rescinded" if event.source=="instructor_void" else "invalidated"} — {reference}',
+                    subject=endorsement_pdf_filename(endorsement)[:-4] + (f' - Flight {endorsement.flight_index}' if endorsement.kind == 'LES' else ''),
                     body=(f'Your signed {record} ({reference}) has been invalidated. '
                           f'Reason: {event.reason}\n\n'
                           'The original signed record is retained. Any corrected replacement requires '
@@ -116,7 +116,7 @@ def deliver_lesson_invalidation_warnings():
                     to=[document[delivery.recipient + '_email']],
                     headers={'Message-ID': f'<endorsement-invalidated-{event.pk}-{delivery.recipient}@direct2logbook.com>'})
                 if event.source=='instructor_void':
-                    message.attach(f'void-endorsement-{endorsement.pk}.pdf',endorsement_pdf(endorsement),'application/pdf')
+                    message.attach(endorsement_pdf_filename(endorsement),endorsement_pdf(endorsement),'application/pdf')
                 if message.send() != 1:
                     raise RuntimeError('Email service did not accept the warning')
                 delivery.sent_at = timezone.now()
@@ -157,7 +157,8 @@ def deliver_correction_requests(pk=None):
                 from .encryption import decrypt_payload
                 data = row.endorsement.signed_data['document'] if row.endorsement_id else decrypt_payload(row.invitation.encrypted_data,row.user_id)['invitation']
                 url = public_url(reverse('pilot_endorsement_correction',args=[row.pk]))
-                message = EmailMessage(subject='Instructor requested an endorsement correction',
+                from .record_names import record_title
+                message = EmailMessage(subject=record_title(data, 'Correction Requested'),
                     body=f"{data['instructor_name']} requested a correction:\n\n{row.reason}\n\nReview and prepare the corrected details: {url}\n\nA new instructor signature is required. Signed originals stay locked and retained.",
                     to=[data['pilot_email']], headers={'Message-ID':f'<endorsement-correction-{row.pk}@direct2logbook.com>'})
                 if message.send() != 1:
@@ -206,10 +207,10 @@ def check_endorsement_expiry(endorsement_id=None):
                 from django.urls import reverse
                 from logbook.date_formats import display_date
                 item=row.endorsement;data=item.signed_data['document']
-                message=EmailMessage(subject=f'Endorsement authorization expired: {item.get_kind_display()}',
+                message=EmailMessage(subject=endorsement_pdf_filename(item)[:-4],
                     body=f"The authorization recorded in your endorsement expired {display_date(row.expires_on)}.\n\nThe signed record is retained. Review it with your instructor before relying on it for further solo activity.\n\n{public_url(reverse('endorsement_detail',args=[item.pk]))}",
                     to=[data['pilot_email']],headers={'Message-ID':f'<endorsement-expired-{item.pk}@direct2logbook.com>'})
-                message.attach(f'expired-endorsement-{item.pk}.pdf',endorsement_pdf(item),'application/pdf')
+                message.attach(endorsement_pdf_filename(item),endorsement_pdf(item),'application/pdf')
                 if message.send()!=1:raise RuntimeError('Email service did not accept expiry notice')
                 row.notified_at=timezone.now()
             except Exception:
