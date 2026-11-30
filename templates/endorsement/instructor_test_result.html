@@ -1,0 +1,19 @@
+{% extends 'layouts/card_page.html' %}
+{% load static %}
+{% block card_content %}
+<h4>Student Test Result</h4>
+<p>{{ endorsement.reference_label }}</p>
+<p class="small text-muted">This Records the Student’s Test Result. The Signed Endorsement Stays Unchanged.</p>
+<form method="post" data-unsaved-changes>{% csrf_token %}
+<div class="row g-3 mb-3">
+<div class="col-12 col-md-6"><label class="form-label" for="{{ form.outcome.id_for_label }}">{{ form.outcome.label }}</label>{{ form.outcome }}{{ form.outcome.errors }}</div>
+<div class="col-12 col-md-6"><label class="form-label" for="{{ form.test_date.id_for_label }}">{{ form.test_date.label }}</label><div class="position-relative">{{ form.test_date }}<span class="ion-calendar position-absolute top-50 end-0 translate-middle-y me-3" aria-hidden="true" style="pointer-events:none"></span></div>{{ form.test_date.errors }}</div>
+{% if not form.first_attempt.is_hidden %}<div class="form-check mt-2">{{ form.first_attempt }} <label class="form-check-label" for="{{ form.first_attempt.id_for_label }}">First Attempt</label></div>{% endif %}
+</div><button class="btn btn-primary" type="submit" data-validation-request>Save Changes</button>
+</form>
+<link rel="stylesheet" href="{% static 'vendor/flatpickr/flatpickr.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=month-grid-1">
+<script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
+<script src="{% static 'js/endorsement_calendar.js' %}?v=past-training-2" defer></script>
+<script src="{% static 'js/instructor_test_result.js' %}" defer></script>
+{% endblock %}

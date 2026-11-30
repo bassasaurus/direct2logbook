@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const catalog = JSON.parse(document.getElementById('endorsement-catalog').textContent).catalog;
   const specific = document.getElementById('endorsement-specific-fields');
   const testField=document.getElementById('endorsement-test-field');
+  const authorizationField=document.getElementById('endorsement-authorization-fields');
   const qualificationField=document.getElementById('endorsement-instructor-qualification');
   const button = form.querySelector('button[type="submit"]');
   let timer, controller, generation = 0;
@@ -27,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const current = preserve ? Object.fromEntries(new FormData(form)) : {};
     specific.querySelectorAll('input').forEach(input=>input._flatpickr?.destroy());
     specific.replaceChildren();testField.replaceChildren();testField.hidden=true;qualificationField.replaceChildren();
+    authorizationField.replaceChildren();authorizationField.hidden=true;
     for (const spec of row.fields) {
       if(spec.hidden) {
         const input=document.createElement('input');input.type='hidden';input.name=spec.name;
@@ -41,6 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
       input.setAttribute('aria-label',spec.label);
       if (spec.type==='choice') for(const [value,text] of (spec.name==='issuer_role'?spec.choices:[['',spec.label],...spec.choices])) { const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option); }
       else { input.type=spec.type==='integer'?'number':'text';input.placeholder=spec.type==='date'?'Select Date':spec.label; }
+      if(spec.name==='authorization_days') {input.classList.add('endorsement-duration');input.inputMode='numeric';}
       if(spec.min_value!=null)input.min=spec.min_value;
       if(spec.max_value!=null)input.max=spec.max_value;
       if(spec.max_length)input.maxLength=spec.max_length;
@@ -58,7 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(spec.on_or_before_endorsement)input.dataset.dateNotFuture='true';
         window.setupEndorsementCalendar?.(input);
       }
-      if(spec.name==='issuer_role' || spec.placement==='issuer') {container.className='col-12';qualificationField.append(container);} else if(spec.placement==='test') {label.className='visually-hidden';container.className='';testField.hidden=false;testField.append(container);} else specific.append(container);
+      if(spec.name==='issuer_role' || spec.placement==='issuer') {container.className='col-12';qualificationField.append(container);} else if(spec.placement==='test') {label.className='visually-hidden';container.className='';testField.hidden=false;testField.append(container);} else if(spec.placement==='authorization') {authorizationField.hidden=false;authorizationField.append(container);} else specific.append(container);
     }
     form.querySelector('[data-ipc-fields]').hidden=row.kind!=='IPC';
     form.elements.category.required=row.kind==='IPC';
@@ -80,7 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const control=form.elements.completed_date;
       if(control._flatpickr)control._flatpickr.setDate(row.endorsement_date_default,true);else control.value=row.endorsement_date_default;
     }
-    button.textContent='Email Instructor to Sign';
+    signingMethod();
     // A linked aircraft is a snapshot of the originating flight, not a selector.
     form.elements.aircraft_model.readOnly=!!form.dataset.originFlight;
     mark(form.elements.platform,['BFR','IPC'].includes(row.kind),['BFR','IPC'].includes(row.kind));
@@ -90,14 +93,24 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function signerDate() {
     const needs = entry()?.needs_instructor_date || form.elements.issuer_role?.value==='flight_instructor';
+    const summary = form.querySelector('[data-instructor-date-summary]');
+    if (summary) summary.hidden = !needs;
     for(const name of ['instructor_date_type','instructor_end_date']) {
       const control=form.elements[name];
+      if (control.closest('[data-instructor-date-from-settings]')) {control.required=false;continue;}
       if(name==='instructor_end_date' && window.setEndorsementMonthRequired)window.setEndorsementMonthRequired(control,!!needs);
       else control.required=!!needs;
       control.parentElement.hidden=!(needs || entry()?.show_optional_signer_date);
     }
   }
+  function signingMethod() {
+    const here = form.querySelector('[name="signing_method"]:checked')?.value === 'here';
+    button.textContent = here ? 'Continue to Signature' : 'Email Instructor to Sign';
+    const note = form.querySelector('[data-signing-method-note]');
+    if (note) note.textContent = here ? 'Review and Sign on This Device Using Your Instructor Account.' : 'The instructor receives a private link to review and sign on their own device. No account is required. The invitation expires in 24 hours.';
+  }
   async function preview() {
+    signingMethod();
     const row=entry();
     form.elements.instructor_certificate.required=!(row?.signer_certificate_optional_for || []).includes(form.elements.issuer_role?.value);
     for(const spec of row?.fields || []) {

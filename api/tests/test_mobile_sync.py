@@ -50,9 +50,9 @@ class MobileSyncTests(APITestCase):
         self.assertEqual((flight.landings_night,flight.night_full_stop_count),(3,2))
 
     def test_training_program_survives_sync_retry_and_edit(self):
-        self.data.update(simulator=True, device_type='FFS', device_id='SIM-1', training_program='141', dual=True)
+        self.data.update(simulator=True, device_type='FFS', device_id='SIM-1', training_program='121', dual=True)
         operation, first = self.create()
-        self.assertEqual(first['flight']['training_program'], '141')
+        self.assertEqual(first['flight']['training_program'], '121')
         self.assertEqual(self.send(**operation).data, first)
         self.data['training_program'] = '142'
         response = self.send(operation_id=str(uuid.uuid4()), action='update', flight_id=first['flight']['id'],

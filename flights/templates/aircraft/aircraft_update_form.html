@@ -5,7 +5,7 @@
     <form data-submit-feedback data-unsaved-changes action="" class="mobile-record-form" method="post">
       {% csrf_token %}
       <header class="mb-3">
-        <h4 class="mb-1">Update {{ aircraft.aircraft_type }}</h4>
+        <h4 class="mb-1">Update <span data-preserve-case>{{ aircraft.aircraft_type }}</span></h4>
       </header>
       {% if form.non_field_errors %}<div class="text-danger mb-3" role="alert">{{ form.non_field_errors }}</div>{% endif %}
       {% include 'aircraft/aircraft_form.html' %}

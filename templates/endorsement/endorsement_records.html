@@ -2,16 +2,17 @@
 {% if endorsements %}
 <div class="table-responsive">
   <table class="table table-hover align-middle mb-0" data-table-tracking="off">
-    <thead><tr><th>Completed</th><th>{% if is_lessons %}Lesson{% else %}Endorsement{% endif %}</th><th>Instructor</th><th>Aircraft</th><th>Flight Index</th><th>Copy</th></tr></thead>
+    <thead><tr><th>Completed</th><th>{% if is_lessons %}Lesson{% else %}Endorsement{% endif %}</th><th>{% if is_cfi %}Pilot / Student{% else %}Instructor{% endif %}</th><th>Aircraft</th><th>Flight Index</th><th>Copy</th>{% if is_cfi %}<th>Student Test Result</th><th>Retain Through</th><th><span class="visually-hidden">Test Result Lock</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for row in endorsements %}{% with item=row.endorsement %}
       <tr data-endorsement-id="{{ item.pk }}" data-endorsement-state="{{ row.status }}"{% if row.status == 'expired' or row.status == 'invalidated' %} class="endorsement-expired"{% elif row.status == 'rescinded' %} class="endorsement-rescinded"{% endif %}>
         <td>{{ item.completed_date|date:'M j, Y' }}</td>
         <td>{% if row.status == 'expired' or row.status == 'invalidated' %}<span>{{ item.get_kind_display }} · {% if row.status == 'invalidated' %}Invalidated{% else %}Expired{% endif %}</span>{% else %}<a{% if row.status == 'rescinded' %} class="text-danger"{% endif %} href="{% url 'endorsement_detail' item.pk %}">{{ item.get_kind_display }}</a>{% if row.status == 'rescinded' %}<span class="text-danger"> · VOID - Rescinded</span>{% endif %}{% endif %}{% if item.replacement %}<span class="small text-muted"> · Replaced</span>{% endif %}</td>
-        <td>{{ row.document.instructor_name }}</td>
+        <td>{% if is_cfi %}{{ row.document.pilot_name }}{% else %}{{ row.document.instructor_name }}{% endif %}</td>
         <td>{{ row.document.aircraft_model|default:'—' }}</td>
         <td>{% if row.status == 'expired' or row.status == 'invalidated' %}{{ row.flight_reference|default:'—' }}{% elif item.flight_id %}<a href="{% url 'flight_detail' item.flight_id %}">{{ row.flight_reference }}</a>{% elif item.flight_index %}{{ row.flight_reference }} <span class="small text-muted">(entry removed)</span>{% else %}—{% endif %}</td>
         <td>{% if row.status == 'expired' or row.status == 'invalidated' %}<span aria-disabled="true">—</span>{% else %}<a href="{% url 'endorsement_pdf' item.pk %}">PDF</a>{% endif %}</td>
+        {% if is_cfi %}<td>{% if row.tracks_test_result %}{% include 'endorsement/cfi_test_result_controls.html' %}{% else %}—{% endif %}</td><td data-retain-until>{{ row.retain_until|date:'M j, Y' }}</td><td class="text-end">{% if row.tracks_test_result %}{% include 'endorsement/cfi_result_lock.html' %}{% endif %}</td>{% endif %}
       </tr>
     {% endwith %}{% endfor %}
     </tbody>
@@ -19,9 +20,9 @@
 </div>
 {% if is_paginated %}
 <nav class="d-flex justify-content-between mt-3" aria-label="Endorsement pages">
-  <span>{% if page_obj.has_previous %}<a href="{% if is_lessons %}?tab=lessons&amp;lessons_page={{ page_obj.previous_page_number }}{% else %}?page={{ page_obj.previous_page_number }}{% endif %}">Previous</a>{% endif %}</span>
+  <span>{% if page_obj.has_previous %}<a href="{% if is_cfi %}?tab=cfi&amp;cfi_page={{ page_obj.previous_page_number }}{% elif is_lessons %}?tab=lessons&amp;lessons_page={{ page_obj.previous_page_number }}{% else %}?page={{ page_obj.previous_page_number }}{% endif %}">Previous</a>{% endif %}</span>
   <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-  <span>{% if page_obj.has_next %}<a href="{% if is_lessons %}?tab=lessons&amp;lessons_page={{ page_obj.next_page_number }}{% else %}?page={{ page_obj.next_page_number }}{% endif %}">Next</a>{% endif %}</span>
+  <span>{% if page_obj.has_next %}<a href="{% if is_cfi %}?tab=cfi&amp;cfi_page={{ page_obj.next_page_number }}{% elif is_lessons %}?tab=lessons&amp;lessons_page={{ page_obj.next_page_number }}{% else %}?page={{ page_obj.next_page_number }}{% endif %}">Next</a>{% endif %}</span>
 </nav>
 {% endif %}
 {% else %}<p class="mb-0">{% if is_lessons %}No Flight Lessons Found.{% else %}No endorsements found.{% endif %}</p>{% endif %}

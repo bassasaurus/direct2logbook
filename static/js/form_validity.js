@@ -12,25 +12,40 @@
     return !(password && confirmation && active(confirmation) && password.value !== confirmation.value);
   }
   function setupForm(form) {
+    const tracksSavedState = form.dataset.saveState === 'true';
+    const snapshot = () => JSON.stringify(Array.from(form.elements)
+      .filter(field => field.name && !['submit', 'button'].includes(field.type))
+      .map(field => [field.name, ['checkbox', 'radio'].includes(field.type) ? field.checked : field.value]));
+    const baseline = tracksSavedState ? snapshot() : null;
+    let saving = false;
+    const changed = () => form.dataset.saveErrors === 'true' || snapshot() !== baseline;
     function buttons() {
       return Array.from(form.querySelectorAll('button:not([type]), button[type="submit"], input[type="submit"]'))
         .filter(button => !button.matches(managedElsewhere));
     }
     function update() {
-      const disabled = !formIsValid(form);
-      buttons().forEach(button => { if (button.disabled !== disabled) button.disabled = disabled; });
+      const dirty = tracksSavedState && changed();
+      const disabled = !formIsValid(form) || tracksSavedState && (!dirty || saving);
+      buttons().forEach(button => {
+        if (button.disabled !== disabled) button.disabled = disabled;
+        if (tracksSavedState) button.textContent = saving ? 'Saving…' : dirty ? 'Save' : 'Saved';
+      });
     }
     const schedule = () => root.queueMicrotask(update);
     form.addEventListener('input', schedule);
     form.addEventListener('change', schedule);
     form.addEventListener('form-validation', update);
+    form.addEventListener('defaultschange', schedule);
     if (root.jQuery) root.jQuery(form).on('input.submitValidity change.submitValidity changeDate.submitValidity', schedule);
     form.addEventListener('submit', function (event) {
       const controls = buttons();
       if (!controls.length || event.submitter && !controls.includes(event.submitter)) return;
-      if (!formIsValid(form)) { event.preventDefault(); update(); }
+      if (!formIsValid(form) || tracksSavedState && (!changed() || saving)) { event.preventDefault(); update(); }
+      else if (tracksSavedState) root.queueMicrotask(() => {
+        if (!event.defaultPrevented) {saving = true; update();}
+      });
     }, true);
-    root.addEventListener('pageshow', schedule);
+    root.addEventListener('pageshow', () => {saving = false; schedule();});
     // Handles conditional requirements and asynchronous validators (e.g. airports).
     if (root.MutationObserver) new root.MutationObserver(records => {
       if (records.some(record => !record.target.matches('button, input[type="submit"]'))) schedule();

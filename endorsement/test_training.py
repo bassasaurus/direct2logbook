@@ -95,7 +95,7 @@ class TrainingTests(TestCase):
         data=self.payload('IPC');form=EndorsementForm(data,flight=self.flight)
         old_capture={}
         for name,field in form.fields.items():
-            if name in ('signature','completed_date','platform','category','flight_index','verification_id','verification_code','supersedes','correction_reason','supporting_flights'):continue
+            if name in ('issuing_instructor','signature','completed_date','platform','category','flight_index','verification_id','verification_code','supersedes','correction_reason','supporting_flights'):continue
             value=field.clean(field.widget.value_from_datadict(data,{},name))
             old_capture[name]=value.isoformat() if hasattr(value,'isoformat') else str(value) if name=='submission_id' else value
         self.assertEqual(capture_request_digest(data,self.flight.pk),digest({'flight_index':self.flight.pk,'capture':old_capture}))

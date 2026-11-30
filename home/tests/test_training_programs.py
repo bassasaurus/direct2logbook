@@ -26,6 +26,7 @@ class TrainingProgramTests(TestCase):
         return Flight.objects.bulk_create([Flight(**values)])[0]
 
     def test_totals_match_records_exclude_other_users_future_and_aircraft(self):
+        self.session('2.5', '121')
         self.session('2.3', '141')
         self.session('1.7', '141', 'FTD')
         self.session('3.2', '142')
@@ -42,14 +43,15 @@ class TrainingProgramTests(TestCase):
             client = APIClient()
             client.force_authenticate(self.user)
             response = client.get('/api/mobile/stats/')
-        self.assertEqual([r['total'] for r in rows], [Decimal('4.0'), Decimal('3.2'), Decimal('2.3')])
-        self.assertEqual(rows[0]['ffs'], Decimal('2.3'))
-        self.assertEqual(rows[0]['ftd'], Decimal('1.7'))
-        self.assertEqual(rows[2]['unclassified'], Decimal('0.8'))
-        self.assertEqual(rows[2]['atd'], Decimal('1.5'))
+        self.assertEqual([r['total'] for r in rows], [Decimal('2.5'), Decimal('4.0'), Decimal('3.2'), Decimal('2.3')])
+        self.assertEqual(rows[0]['ffs'], Decimal('2.5'))
+        self.assertEqual(rows[1]['ftd'], Decimal('1.7'))
+        self.assertEqual(rows[3]['unclassified'], Decimal('0.8'))
+        self.assertEqual(rows[3]['atd'], Decimal('1.5'))
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['simulator_program_totals'], rows)
         html = render_to_string('home/training_programs.html', {'simulator_program_totals': rows})
+        self.assertIn('Part 121', html)
         self.assertIn('Part 141', html)
         self.assertIn('Part 142', html)
         self.assertIn('4.0', html)
@@ -60,7 +62,7 @@ class TrainingProgramTests(TestCase):
                 self.session('1.0', **extra)
 
     def test_web_form_saves_program_and_allows_unspecified(self):
-        for program in ('141', '142', ''):
+        for program in ('121', '141', '142', ''):
             form = FlightForm(user=self.user, data={'date': '2026-11-01', 'duration': '2.0', 'aircraft_type': self.aircraft.pk,
                 'simulator': True, 'device_type': 'FFS', 'device_id': 'SIM-1', 'training_program': program, 'dual': True})
             self.assertTrue(form.is_valid(), form.errors)

@@ -33,6 +33,8 @@ class CatalogTests(TestCase):
             if spec['type']=='decimal':value='12.5'
             data[spec['name']]=value
         data.update(changes)
+        if data.get('issuer_role') == 'ground_instructor' and 'instructor_certificate' not in changes:
+            data['instructor_certificate'] = '7654321'
         return data
 
     def form(self,kind,**changes):

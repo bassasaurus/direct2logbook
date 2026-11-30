@@ -1,3 +1,4 @@
+from api.instructor_settings import InstructorSettingsView
 from api.flight_defaults import FlightDefaultsView
 from api.mobile_reminders import MobileRegulatoryPreferencesView
 from api.mobile_reminders import (
@@ -22,6 +23,7 @@ from api.mobile_sync import MobileSessionView, MobileFlightSyncView
 from .mobile_endorsements import MobileEndorsementInvitationResendView, MobileEndorsementCatalogView, MobileEndorsementInvitationView, MobileTrainingEndorsementsView, MobileEndorsementsView, MobileEndorsementPDFView, MobileEndorsementRetryView
 
 urlpatterns = [
+    path('mobile/instructor-settings/', InstructorSettingsView.as_view(), name='mobile_instructor_settings'),
     path('mobile/flight-defaults/', FlightDefaultsView.as_view(), name='mobile_flight_defaults'),
     path('mobile/endorsements/invitations/<int:pk>/resend/',MobileEndorsementInvitationResendView.as_view()),
     path('mobile/endorsements/catalog/', MobileEndorsementCatalogView.as_view()),

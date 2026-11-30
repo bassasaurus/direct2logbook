@@ -18,15 +18,15 @@ class DefaultsSettingsTests(TestCase):
                 'default_sic':'on','default_cross_country':'on'}
 
     def test_settings_has_defaults_card_and_owned_aircraft(self):
-        response = self.client.get('/accounts/profile/')
+        response = self.client.get('/accounts/settings/')
         self.assertEqual(response.status_code, 200)
         self.assertContains(response,'<h5 id="defaults-heading">Defaults</h5>')
         self.assertContains(response,'B737')
         self.assertNotContains(response,'A320')
 
     def test_settings_updates_defaults_together(self):
-        response = self.client.post('/accounts/profile/', self.data())
-        self.assertRedirects(response,'/accounts/profile/',fetch_redirect_response=False)
+        response = self.client.post('/accounts/settings/', self.data())
+        self.assertRedirects(response,'/accounts/settings/',fetch_redirect_response=False)
         self.aircraft.refresh_from_db()
         self.user.profile.refresh_from_db()
         self.assertTrue(self.aircraft.is_default and self.aircraft.default_cross_country)
@@ -35,8 +35,8 @@ class DefaultsSettingsTests(TestCase):
 
     def test_invalid_choice_is_atomic_and_foreign_aircraft_cannot_be_default(self):
         for invalid in ({'aircraft':self.foreign.pk},{'operating_rule':'91/135'},{'default_pic':'on'}):
-            response = self.client.post('/accounts/profile/', {**self.data(),**invalid})
-            self.assertEqual(response.status_code,200)
+            response = self.client.post('/accounts/settings/', {**self.data(),**invalid})
+            self.assertEqual(response.status_code,400)
             self.aircraft.refresh_from_db()
             self.user.profile.refresh_from_db()
             self.assertFalse(self.aircraft.is_default)
@@ -44,12 +44,12 @@ class DefaultsSettingsTests(TestCase):
 
     def test_selected_aircraft_receives_only_its_own_presets(self):
         second = Aircraft.objects.create(user=self.user, aircraft_type='C172', default_crew_role='PIC')
-        self.client.post('/accounts/profile/', self.data())
+        self.client.post('/accounts/settings/', self.data())
         second.refresh_from_db()
         self.assertEqual(second.default_crew_role,'PIC')
         self.aircraft.refresh_from_db()
         self.assertEqual(self.aircraft.default_crew_role,'SIC')
-        response = self.client.get('/accounts/profile/')
+        response = self.client.get('/accounts/settings/')
         self.assertContains(response,'id="aircraft-default-selections"')
         self.assertNotContains(response, 'Aircraft Presets')
 
@@ -64,3 +64,63 @@ class DefaultsSettingsTests(TestCase):
         self.assertEqual(response.status_code,200)
         self.other.profile.refresh_from_db()
         self.assertEqual(self.other.profile.default_operating_rule,'')
+
+    def test_settings_are_separate_from_profile_and_require_login(self):
+        settings = self.client.get('/accounts/settings/')
+        self.assertContains(settings, 'id="appearance-heading"')
+        self.assertContains(settings, 'data-appearance-choice', count=3)
+        profile = self.client.get('/accounts/profile/')
+        self.assertNotContains(profile, 'id="defaults-heading"')
+        self.assertNotContains(profile, 'id="appearance-heading"')
+        self.assertContains(profile, 'href="/accounts/settings/"')
+        self.client.logout()
+        self.assertEqual(self.client.get('/accounts/settings/').status_code, 302)
+
+    def test_old_profile_defaults_submission_does_not_clear_certificates(self):
+        self.user.profile.flight_instructor_certificate = True
+        self.user.profile.save(update_fields=['flight_instructor_certificate'])
+        response = self.client.post('/accounts/profile/', self.data())
+        self.assertRedirects(response, '/accounts/settings/', fetch_redirect_response=False)
+        self.user.profile.refresh_from_db()
+        self.assertTrue(self.user.profile.flight_instructor_certificate)
+
+    def test_cfi_feature_preference_controls_instructor_ui_without_removing_records(self):
+        self.assertFalse(self.user.profile.cfi_features_enabled)
+        page = self.client.get('/training/?tab=cfi')
+        self.assertNotContains(page, 'id="training-cfi-tab"')
+        self.assertEqual(page.context['active_training_tab'], 'endorsements')
+        self.assertNotContains(self.client.get('/training/endorsements/add/?kind=A36'), 'type="checkbox" name="issuing_instructor"')
+        response = self.client.post('/accounts/settings/', {'section':'cfi_features', 'cfi_features_enabled':'on', 'instructor_certificate_number':'1234567CFI', 'user':self.other.pk})
+        self.assertRedirects(response, '/accounts/settings/', fetch_redirect_response=False)
+        self.user.profile.refresh_from_db(); self.other.profile.refresh_from_db()
+        self.assertTrue(self.user.profile.cfi_features_enabled)
+        self.assertEqual(self.user.profile.instructor_certificate_number, '1234567CFI')
+        self.assertFalse(self.other.profile.cfi_features_enabled)
+        self.assertContains(self.client.get('/training/?tab=cfi'), 'id="training-cfi-tab"')
+        self.client.post('/accounts/settings/', {'section':'cfi_features'})
+        self.user.profile.refresh_from_db()
+        self.assertFalse(self.user.profile.cfi_features_enabled)
+
+    def test_instructor_certificate_format_and_ground_preference(self):
+        from profile.forms import CfiFeaturesForm
+        for value, expected in [('1234567CFI','1234567CFI'), (' 123456789 cfi ', '123456789CFI'), ('246744CFI','246744CFI')]:
+            form = CfiFeaturesForm({'cfi_features_enabled':'on','instructor_kind':'flight_instructor','instructor_certificate_number':value}, instance=self.user.profile)
+            self.assertTrue(form.is_valid(), form.errors)
+            self.assertEqual(form.cleaned_data['instructor_certificate_number'], expected)
+        for value in ['1234567', '1234567890', '123ABC', '123CFICFI', '123-4567', '１２３４５６７']:
+            form = CfiFeaturesForm({'instructor_kind':'flight_instructor','instructor_certificate_number':value}, instance=self.user.profile)
+            self.assertFalse(form.is_valid(), value)
+            self.assertIn('instructor_certificate_number', form.errors)
+        response = self.client.post('/accounts/settings/', {'section':'cfi_features','cfi_features_enabled':'on','instructor_kind':'ground_instructor','instructor_certificate_number':'1234567'})
+        self.assertEqual(response.status_code, 302)
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.instructor_certificate_number, '1234567')
+        self.assertEqual(self.user.profile.instructor_kind, 'ground_instructor')
+
+    def test_missing_cfi_suffix_stays_invalid_until_corrected(self):
+        from profile.forms import CfiFeaturesForm
+        form = CfiFeaturesForm({'cfi_features_enabled':'on','instructor_kind':'flight_instructor','instructor_certificate_number':'1234567'}, instance=self.user.profile)
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors['instructor_certificate_number'], ['Append CFI to Certificate Number'])
+        form = CfiFeaturesForm({'cfi_features_enabled':'on','instructor_kind':'flight_instructor','instructor_certificate_number':''}, instance=self.user.profile)
+        self.assertFalse(form.is_valid())

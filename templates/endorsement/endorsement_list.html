@@ -1,5 +1,6 @@
 {% extends 'layouts/card_page.html' %}
 {% load date_display static %}
+{% block page_container_class %}container-fluid px-3 px-lg-4{% endblock %}
 {% block card_content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
 {% if catalog_groups %}
@@ -7,6 +8,7 @@
     <button class="nav-link{% if active_training_tab == 'endorsements' %} active{% endif %}" id="training-endorsements-tab" data-bs-toggle="tab" data-bs-target="#training-endorsements" type="button" role="tab" aria-controls="training-endorsements" aria-selected="{% if active_training_tab == 'endorsements' %}true{% else %}false{% endif %}">Endorsements</button>
     <button class="nav-link{% if active_training_tab == 'lessons' %} active{% endif %}" id="training-lessons-tab" data-bs-toggle="tab" data-bs-target="#training-lessons" type="button" role="tab" aria-controls="training-lessons" aria-selected="{% if active_training_tab == 'lessons' %}true{% else %}false{% endif %}">Lessons</button>
     <button class="nav-link{% if active_training_tab == 'certificates' %} active{% endif %}" id="training-certificates-tab" data-bs-toggle="tab" data-bs-target="#training-certificates" type="button" role="tab" aria-controls="training-certificates" aria-selected="{% if active_training_tab == 'certificates' %}true{% else %}false{% endif %}">Certificate Progress</button>
+    {% if request.user.profile.cfi_features_enabled %}<button class="nav-link{% if active_training_tab == 'cfi' %} active{% endif %}" id="training-cfi-tab" data-bs-toggle="tab" data-bs-target="#training-cfi" type="button" role="tab" aria-controls="training-cfi" aria-selected="{% if active_training_tab == 'cfi' %}true{% else %}false{% endif %}">Instructor</button>{% endif %}
   </nav>
 {% else %}<h4 class="mb-0">{{ page_title }}</h4>{% endif %}
 </div>
@@ -17,10 +19,7 @@
   <aside class="col-12 col-lg-4 col-xl-3">{% include 'endorsement/endorsement_catalog_nav.html' %}</aside>
   <div class="col-12 col-lg-8 col-xl-9">
 {% endif %}
-{% for item in correction_requests %}<section class="card mb-3"><div class="card-body">
-<h6>Instructor Requested a Correction</h6><p>{{ item.reason }}</p>
-<a href="{% url 'pilot_endorsement_correction' item.pk %}">Review Correction</a>
-</div></section>{% endfor %}
+{% include 'endorsement/correction_cards.html' %}
 {% include 'endorsement/signoff_pending_cards.html' %}
 <div id="endorsement-records" data-signoff-records data-endorsement-status-url="{% url 'endorsement_status' %}">{% include 'endorsement/endorsement_records.html' %}</div>
 {% if catalog_groups %}</div></div></div>
@@ -28,7 +27,33 @@
 <div id="lesson-records" data-signoff-records data-endorsement-status-url="{% url 'endorsement_status' %}">
 {% include 'endorsement/endorsement_records.html' with endorsements=lessons page_obj=lesson_page is_paginated=lessons_paginated is_lessons=True %}
 </div></div>
-<div class="tab-pane fade{% if active_training_tab == 'certificates' %} show active{% endif %}" id="training-certificates" role="tabpanel" aria-labelledby="training-certificates-tab" tabindex="0"><p class="mb-0">Coming Soon</p></div>
+{% if request.user.profile.cfi_features_enabled %}<div class="tab-pane fade{% if active_training_tab == 'cfi' %} show active{% endif %}" id="training-cfi" role="tabpanel" aria-labelledby="training-cfi-tab" tabindex="0">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+<p class="small text-muted mb-0">Endorsements You've Issued. Keep Instructor Records for at Least 36 Months and Retain Your Own Copies.</p>
+<div class="ms-auto text-end" data-cfi-result-summary aria-live="polite" title="Saved Passed/Failed results. Pending, Discontinued and invalidated or replaced endorsements are excluded.">
+<span class="text-nowrap">Pass <strong data-pass-percentage>{% if test_result_summary.total %}{{ test_result_summary.passed_percent }}%{% else %}—{% endif %}</strong></span>
+<div class="small text-muted" data-result-total>{{ test_result_summary.total }} Completed Test{{ test_result_summary.total|pluralize }}</div>
+</div></div>
+<div class="card mb-3"><div class="card-body py-2" data-gold-seal-progress>
+<strong>Gold Seal Progress</strong>
+<div data-gold-seal-summary>{{ gold_seal_progress.total }}/10 Practical Tests · First-Attempt Pass {{ gold_seal_progress.passed_percent|default_if_none:'—' }}{% if gold_seal_progress.total %}%{% endif %} · {% if gold_seal_progress.performance_met %}Performance Target Met{% else %}Target: 80%{% endif %}</div>
+<p class="small text-muted mb-0">Previous 24 Calendar Months. Mark First Attempt on Qualifying Practical-Test Results. Knowledge Tests and Retests Do Not Count. Pilot and Ground Instructor Qualifications Require Separate Verification.</p>
+</div></div>
+<a class="btn btn-primary mb-3" href="{% url 'endorsement_new' %}?issuing_instructor=1">New Endorsement</a>
+{% include 'endorsement/correction_cards.html' with correction_requests=cfi_corrections %}
+{% include 'endorsement/signoff_pending_cards.html' with pending_invitations=cfi_pending records_target='#cfi-records' %}
+<div id="cfi-records" data-signoff-records data-endorsement-status-url="{% url 'endorsement_status' %}">
+{% include 'endorsement/endorsement_records.html' with endorsements=cfi_records page_obj=cfi_page is_paginated=cfi_paginated is_cfi=True %}
+</div></div>
+{% endif %}<div class="tab-pane fade{% if active_training_tab == 'certificates' %} show active{% endif %}" id="training-certificates" role="tabpanel" aria-labelledby="training-certificates-tab" tabindex="0"><p class="mb-0">Coming Soon</p></div>
 </div>{% endif %}
+<script src="{% static 'js/invitation_resend.js' %}?v=inline-3" defer></script>
+<script src="{% static 'js/signoff_updates.js' %}?v=cfi-regions-5" defer></script>
+<link rel="stylesheet" href="{% static 'vendor/flatpickr/flatpickr.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=month-grid-1">
+<script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
+<script src="{% static 'js/endorsement_calendar.js' %}?v=past-training-2" defer></script>
+<script src="{% static 'js/instructor_test_result.js' %}?v=inline-locks-1" defer></script>
+<script src="{% static 'js/training_tabs.js' %}" defer></script>
 <script src="{% static 'js/endorsement_status.js' %}?v=lessons-2" defer></script>
 {% endblock %}

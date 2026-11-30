@@ -34,7 +34,7 @@ def capture_request_digest(data, flight_index):
     form = EndorsementForm(data, flight=None)
     cleaned = {}
     for name, field in form.fields.items():
-        if name not in data and (name in ('supporting_flights', 'authorization_days', 'weather_limitations', 'issuer_role') or name.startswith('detail_')):
+        if name not in data and (name in ('issuing_instructor', 'supporting_flights', 'authorization_days', 'weather_limitations', 'issuer_role') or name.startswith('detail_')):
             continue
         if name == 'signature' or (name in ('completed_date', 'platform', 'category', 'flight_index', 'verification_id', 'verification_code', 'supersedes', 'correction_reason') and name not in data):
             continue
@@ -61,6 +61,7 @@ def endorsement_text(document, *, partial=False):
 
 
 class EndorsementForm(forms.Form):
+    issuing_instructor = forms.BooleanField(required=False, widget=forms.HiddenInput)
     verification_id = forms.UUIDField(required=False, widget=forms.HiddenInput)
     verification_code = forms.RegexField(r'^\d{6}$', required=False, label='Email Code', widget=forms.TextInput(attrs={'inputmode': 'numeric', 'autocomplete': 'one-time-code', 'placeholder': '6-digit email code'}))
     supersedes = forms.IntegerField(required=False, min_value=1, widget=forms.HiddenInput)
@@ -160,7 +161,21 @@ class EndorsementForm(forms.Form):
             import uuid
             self.initial.update(submission_id=uuid.uuid4(), stroke_aspect_ratio=3)
             if self.user:
-                self.initial.update(pilot_name=self.user.get_full_name(), pilot_email=self.user.email)
+                if self.initial.get('issuing_instructor'):
+                    from .instructor_records import instructor_defaults
+                    defaults = instructor_defaults(self.user)
+                    role_field = self.fields.get('issuer_role')
+                    allowed = [key for key, label in role_field.choices] if role_field else ['flight_instructor']
+                    if defaults['issuer_role'] not in allowed:
+                        defaults.pop('instructor_certificate', None)
+                        defaults.pop('issuer_role', None)
+                    for key, value in defaults.items():
+                        self.initial.setdefault(key, value)
+                    for key in ('pilot_name', 'pilot_email', 'pilot_certificate', 'pilot_grade'):
+                        self.initial.setdefault(key, '')
+                else:
+                    self.initial.setdefault('pilot_name', self.user.get_full_name())
+                    self.initial.setdefault('pilot_email', self.user.email)
             self.initial.setdefault('kind', kind)
             self.initial.setdefault('platform', 'aircraft')
             if flight:
@@ -202,6 +217,20 @@ class EndorsementForm(forms.Form):
 
     def clean(self):
         data = super().clean()
+        if data.get('issuing_instructor') and (not self.user or
+                data.get('instructor_email', '').casefold() != self.user.email.casefold()):
+            self.add_error('instructor_email', 'Use your account email when you are the issuing instructor.')
+        entry = CATALOG.get(data.get('kind'))
+        role = data.get('issuer_role') or (entry or {}).get('issuer')
+        if data.get('kind') in ('BFR', 'IPC'):
+            role = 'flight_instructor'
+        if role in ('flight_instructor', 'ground_instructor') and data.get('instructor_certificate'):
+            from profile.certificate_numbers import instructor_certificate_number
+            try:
+                data['instructor_certificate'] = instructor_certificate_number(
+                    data['instructor_certificate'], flight_instructor=role == 'flight_instructor')
+            except ValidationError as error:
+                self.add_error('instructor_certificate', error)
         signed_at = data.get('signed_at')
         if signed_at and signed_at > timezone.now() + timedelta(minutes=5):
             self.add_error('signed_at', 'Check the device clock and sign again.')
@@ -331,6 +360,8 @@ class EndorsementForm(forms.Form):
         result = {**{key: data[key] for key in keys}, 'instructor_end_date': data['instructor_end_date'].isoformat() if data.get('instructor_end_date') else '',
                 'completed_date': data['completed_date'].isoformat(), 'platform': data['platform'],
                 'category': data['category'], 'template_version': TEMPLATE_VERSION}
+        if data.get('issuing_instructor'):
+            result['issuing_instructor'] = True
         if data['kind'] not in ('BFR', 'IPC'):
             result.update(template_version=VERSION, kind_label=short_label(data['kind']), reference=CATALOG[data['kind']]['reference'],
                 details={name: data[name].isoformat() if hasattr(data[name], 'isoformat') else str(data[name]) if name.startswith('detail_') else data[name] for name in self.detail_names})
@@ -344,7 +375,7 @@ class EndorsementForm(forms.Form):
         return result
 
 
-def sign_endorsement(user, flight, form, *, invitation=None):
+def sign_endorsement(user, flight, form, *, invitation=None, signing_actor=None):
     from .models import Endorsement
     from .verification import check_challenge
     if (flight is not None and flight.user_id != user.pk) or (form.user is not None and form.user.pk != user.pk):
@@ -362,11 +393,11 @@ def sign_endorsement(user, flight, form, *, invitation=None):
             if previous and previous.request_fingerprint == capture_request_digest(form.data, form.request_flight_index):
                 return previous
             raise
-    return _sign_endorsement(user, flight, form, invitation=invitation)
+    return _sign_endorsement(user, flight, form, invitation=invitation, signing_actor=signing_actor)
 
 
 @transaction.atomic
-def _sign_endorsement(user, flight, form, *, invitation=None):
+def _sign_endorsement(user, flight, form, *, invitation=None, signing_actor=None):
     from endorsement.models import Endorsement, EndorsementDelivery
     if (flight is not None and flight.user_id != user.pk) or (form.user is not None and form.user.pk != user.pk):
         raise ValidationError('Flight does not belong to this account.')
@@ -400,17 +431,24 @@ def _sign_endorsement(user, flight, form, *, invitation=None):
     from .verification import details_digest
     if details_digest(review) != details_digest(form):
         raise ValidationError('Signing details differ from the invitation.')
+    if invitation.account_signing:
+        from .invitations import require_account_signer
+        if signing_actor is None or signing_actor.pk != user.pk:
+            raise ValidationError('Sign in to the issuing instructor account.')
+        require_account_signer(signing_actor, form)
     from .verification import consume_challenge
     payload['signing_audit'] = consume_challenge(user, form) if form.cleaned_data.get('verification_id') else {
-        'method':'email_invitation_link',
+        'method':'authenticated_instructor_account' if invitation.account_signing else 'email_invitation_link',
         'email':form.cleaned_data['instructor_email'],
         'verified_at':timezone.now().isoformat(),
         'invitation_expires_at':invitation.expires_at.isoformat(),
         'details_digest':details_digest(form),
     }
+    if invitation.account_signing:
+        payload['signing_audit']['account_user_id'] = signing_actor.pk
     received_at = timezone.now()
     client_signed_at = payload['signed_at']
-    payload['signing_audit'].update(training_record=flight_snapshot(flight), invitation_id=invitation.pk, invitation_sent_at=(invitation.last_sent_at or invitation.created_at).isoformat(), consent_text=consent_for(form), consent_version=CONSENT_VERSION,
+    payload['signing_audit'].update(training_record=flight_snapshot(flight), invitation_id=invitation.pk, invitation_sent_at=None if invitation.account_signing else (invitation.last_sent_at or invitation.created_at).isoformat(), consent_text=consent_for(form), consent_version=CONSENT_VERSION,
         consent_accepted=True, client_signed_at=client_signed_at,
         signing_timezone=form.cleaned_data.get('signing_timezone') or 'UTC',
         server_received_at=received_at.isoformat(),
@@ -426,6 +464,7 @@ def _sign_endorsement(user, flight, form, *, invitation=None):
         from .custody import invalidate_signed_record
         invalidate_signed_record(user, original, form.cleaned_data['correction_reason'])
     endorsement = Endorsement.objects.create(user=user, flight=flight, flight_index=index, supersedes=original,
+        issuing_instructor=bool(form.cleaned_data.get('issuing_instructor')),
         submission_id=form.cleaned_data['submission_id'], kind=payload['document']['kind'], completed_date=form.cleaned_data['completed_date'],
         encrypted_data=encrypt_payload({'endorsement': payload}, user.pk), fingerprint=fingerprint, request_fingerprint=request_fingerprint)
     from .models import EndorsementLifecycle
@@ -451,6 +490,8 @@ def _sign_endorsement(user, flight, form, *, invitation=None):
 
 
 def update_reminder(user, endorsement):
+    if endorsement.issuing_instructor:
+        return
     if endorsement.kind not in ('BFR','IPC','A64','A68','A70'):
         return
     from profile.models import Reminder
@@ -475,6 +516,8 @@ def update_reminder(user, endorsement):
 
 
 def reset_corrected_reminder(user, original):
+    if original.issuing_instructor:
+        return
     if original.kind not in ('BFR','IPC','A64','A68','A70'):
         return
     """Remove currency credit from a superseded completion, preserving newer entries."""

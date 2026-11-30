@@ -8,7 +8,7 @@ from flights.models import Flight
 def training_program_totals(user):
     rows = {key: {'program': key, 'label': label, 'total': Decimal('0.0'),
                   'ffs': Decimal('0.0'), 'ftd': Decimal('0.0'), 'atd': Decimal('0.0'), 'unclassified': Decimal('0.0')}
-            for key, label in [('141', 'Part 141'), ('142', 'Part 142'), ('', 'Not specified')]}
+            for key, label in [('121', 'Part 121'), ('141', 'Part 141'), ('142', 'Part 142'), ('', 'Not specified')]}
     groups = Flight.objects.filter(user=user, simulator=True, date__lte=timezone.localdate()).order_by().values(
         'training_program', 'device_type').annotate(hours=Sum('duration'))
     for group in groups:

@@ -13,30 +13,35 @@
     <div id="endorsement-test-field" class="col-12 mb-3" hidden></div>
     <div class="col-12 mb-3">{% include 'endorsement/endorsement_field.html' with field=form.completed_date %}</div>
     <div class="col-12 mb-3">{% include 'endorsement/endorsement_field.html' with field=form.aircraft_model %}</div>
+    {% if form.kind.value == 'LES' %}<div id="endorsement-specific-fields" class="row g-3 mb-3">{% for field in form %}{% if field.name in form.detail_names %}<div class="col-12">{% include 'endorsement/endorsement_field.html' %}</div>{% endif %}{% endfor %}</div>{% endif %}
+    <div id="endorsement-authorization-fields" class="row g-3 mb-3" hidden></div>
     <div class="col-12 mb-3">{% include 'endorsement/endorsement_field.html' with field=form.platform %}</div>
     <div class="col-12 mb-3" data-ipc-fields hidden>{% include 'endorsement/endorsement_field.html' with field=form.category %}</div>
     <section aria-labelledby="endorsement-pilot-heading">{% include 'endorsement/endorsement_pilot_fields.html' %}</section>
     {% include 'endorsement/endorsement_preview_card.html' %}
   </div>
   <div class="col-12 col-md-6">
-    <div id="endorsement-specific-fields" class="row g-3 mb-3">{% for field in form %}{% if field.name in form.detail_names %}<div class="col-12">{% include 'endorsement/endorsement_field.html' %}</div>{% endif %}{% endfor %}</div>
+    {% if form.kind.value != 'LES' %}<div id="endorsement-specific-fields" class="row g-3 mb-3">{% for field in form %}{% if field.name in form.detail_names %}<div class="col-12">{% include 'endorsement/endorsement_field.html' %}</div>{% endif %}{% endfor %}</div>{% endif %}
     <section aria-labelledby="endorsement-instructor-heading">{% include 'endorsement/endorsement_instructor_fields.html' %}</section>
   </div>
 </div>
 <p id="endorsement-authorization" aria-live="polite" hidden></p>
 {% if editing_invitation %}<p>Editing an unsigned request. Saving sends a new signing invitation and cancels the previous link.</p>{% endif %}
 {% if correcting %}<p>Replacing <a href="{% url 'endorsement_detail' correcting.pk %}">{{ correcting.reference_label }}</a>. The original is invalidated and preserved. This replacement requires a new instructor signature.</p><div class="mb-3">{% include 'endorsement/endorsement_field.html' with field=form.correction_reason %}</div>{% endif %}
-<p class="small text-muted">The instructor receives a private link to review and sign on their own device. No account is required. The invitation expires in 24 hours.</p>
+{% if can_sign_here %}<fieldset class="mb-3"><legend class="form-label fs-6">Signing Method</legend>
+<div class="d-flex flex-wrap gap-3">{% for option in form.signing_method %}<label class="form-check mb-0">{{ option.tag }} {{ option.choice_label }}</label>{% endfor %}</div>{{ form.signing_method.errors }}</fieldset>{% endif %}
+<p class="small text-muted" data-signing-method-note>The instructor receives a private link to review and sign on their own device. No account is required. The invitation expires in 24 hours.</p>
 <p class="small text-muted">{{ responsibility }}</p>
 <p id="endorsement-errors" class="text-danger" aria-live="polite"></p>
 <button type="submit" data-validation-request class="btn btn-primary">{% if editing_invitation %}Save Changes and Email Instructor{% else %}Email Instructor to Sign{% endif %}</button>
 </form></div></div>
 {{ catalog|json_script:'endorsement-catalog' }}
 <link rel="stylesheet" href="{% static 'vendor/flatpickr/flatpickr.min.css' %}">
-<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=month-grid-1">
+<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=duration-no-spinner-2">
 <script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
 <script src="{% static 'js/endorsement_calendar.js' %}?v=past-training-2" defer></script>
-<script src="{% static 'js/endorsement_month.js' %}?v=month-grid-1" defer></script>
-<script src="{% static 'js/endorsement_catalog.js' %}?v=endorsement-past-dates-23" defer></script>
+<script src="{% static 'js/endorsement_month.js' %}?v=duration-no-spinner-2" defer></script>
+<script src="{% static 'js/endorsement_catalog.js' %}?v=duration-no-spinner-25" defer></script>
 
+<script src="{% static 'js/instructor_certificate.js' %}" defer></script>
 {% endblock %}

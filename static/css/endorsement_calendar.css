@@ -20,3 +20,8 @@
 .endorsement-month-grid button { min-height: 2.75rem; }
 .endorsement-month-grid .is-current-month { box-shadow: inset 0 0 0 1px var(--bs-border-color, #dee2e6); }
 .endorsement-month-grid button[aria-pressed="true"] { background: #2865bd; color: #fff; border-radius: .25rem; }
+
+/* Keep duration validation without browser spinner controls. */
+.endorsement-duration { appearance: textfield; -moz-appearance: textfield; }
+.endorsement-duration::-webkit-inner-spin-button,
+.endorsement-duration::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

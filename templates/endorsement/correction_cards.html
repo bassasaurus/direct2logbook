@@ -1,0 +1,4 @@
+{% for item in correction_requests %}<section class="card mb-3"><div class="card-body">
+<h6>Instructor Requested a Correction</h6><p>{{ item.reason }}</p>
+<a href="{% url 'pilot_endorsement_correction' item.pk %}">Review Correction</a>
+</div></section>{% endfor %}

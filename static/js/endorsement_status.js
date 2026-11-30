@@ -22,7 +22,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const html = await fetch(window.location.href, {credentials:'same-origin', cache:'no-store', signal:controller.signal});
       if (!html.ok) return;
       const updated = new DOMParser().parseFromString(await html.text(), 'text/html').querySelector(region.id ? `#${region.id}` : '[data-signoff-records]');
-      if (updated) region.replaceChildren(...updated.childNodes);
+      if (updated && !region.querySelector?.('[data-cfi-result][data-dirty="true"]')) {
+        region.replaceChildren(...updated.childNodes);
+        document.dispatchEvent?.(new Event('endorsement-records-updated'));
+      }
     } catch { /* Retry silently; leave the existing list usable. */ }
     finally { clearTimeout(timeout); busy = false; if (!stopped && !document.hidden) timer = setTimeout(poll, 5000); }
   }
