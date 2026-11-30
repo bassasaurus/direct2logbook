@@ -32,20 +32,32 @@ document.addEventListener('DOMContentLoaded', () => {
         const input=document.createElement('input');input.type='hidden';input.name=spec.name;
         input.value=current[spec.name] || spec.initial || '';specific.append(input);continue;
       }
-      const container = document.createElement('div'); container.className = 'col-12 col-md-6';
+      const container = document.createElement('div'); container.className = 'col-12';
       const label = document.createElement('label'); label.htmlFor = `id_${spec.name}`; label.textContent = spec.label; label.className='form-label';
       const input = document.createElement(spec.type === 'choice' ? 'select' : spec.type === 'textarea' ? 'textarea' : 'input');
       input.name=spec.name; input.id=label.htmlFor; input.required=spec.required;
+      if(row.kind==='LES' && spec.type==='textarea')input.rows=5;
       input.className=spec.type==='choice' ? 'form-select' : 'form-control';
       input.setAttribute('aria-label',spec.label);
-      if (spec.type==='choice') for(const [value,text] of [['',spec.label],...spec.choices]) { const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option); }
-      else { input.type=spec.type==='integer'?'number':'text';input.placeholder=spec.label; }
+      if (spec.type==='choice') for(const [value,text] of (spec.name==='issuer_role'?spec.choices:[['',spec.label],...spec.choices])) { const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option); }
+      else { input.type=spec.type==='integer'?'number':'text';input.placeholder=spec.type==='date'?'Select Date':spec.label; }
       if(spec.min_value!=null)input.min=spec.min_value;
       if(spec.max_value!=null)input.max=spec.max_value;
       if(spec.max_length)input.maxLength=spec.max_length;
       input.value=current[spec.name] || spec.initial || (spec.name==='issuer_role' ? spec.choices[0][0] : '');
-      container.append(label,input);
-      if(spec.type==='date')window.setupEndorsementCalendar?.(input);
+      container.append(label);
+      if(spec.type==='date') {
+        input.classList.add('pe-5');
+        const wrapper=document.createElement('div');wrapper.className='position-relative';
+        const icon=document.createElement('span');
+        icon.className='ion-calendar position-absolute top-50 end-0 translate-middle-y me-3';
+        icon.style.pointerEvents='none';icon.setAttribute('aria-hidden','true');
+        wrapper.append(input,icon);container.append(wrapper);
+      } else container.append(input);
+      if(spec.type==='date') {
+        if(spec.on_or_before_endorsement)input.dataset.dateNotFuture='true';
+        window.setupEndorsementCalendar?.(input);
+      }
       if(spec.name==='issuer_role' || spec.placement==='issuer') {container.className='col-12';qualificationField.append(container);} else if(spec.placement==='test') {label.className='visually-hidden';container.className='';testField.hidden=false;testField.append(container);} else specific.append(container);
     }
     form.querySelector('[data-ipc-fields]').hidden=row.kind!=='IPC';
@@ -60,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
     mark(form.elements.aircraft_model,row.needs_aircraft,row.needs_aircraft);
     for(const [name,label] of [['aircraft_model',row.aircraft_label],['completed_date',row.date_label],
       ['instructor_name',row.signer_name_label],['instructor_certificate',row.signer_certificate_label],['instructor_email',row.signer_email_label]]) {
-      const control=form.elements[name];control.placeholder=label;control.setAttribute('aria-label',label);
+      const control=form.elements[name];control.placeholder=name==='completed_date'?'Select Date':label;control.setAttribute('aria-label',label);
       const text=form.querySelector(`label[for="${control.id}"]`);if(text)text.textContent=label;
     }
     document.getElementById('endorsement-instructor-heading').textContent=row.signer_section_label;
@@ -121,7 +133,7 @@ document.addEventListener('DOMContentLoaded', () => {
           if(control.type!=='hidden')control.classList.toggle('is-invalid',!!errors);
         }
         const feedback=document.getElementById('endorsement-errors');
-        feedback.textContent=Object.values(result.errors).flat().map(error=>error.message).filter((value,index,all)=>all.indexOf(value)===index).join(' ');
+        feedback.textContent=Object.values(result.errors).flat().map(error=>error.message==='Required'?'Complete Required Fields':error.message).filter((value,index,all)=>all.indexOf(value)===index).join(' ');
         button.disabled=!result.valid;
       } catch(error) {if(error.name!=='AbortError' && ticket===generation)document.getElementById('endorsement-errors').textContent='Connect to update the preview. Your entries are still here.';}
     },300);

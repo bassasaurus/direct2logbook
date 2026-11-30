@@ -25,17 +25,20 @@ def endorsement_list(request):
     for item in page:
         signed = item.signed_data
         document = signed['document']
-        rows.append({'endorsement': item, 'document': document, 'flight_reference': signed.get('flight_reference') or item.flight_index})
+        from .solo_rescission import status
+        rows.append({'status':status(item,signed), 'endorsement': item, 'document': document, 'flight_reference': signed.get('flight_reference') or item.flight_index})
     from .catalog import catalog_groups
     on_training = request.resolver_match.url_name == 'training'
     from .models import EndorsementInvitation
     from django.utils import timezone
     pending = EndorsementInvitation.objects.filter(user=request.user, consumed_at__isnull=True, revoked_at__isnull=True, expires_at__gt=timezone.now()).order_by('-created_at')
+    from .models import EndorsementCorrectionRequest
+    corrections = EndorsementCorrectionRequest.objects.filter(user=request.user,resolved_at__isnull=True).order_by('-created_at')
     from .encryption import decrypt_payload
     pending = [item for item in pending if decrypt_payload(item.encrypted_data, request.user.pk)['invitation']['kind'] != 'LES']
     return render(request, 'signature/endorsement_list.html', {
         'catalog_groups':catalog_groups('training') if on_training else [],
-        'pending_invitations': pending,
+        'pending_invitations': pending, 'correction_requests':corrections,
         'endorsements': rows, 'page_obj': page, 'is_paginated': page.has_other_pages(),
         'page_title': 'Training' if on_training else 'Endorsements', 'title': 'D-> | Training',
         'home_link': None if on_training else reverse('home'),
@@ -45,11 +48,22 @@ def endorsement_list(request):
 
 @login_required
 @never_cache
-def create_endorsement(request, flight_id=None, corrects_id=None):
+def create_endorsement(request, flight_id=None, corrects_id=None, correction_request_id=None):
     flight = get_object_or_404(Flight.objects.select_related('aircraft_type', 'user'), pk=flight_id, user=request.user) if flight_id else None
     from .catalog import CATALOG
     initial = {'kind': request.GET['kind']} if request.GET.get('kind') in CATALOG else {}
     original = get_object_or_404(Endorsement, pk=corrects_id, user=request.user) if corrects_id else None
+    correction_request = None
+    if correction_request_id:
+        from .models import EndorsementCorrectionRequest
+        from .encryption import decrypt_payload
+        correction_request = get_object_or_404(EndorsementCorrectionRequest.objects.select_related('invitation__flight'),
+            pk=correction_request_id, user=request.user, invitation__isnull=False)
+        if correction_request.resolved_at:
+            return redirect('training')
+        initial.update(decrypt_payload(correction_request.invitation.encrypted_data,request.user.pk)['invitation'])
+        flight = correction_request.invitation.flight
+
     from .catalog import available_for_new
     selected_kind = request.POST.get('kind') or request.GET.get('kind')
     if not original and selected_kind in CATALOG and not available_for_new(selected_kind):
@@ -57,16 +71,21 @@ def create_endorsement(request, flight_id=None, corrects_id=None):
     if original:
         if Endorsement.objects.filter(supersedes=original).exists():
             return redirect('endorsement_detail', pk=original.replacement.pk)
+        if not hasattr(original, 'invalidation'):
+            return invalidate_endorsement(request, original.pk, create_replacement=True)
         document = original.signed_data['document']
         initial.update({key: value for key, value in document.items() if key in EndorsementForm.base_fields})
         initial.update(document.get('details', {}))
-        initial.update(supersedes=original.pk, flight_index=original.flight_id)
+        initial.update(supersedes=original.pk, flight_index=original.flight_id,
+                       correction_reason=original.invalidation.reason[:500])
     if original and original.flight_id:
         flight = original.flight
-    origin = ('flight' if flight else 'training') if not original else None
+    origin = ('flight' if flight else 'training') if not (original or correction_request) else None
     form = EndorsementForm(request.POST or None, flight=flight, user=request.user, initial=initial, details_only=True, origin=origin)
+    form.correction_request = correction_request
     from .catalog_api import catalog_response
-    catalog = catalog_response(request.user, flight if not original else None, include_kind=original.kind if original else None)
+    catalog = catalog_response(request.user, flight if not (original or correction_request) else None,
+        include_kind=original.kind if original else initial.get('kind') if correction_request else None)
     if original and original.kind == 'LES':
         catalog = catalog_response(request.user, flight)
     from django import forms
@@ -85,6 +104,8 @@ def create_endorsement(request, flight_id=None, corrects_id=None):
                     raise ValidationError('This signing request was already used for different details. Review and sign again.')
                 return redirect('endorsement_detail', pk=previous.pk)
             if form.is_valid():
+                if original and (not form.original or form.original.pk != original.pk):
+                    raise ValidationError('The replacement must reference this signed record.')
                 from .invitations import send_invitation
                 send_invitation(request.user, form, request.build_absolute_uri)
                 messages.success(request, 'Signing invitation emailed to the instructor. No endorsement is signed yet.')
@@ -106,8 +127,11 @@ def endorsement_detail(request, pk):
     endorsement = get_object_or_404(Endorsement, pk=pk, user=request.user)
     from signature.rendering import render_signature
     data = endorsement.signed_data
+    from .solo_rescission import status
+    from .expiry import signing_zone
     from django.utils.dateparse import parse_datetime
     return render(request, 'signature/endorsement_detail.html', {'endorsement': endorsement, 'signed': data,
+        'endorsement_status':status(endorsement, data), 'expiry_timezone':signing_zone(data),
         'show_signer_date':signer_date_applies(data['document']), 'signed_at': parse_datetime(data['signed_at']), 'signature_image': render_signature(data['strokes'], data['aspect_ratio']), 'responsibility': RESPONSIBILITY,
         'page_title': 'Endorsement', 'title': 'D-> | Endorsement',
         'home_link': reverse('home'), 'parent_link': reverse('training'), 'parent_name': 'Training'})
@@ -140,7 +164,7 @@ def endorsement_audit(request, pk):
     data = item.signed_data
     invalidation = getattr(item, 'invalidation', None)
     response = JsonResponse({'endorsement_id': item.pk, 'fingerprint': item.fingerprint,
-        'invalidation': {'reason':invalidation.reason, 'actor_id':invalidation.actor_id, 'created_at':invalidation.created_at} if invalidation else None,
+        'invalidation': {'reason':invalidation.reason, 'source':invalidation.source, 'actor_id':invalidation.actor_id, 'created_at':invalidation.created_at} if invalidation else None,
         'audit': data.get('signing_audit'), 'legacy_unverified': 'signing_audit' not in data,
         'supersedes_id': item.supersedes_id,
         'replaced_by_id': Endorsement.objects.filter(supersedes=item).values_list('pk', flat=True).first()})
@@ -151,31 +175,29 @@ def endorsement_audit(request, pk):
 @login_required
 @never_cache
 @require_http_methods(['GET', 'POST'])
-def invalidate_endorsement(request, pk):
+def invalidate_endorsement(request, pk, create_replacement=False):
     from django import forms
-    from django.contrib.auth import get_user_model
-    from django.db import transaction
-    from .models import EndorsementInvalidation
-    from .endorsements import reset_corrected_reminder
+    from .custody import invalidate_signed_record
     class InvalidationForm(forms.Form):
-        reason = forms.CharField(max_length=2000, label='Reason', widget=forms.Textarea(attrs={'class':'form-control', 'rows':3, 'required':True}))
+        reason = forms.CharField(max_length=500 if create_replacement else 2000, label='Reason',
+            widget=forms.Textarea(attrs={'class':'form-control', 'rows':3, 'required':True}))
     item = get_object_or_404(Endorsement, pk=pk, user=request.user)
     if hasattr(item, 'invalidation'):
+        if create_replacement:
+            return redirect('endorsement_correct', corrects_id=pk)
         return redirect('endorsement_detail', pk=pk)
-    form = InvalidationForm(request.POST if request.method == 'POST' else None)
+    form = InvalidationForm(request.POST if request.method == 'POST' else None,
+        initial={'reason':item.correction_request.reason[:500] if create_replacement else item.correction_request.reason} if hasattr(item,'correction_request') else None)
     if request.method == 'POST' and form.is_valid():
-        with transaction.atomic():
-            get_user_model().objects.select_for_update().get(pk=request.user.pk)
-            item = get_object_or_404(Endorsement, pk=pk, user=request.user)
-            _, created = EndorsementInvalidation.objects.get_or_create(endorsement=item,
-                defaults={'actor_id':request.user.pk, 'reason':form.cleaned_data['reason']})
-            if created:
-                reset_corrected_reminder(request.user, item)
-        messages.success(request, 'Endorsement invalidated. The original signed record and audit trail are preserved.')
+        invalidate_signed_record(request.user, item, form.cleaned_data['reason'])
+        messages.success(request, 'Endorsement invalidated. The original signed record is preserved; both signatories will be notified.')
+        if create_replacement:
+            return redirect('endorsement_correct', corrects_id=pk)
         return redirect('endorsement_detail', pk=pk)
+    title = 'Invalidate and Create Replacement' if create_replacement else 'Invalidate Endorsement'
     return render(request, 'signature/endorsement_invalidate.html', {'form':form, 'endorsement':item,
-        'page_title':'Invalidate Endorsement', 'parent_link':reverse('endorsement_detail', args=[pk]), 'parent_name':'Endorsement',
-        'home_link':reverse('home')})
+        'create_replacement':create_replacement, 'page_title':title,
+        'parent_link':reverse('endorsement_detail', args=[pk]), 'parent_name':'Endorsement', 'home_link':reverse('home')})
 
 
 @login_required
@@ -266,13 +288,18 @@ def resend_signing_invitation(request,pk):
     from .models import EndorsementInvitation
     from .invitations import resend_invitation
     row=get_object_or_404(EndorsementInvitation,pk=pk,user=request.user)
+    success=False
     try:
         resend_invitation(request.user,row,request.build_absolute_uri)
-        messages.success(request,'Invitation resent. Use the newest email link.')
+        message='Invitation resent. Use the newest email link.'
+        success=True
     except ValidationError as error:
-        messages.error(request,error.messages[0])
+        message=error.messages[0]
     except Exception:
-        messages.error(request,'Email could not be sent. Please try again.')
+        message='Email could not be sent. Please try again.'
+    if 'application/json' in request.headers.get('Accept',''):
+        return JsonResponse({'message':message},status=200 if success else 400)
+    (messages.success if success else messages.error)(request,message)
     return redirect('training')
 
 
@@ -302,3 +329,119 @@ def invitation_status(request):
             item['url'] = reverse('endorsement_detail', args=[row.endorsement_id])
         updates.append(item)
     return JsonResponse({'invitations': updates})
+
+
+@never_cache
+@sensitive_post_parameters()
+@require_http_methods(['GET', 'POST'])
+def instructor_endorsement_review(request, token):
+    from django.core import signing
+    from .correction_requests import load_source, request_correction, CorrectionRequestForm
+    from .models import EndorsementInvitation, EndorsementCorrectionRequest
+    from .encryption import decrypt_payload
+    from .catalog import short_label
+    try:
+        endorsement, invitation = load_source(token)
+    except (signing.BadSignature, Endorsement.DoesNotExist, EndorsementInvitation.DoesNotExist, ValueError, KeyError, TypeError):
+        raise Http404('This review link expired or is no longer available.')
+    target = {'endorsement':endorsement} if endorsement else {'invitation':invitation}
+    existing = EndorsementCorrectionRequest.objects.filter(**target).first()
+    if endorsement:
+        document = endorsement.signed_data['document']
+        body = endorsement.signed_data['body']
+    else:
+        draft = decrypt_payload(invitation.encrypted_data,invitation.user_id)['invitation']
+        from .invitations import invitation_form
+        form_review = invitation_form(invitation,details_only=True)
+        if not existing and not form_review.is_valid():
+            raise Http404('This invitation needs review. Ask the pilot for a new invitation.')
+        document = draft
+        body = draft.get('expected_body','')
+    form = CorrectionRequestForm(request.POST if request.method=='POST' else None)
+    if request.method=='POST' and not existing and form.is_valid():
+        try:
+            request_correction(endorsement, invitation, form.cleaned_data['reason'])
+            return redirect('instructor_endorsement_review',token=token)
+        except ValidationError as error:
+            form.add_error(None,error)
+    response = render(request,'signature/instructor_review.html',{
+        'document':document,'body':body,'endorsement_title':short_label(document['kind']),
+        'correction_request':existing,'form':form,'signed':bool(endorsement),
+        'page_title':'Review Endorsement','title':'D-> | Review Endorsement'})
+    response['Referrer-Policy']='same-origin'
+    response['X-Robots-Tag']='noindex, nofollow, noarchive'
+    return response
+
+
+@login_required
+@never_cache
+@require_http_methods(['GET','POST'])
+def pilot_endorsement_correction(request, pk):
+    from .models import EndorsementCorrectionRequest
+    item = get_object_or_404(EndorsementCorrectionRequest.objects.select_related('endorsement','invitation'),pk=pk,user=request.user)
+    if item.endorsement_id:
+        return create_endorsement(request,corrects_id=item.endorsement_id)
+    return create_endorsement(request,correction_request_id=item.pk)
+
+
+@never_cache
+@sensitive_post_parameters()
+@require_http_methods(['GET','POST'])
+def instructor_solo_rescission(request,token):
+    from django.core import signing
+    from .solo_rescission import load_rescission,send_confirmation,RescissionRequestForm
+    try:item=load_rescission(token)
+    except (signing.BadSignature,Endorsement.DoesNotExist,KeyError,ValueError,TypeError):
+        raise Http404('This solo authorization link is unavailable.')
+    form=RescissionRequestForm(request.POST if request.method=='POST' else None)
+    sent=False
+    if request.method=='POST' and form.is_valid():
+        try:send_confirmation(item,form.cleaned_data['reason']);sent=True
+        except ValidationError as error:form.add_error(None,error)
+    response=render(request,'signature/solo_rescission.html',{'form':form,'sent':sent,'endorsement':item,
+        'document':item.signed_data['document'],'body':item.signed_data['body'],'page_title':'Withdraw Solo Authorization'})
+    response['Referrer-Policy']='same-origin';response['X-Robots-Tag']='noindex, nofollow, noarchive'
+    return response
+
+
+@never_cache
+@sensitive_post_parameters()
+@require_http_methods(['GET','POST'])
+def instructor_solo_rescission_confirm(request,token):
+    from .models import EndorsementRescissionChallenge
+    from .invitations import token_digest
+    from .solo_rescission import confirm_rescission,RescissionConfirmationForm
+    from django.utils import timezone
+    row=get_object_or_404(EndorsementRescissionChallenge.objects.select_related('endorsement'),token_digest=token_digest(token))
+    if not row.consumed_at and row.expires_at<=timezone.now():raise Http404('This confirmation expired. Request a new email.')
+    form=RescissionConfirmationForm(request.POST if request.method=='POST' else None)
+    finished=bool(row.consumed_at)
+    if request.method=='POST' and not finished and form.is_valid():
+        try:
+            confirm_rescission(row)
+            return redirect('instructor_solo_rescission_confirm',token=token)
+        except ValidationError as error:form.add_error(None,error)
+    response=render(request,'signature/solo_rescission_confirm.html',{'form':form,'finished':finished,
+        'reason':row.reason,'endorsement':row.endorsement,'page_title':'Confirm Solo Authorization Withdrawal'})
+    response['Referrer-Policy']='same-origin';response['X-Robots-Tag']='noindex, nofollow, noarchive'
+    return response
+
+
+@login_required
+@never_cache
+@require_http_methods(['GET'])
+def endorsement_status(request):
+    """Account-owned lifecycle states, without decrypting signed documents."""
+    from django.utils import timezone
+    ids = request.GET.getlist('id')
+    if len(ids) > 100 or any(not value.isdecimal() or len(value) > 18 for value in ids):
+        return JsonResponse({'error':'Invalid endorsement selection.'}, status=400)
+    rows = Endorsement.objects.filter(user=request.user, pk__in=ids).select_related('invalidation','lifecycle')
+    now = timezone.now()
+    results = []
+    for row in rows:
+        event = getattr(row, 'invalidation', None)
+        lifecycle = getattr(row, 'lifecycle', None)
+        state = 'rescinded' if event and event.source == 'instructor_void' else 'expired' if lifecycle and lifecycle.expires_at and lifecycle.expires_at <= now else 'signed'
+        results.append({'id':row.pk, 'state':state})
+    return JsonResponse({'endorsements':results})

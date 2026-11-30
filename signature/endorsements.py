@@ -84,8 +84,18 @@ class EndorsementForm(forms.Form):
     signature = forms.CharField(required=False, widget=StrokeSignatureWidget(backgroundColor='rgb(255,255,255)', penColor='rgb(0,0,0)'))
     strokes = forms.JSONField(widget=forms.HiddenInput, validators=[validate_strokes])
     stroke_aspect_ratio = forms.FloatField(min_value=.5, max_value=10, initial=3, widget=forms.HiddenInput)
+    signing_timezone = forms.CharField(max_length=100, required=False, widget=forms.HiddenInput)
     signed_at = forms.DateTimeField(widget=forms.HiddenInput)
     consent = forms.BooleanField(label=CONSENT)
+
+    def clean_signing_timezone(self):
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+        value = self.cleaned_data.get('signing_timezone') or 'UTC'
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValidationError('Choose a valid signing time zone.')
+        return value
 
     def __init__(self, *args, flight=None, user=None, details_only=False, origin=None, **kwargs):
         self.details_only = details_only
@@ -136,7 +146,11 @@ class EndorsementForm(forms.Form):
                 if not isinstance(field.widget, (forms.Select, forms.CheckboxInput)):
                     field.widget.attrs['placeholder'] = field.label
                 field.widget.attrs['class'] = 'form-check-input' if isinstance(field.widget, forms.CheckboxInput) else 'form-select' if isinstance(field.widget, forms.Select) else 'form-control'
-        self.fields['completed_date'].widget.attrs.update(required=True, placeholder='Select Date')
+        for field in self.fields.values():
+            if isinstance(field, forms.DateField) and not isinstance(field, MonthEndDateField):
+                field.widget.is_endorsement_date = True
+                field.widget.attrs.update(placeholder='Select Date', autocomplete='off')
+        self.fields['completed_date'].widget.attrs.update(required=True, placeholder='Select Date', **{'data-date-not-future':'true'})
         self.fields['instructor_end_date'].widget.attrs['placeholder'] = 'Month/Year'
         if self.initial.get('supersedes') or self.data.get('supersedes'):
             self.fields['correction_reason'].widget.attrs['required'] = True
@@ -196,7 +210,7 @@ class EndorsementForm(forms.Form):
         if not data.get('completed_date'):
             self.add_error('completed_date', 'Choose a completion date.')
         elif data['completed_date'] > timezone.localdate():
-            self.add_error('completed_date', 'Choose a completed date.')
+            self.add_error('completed_date', 'Choose today or an earlier date.')
         if 'platform' not in self.data:
             data['platform'] = self.legacy_platform
         if 'category' not in self.data:
@@ -263,7 +277,9 @@ class EndorsementForm(forms.Form):
                 value = data.get(spec['name'])
                 if spec['type']=='date' and value and data.get('completed_date'):
                     if spec.get('on_or_before_endorsement'):
-                        if value > data['completed_date']:
+                        if value > timezone.localdate():
+                            self.add_error(spec['name'], 'Choose today or an earlier date.')
+                        elif value > data['completed_date']:
                             self.add_error(spec['name'], 'Training must be on or before endorsement.')
                     elif value < data['completed_date']:
                         self.add_error(spec['name'], 'Choose a date on or after completion.')
@@ -394,6 +410,7 @@ def _sign_endorsement(user, flight, form, *, invitation=None):
     client_signed_at = payload['signed_at']
     payload['signing_audit'].update(training_record=flight_snapshot(flight), invitation_id=invitation.pk, invitation_sent_at=(invitation.last_sent_at or invitation.created_at).isoformat(), consent_text=consent_for(form), consent_version=CONSENT_VERSION,
         consent_accepted=True, client_signed_at=client_signed_at,
+        signing_timezone=form.cleaned_data.get('signing_timezone') or 'UTC',
         server_received_at=received_at.isoformat(),
         supersedes_id=form.cleaned_data.get('supersedes'),
         correction_reason=form.cleaned_data.get('correction_reason', ''))
@@ -404,9 +421,18 @@ def _sign_endorsement(user, flight, form, *, invitation=None):
         original = Endorsement.objects.select_for_update().get(pk=original.pk, user=user)
         if Endorsement.objects.filter(supersedes=original).exists():
             raise ValidationError('This endorsement already has a correction.')
+        from .custody import invalidate_signed_record
+        invalidate_signed_record(user, original, form.cleaned_data['correction_reason'])
     endorsement = Endorsement.objects.create(user=user, flight=flight, flight_index=index, supersedes=original,
         submission_id=form.cleaned_data['submission_id'], kind=payload['document']['kind'], completed_date=form.cleaned_data['completed_date'],
         encrypted_data=encrypt_payload({'endorsement': payload}, user.pk), fingerprint=fingerprint, request_fingerprint=request_fingerprint)
+    from .models import EndorsementLifecycle
+    from datetime import date
+    expiry=payload['document'].get('authorization_expires')
+    from .expiry import expiration_instant, signing_zone
+    zone = signing_zone(payload)
+    EndorsementLifecycle.objects.create(endorsement=endorsement, expires_on=date.fromisoformat(expiry) if expiry else None,
+        signing_timezone=zone, expires_at=expiration_instant(expiry, zone))
     invitation.consumed_at = timezone.now()
     invitation.endorsement = endorsement
     invitation.save(update_fields=['consumed_at', 'endorsement'])

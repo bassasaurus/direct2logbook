@@ -20,7 +20,7 @@ def snapshot(item):
     return {'id': item.pk, 'submission_id': str(item.submission_id), 'flight_index': item.flight_index,
             'flight_reference': payload.get('flight_reference'), 'flight_id': item.flight_id, 'kind': item.kind, 'kind_label':item.get_kind_display(), 'completed_date': item.completed_date.isoformat(),
             'supersedes_id': item.supersedes_id, 'replaced_by_id': Endorsement.objects.filter(supersedes=item).values_list('pk', flat=True).first(),
-            'invalidation': {'reason':invalidation.reason, 'created_at':invalidation.created_at, 'actor_id':invalidation.actor_id} if invalidation else None,
+            'invalidation': {'reason':invalidation.reason, 'source':invalidation.source, 'created_at':invalidation.created_at, 'actor_id':invalidation.actor_id} if invalidation else None,
             'fingerprint': item.fingerprint, 'body': payload['body'],
             'signature': render_signature(payload['strokes'], payload['aspect_ratio']), 'document': payload['document'],
             'signed_at': payload['signed_at'],

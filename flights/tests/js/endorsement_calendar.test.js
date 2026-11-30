@@ -4,9 +4,9 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const code=fs.readFileSync(path.join(__dirname,'../../../static/js/endorsement_calendar.js'),'utf8');
-function setup(name='completed_date') {
+function setup(name='completed_date',dataset={}) {
   let options,ready;const events=[];
-  const input={name,dispatchEvent:event=>events.push(event.type)};
+  const input={name,dataset,dispatchEvent:event=>events.push(event.type)};
   const flatpickr=(_input,config)=>{options=config;};
   flatpickr.parseDate=()=>new Date(2026,10,28);
   const window={flatpickr};
@@ -25,4 +25,9 @@ test('selection and closing notify shared form validation; mobile native picker 
 test('planned-flight dates can be future dates, and existing pickers are not initialized twice',()=>{
   const result=setup('detail_4');assert.equal(result.options.maxDate,undefined);
   result.input._flatpickr={};assert.equal(result.window.setupEndorsementCalendar(result.input),undefined);
+});
+
+test('qualifying training date pickers reject future dates without limiting planned flights',()=>{
+  assert.equal(setup('detail_4',{dateNotFuture:'true'}).options.maxDate,'today');
+  assert.equal(setup('detail_4').options.maxDate,undefined);
 });

@@ -7,40 +7,24 @@
 <form method="post" data-unsaved-changes data-endorsement data-catalog-preview="{% url 'endorsement_preview' %}" data-origin-flight="{{ flight.pk|default:'' }}">
 {% csrf_token %}{{ form.non_field_errors }}
 {{ form.supersedes }}{{ form.flight_index }}{{ form.flight_index.errors }}{{ form.submission_id }}{{ form.expected_body }}{{ form.signed_at }}{{ form.strokes }}{{ form.stroke_aspect_ratio }}
-<div class="row g-3 mb-3">
-  <div class="col-12">{{ form.kind }}{{ form.kind.errors }}<div id="endorsement-designator" class="small text-muted">{{ endorsement_designator }}</div></div>
-  <div id="endorsement-test-field" class="col-12 col-md-6" hidden></div>
-  <div class="col-12 col-md-6">{% include 'signature/endorsement_field.html' with field=form.completed_date %}</div>
-  <div class="col-12 col-md-6">{% include 'signature/endorsement_field.html' with field=form.aircraft_model %}</div>
-  <div class="col-12 col-md-6">{% include 'signature/endorsement_field.html' with field=form.platform %}</div>
-  <div class="col-12 col-md-6" data-ipc-fields hidden>{% include 'signature/endorsement_field.html' with field=form.category %}</div>
+<div class="col-12">{{ form.kind }}{{ form.kind.errors }}<div id="endorsement-designator" class="small text-muted">{{ endorsement_designator }}</div></div>
+<div class="row g-3 mt-0 mb-3">
+  <div class="col-12 col-md-6 d-flex flex-column">
+    <div id="endorsement-test-field" class="col-12 mb-3" hidden></div>
+    <div class="col-12 mb-3">{% include 'signature/endorsement_field.html' with field=form.completed_date %}</div>
+    <div class="col-12 mb-3">{% include 'signature/endorsement_field.html' with field=form.aircraft_model %}</div>
+    <div class="col-12 mb-3">{% include 'signature/endorsement_field.html' with field=form.platform %}</div>
+    <div class="col-12 mb-3" data-ipc-fields hidden>{% include 'signature/endorsement_field.html' with field=form.category %}</div>
+    <section aria-labelledby="endorsement-pilot-heading">{% include 'signature/endorsement_pilot_fields.html' %}</section>
+    {% include 'signature/endorsement_preview_card.html' %}
+  </div>
+  <div class="col-12 col-md-6">
+    <div id="endorsement-specific-fields" class="row g-3 mb-3">{% for field in form %}{% if field.name in form.detail_names %}<div class="col-12">{% include 'signature/endorsement_field.html' %}</div>{% endif %}{% endfor %}</div>
+    <section aria-labelledby="endorsement-instructor-heading">{% include 'signature/endorsement_instructor_fields.html' %}</section>
+  </div>
 </div>
-<div id="endorsement-specific-fields" class="row g-3 mb-3">{% for field in form %}{% if field.name in form.detail_names %}<div class="col-12 col-md-6">{% include 'signature/endorsement_field.html' %}</div>{% endif %}{% endfor %}</div>
-
 <p id="endorsement-authorization" aria-live="polite" hidden></p>
-<div class="row g-3">
-  <section class="col-12 col-md-6" aria-labelledby="endorsement-pilot-heading">
-    <h5 id="endorsement-pilot-heading">Pilot / Student</h5>
-    <div class="d-grid gap-3">
-      {% for field in form.visible_fields %}{% if field.name|slice:':6' == 'pilot_' %}
-        <div{% if field.name == 'pilot_grade' %} data-pilot-grade{% endif %}>{% include 'signature/endorsement_field.html' %}</div>
-      {% endif %}{% endfor %}
-    </div>
-  </section>
-  <section class="col-12 col-md-6" aria-labelledby="endorsement-instructor-heading">
-    <h5 id="endorsement-instructor-heading">Instructor</h5>
-    <div class="d-grid gap-3">
-      <div>{% include 'signature/endorsement_field.html' with field=form.instructor_name %}</div>
-      <div>{% include 'signature/endorsement_field.html' with field=form.instructor_certificate %}</div>
-      <div><div id="endorsement-instructor-qualification"></div><p id="endorsement-guidance" class="small text-muted mt-2 mb-0"></p></div>
-      <div>{% include 'signature/endorsement_field.html' with field=form.instructor_date_type %}</div>
-      <div>{% include 'signature/endorsement_field.html' with field=form.instructor_end_date %}</div>
-      <div>{% include 'signature/endorsement_field.html' with field=form.instructor_email %}</div>
-    </div>
-  </section>
-</div>
-<section class="card my-3"><div class="card-body"><h5>Review Endorsement</h5><p id="endorsement-preview" aria-live="polite">{{ draft_preview.body }}</p><p id="endorsement-credentials" class="mb-0">{{ draft_preview.credentials }}</p></div></section>
-{% if correcting %}<p>Correcting <a href="{% url 'endorsement_detail' correcting.pk %}">Endorsement {{ correcting.pk }}</a>. The original will be preserved.</p><div class="mb-3">{% include 'signature/endorsement_field.html' with field=form.correction_reason %}</div>{% endif %}
+{% if correcting %}<p>Replacing <a href="{% url 'endorsement_detail' correcting.pk %}">Endorsement {{ correcting.pk }}</a>. The original is invalidated and preserved. This replacement requires a new instructor signature.</p><div class="mb-3">{% include 'signature/endorsement_field.html' with field=form.correction_reason %}</div>{% endif %}
 <p class="small text-muted">The instructor receives a private link to review and sign on their own device. No account is required. The invitation expires in 24 hours.</p>
 <p class="small text-muted">{{ responsibility }}</p>
 <p id="endorsement-errors" class="text-danger" aria-live="polite"></p>
@@ -50,8 +34,8 @@
 <link rel="stylesheet" href="{% static 'vendor/flatpickr/flatpickr.min.css' %}">
 <link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=month-grid-1">
 <script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
-<script src="{% static 'js/endorsement_calendar.js' %}" defer></script>
+<script src="{% static 'js/endorsement_calendar.js' %}?v=past-training-2" defer></script>
 <script src="{% static 'js/endorsement_month.js' %}?v=month-grid-1" defer></script>
-<script src="{% static 'js/endorsement_catalog.js' %}?v=live-placeholder-preview-17" defer></script>
+<script src="{% static 'js/endorsement_catalog.js' %}?v=endorsement-past-dates-23" defer></script>
 
 {% endblock %}

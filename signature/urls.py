@@ -1,9 +1,16 @@
 from django.urls import path
+from .endorsement_views import instructor_endorsement_review, pilot_endorsement_correction
+from .endorsement_views import instructor_solo_rescission, instructor_solo_rescission_confirm
 from .views import SignatureCreateView, SignatureDeleteView, SignatureUpdateView
 
-from .endorsement_views import endorsement_list, create_endorsement, endorsement_detail, download_endorsement, resend_endorsement, endorsement_audit, revoke_invitation, sign_invitation, preview_endorsement, resend_signing_invitation, invalidate_endorsement, invitation_status
+from .endorsement_views import endorsement_list, create_endorsement, endorsement_detail, download_endorsement, resend_endorsement, endorsement_audit, revoke_invitation, sign_invitation, preview_endorsement, resend_signing_invitation, invalidate_endorsement, invitation_status, endorsement_status
 
 urlpatterns = [
+    path('training/endorsements/status/', endorsement_status, name='endorsement_status'),
+    path('training/solo/confirm/<str:token>/',instructor_solo_rescission_confirm,name='instructor_solo_rescission_confirm'),
+    path('training/solo/<str:token>/',instructor_solo_rescission,name='instructor_solo_rescission'),
+    path('training/review/<str:token>/',instructor_endorsement_review,name='instructor_endorsement_review'),
+    path('training/corrections/<int:pk>/',pilot_endorsement_correction,name='pilot_endorsement_correction'),
     path('training/invitations/status/', invitation_status, name='endorsement_invitation_status'),
     path('endorsements/<int:pk>/invalidate/', invalidate_endorsement, name='endorsement_invalidate'),
     path('training/invitations/<int:pk>/resend/',resend_signing_invitation,name='endorsement_invitation_resend'),

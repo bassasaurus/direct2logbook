@@ -618,3 +618,38 @@ class CatalogTests(TestCase):
         data.update(flight_index='9999999')
         response=self.api.post('/api/mobile/endorsements/catalog/',data,format='json')
         self.assertFalse(response.data['valid']);self.assertIn('flight_index',response.data['errors'])
+
+    def test_single_instructor_qualification_is_fixed_and_multiple_roles_remain_selectable(self):
+        for kind in CATALOG:
+            specs = [field for field in field_specs(kind) if field['name']=='issuer_role']
+            if not specs:
+                continue
+            with self.subTest(kind=kind):
+                spec = specs[0]
+                form = EndorsementForm(user=self.user, initial={'kind':kind})
+                field = form.fields['issuer_role']
+                self.assertEqual(field.widget.is_hidden,len(spec['choices'])==1)
+                self.assertEqual(list(field.choices),[tuple(choice) for choice in spec['choices']])
+                self.assertNotIn('',[value for value,_ in field.choices])
+        private = self.form('A37')
+        self.assertTrue(private.is_valid(),private.errors)
+        self.assertEqual(private.cleaned_data['issuer_role'],'flight_instructor')
+        self.assertFalse(self.form('A37',issuer_role='ground_instructor').is_valid())
+        for role in ('flight_instructor','ground_instructor'):
+            form = self.form('A36',issuer_role=role)
+            self.assertTrue(form.is_valid(),form.errors)
+
+    def test_all_endorsement_dates_reject_tomorrow_and_training_dates_are_past_only(self):
+        tomorrow = timezone.localdate()+timedelta(days=1)
+        for kind in CATALOG:
+            with self.subTest(kind=kind):
+                form = self.form(kind,completed_date=tomorrow.isoformat())
+                self.assertFalse(form.is_valid())
+                self.assertIn('Choose today or an earlier date.',form.errors['completed_date'])
+        for kind in ('A15','A16'):
+            form = self.form(kind,detail_4=tomorrow.isoformat())
+            self.assertFalse(form.is_valid())
+            self.assertIn('Choose today or an earlier date.',form.errors['detail_4'])
+            self.assertEqual(form.fields['detail_4'].widget.attrs['data-date-not-future'],'true')
+        for kind in ('A10','A34'):
+            self.assertTrue(self.form(kind).is_valid())

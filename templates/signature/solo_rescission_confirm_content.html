@@ -1,0 +1,4 @@
+<section class="card site-page-card"><div class="card-body">
+{% if finished %}<h4 class="text-danger">VOID - Solo Authorization Rescinded</h4><p>The original signed record is retained. Both parties will be notified. New PDF downloads are marked VOID.</p>
+{% else %}<h4>Confirm Withdrawal of Solo Authorization</h4><p>{{ endorsement.get_kind_display }}</p><p>{{ reason }}</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit" class="btn btn-danger">Rescind Solo Authorization</button></form>{% endif %}</div></section>

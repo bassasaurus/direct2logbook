@@ -131,7 +131,7 @@ def field_specs(kind):
     if kind not in ('BFR', 'IPC'):
         roles = row.get('issuer_roles') or (['flight_instructor','ground_instructor'] if row['issuer']=='authorized_instructor' else [row['issuer']])
         specs += [{'name':'issuer_role', 'label':'Instructor Qualification', 'type':'choice', 'required':True,
-                   'initial':roles[0], 'choices':[[role,ISSUERS[role]] for role in roles]}]
+                   'initial':roles[0], 'hidden':len(roles)==1, 'choices':[[role,ISSUERS[role]] for role in roles]}]
     return specs
 
 
@@ -150,9 +150,10 @@ def make_field(spec):
         return forms.IntegerField(**options, min_value=spec.get('min_value',1), max_value=spec.get('max_value',99999))
     if spec['type'] == 'date':
         from logbook.date_formats import DATE_INPUT_FORMATS
-        return forms.DateField(**options, input_formats=DATE_INPUT_FORMATS, widget=NamedDateInput(format='%b %d, %Y'))
+        return forms.DateField(**options, input_formats=DATE_INPUT_FORMATS, widget=NamedDateInput(attrs={'data-date-not-future':'true'} if spec.get('on_or_before_endorsement') else {}, format='%b %d, %Y'))
     if spec['type'] == 'choice':
-        return forms.ChoiceField(**options, choices=[('', spec['label']), *spec['choices']])
+        choices = spec['choices'] if spec['name']=='issuer_role' else [('', spec['label']), *spec['choices']]
+        return forms.ChoiceField(**options, choices=choices, widget=forms.HiddenInput if spec.get('hidden') else forms.Select)
     return forms.CharField(**options, max_length=spec.get('max_length',1000), widget=forms.HiddenInput if spec.get('hidden') else forms.Textarea(attrs={'rows':2}) if spec['type']=='textarea' else forms.TextInput)
 
 

@@ -9,6 +9,29 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image, HRFl
 from signature.rendering import render_signature
 from signature.endorsements import RESPONSIBILITY
 from logbook.date_formats import display_date
+from django.utils import timezone
+from datetime import date
+
+
+class EndorsementDocument(SimpleDocTemplate):
+    """Draw the status after page content, without changing the signed payload."""
+    watermark = None
+
+    def afterPage(self):
+        if self.watermark:
+            canvas = self.canv
+            width, height = self.pagesize
+            canvas.saveState()
+            canvas.translate(width / 2, height / 2)
+            canvas.rotate(45)
+            canvas.setFillColor(colors.HexColor('#d01818'))
+            canvas.setFillAlpha(.28)
+            font_size = 62 if self.watermark == 'EXPIRED' else 86
+            canvas.setFont('Helvetica-Bold', font_size)
+            canvas.drawCentredString(0, -font_size * .34, self.watermark)
+            canvas.restoreState()
+        super().afterPage()
+
 
 
 def endorsement_pdf(endorsement):
@@ -18,28 +41,44 @@ def endorsement_pdf(endorsement):
     title = short_label(data['kind'])
     output = BytesIO()
     styles = getSampleStyleSheet()
-    document = SimpleDocTemplate(output, pagesize=(612, 792), leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54,
+    for name in ('BodyText','Normal'):
+        styles[name].fontSize = 8
+        styles[name].leading = 9.5
+    styles['Title'].fontSize = 11
+    styles['Title'].leading = 13
+    styles['Heading2'].fontSize = 8.5
+    styles['Heading2'].leading = 10
+    styles['Code'].fontSize = 7
+    styles['Code'].leading = 9
+    for name in ('BodyText','Normal','Code','Heading2','Title'):
+        styles[name].spaceBefore = 0
+        styles[name].spaceAfter = 0
+    document = EndorsementDocument(output, pagesize=(396, 306), leftMargin=18, rightMargin=18, topMargin=14, bottomMargin=14,
                                  pageCompression=0, title=title, author='Direct2Logbook')
+    expires = date.fromisoformat(data['authorization_expires']) if data.get('authorization_expires') else None
+    from .expiry import is_expired, signing_zone
+    expired = is_expired(payload)
+    invalidation = getattr(endorsement, 'invalidation', None)
+    document.watermark = 'VOID' if invalidation and invalidation.source == 'instructor_void' else 'EXPIRED' if expired else None
     story = []
     def paragraph(text, style='BodyText'):
         story.append(Paragraph(escape(text), styles[style]))
-        story.append(Spacer(1, 10))
+        story.append(Spacer(1, 2))
     paragraph(title, 'Title')
     if getattr(endorsement, 'is_sample', False):
         paragraph('SAMPLE - NOT A VALID ENDORSEMENT', 'Heading2')
     from .models import Endorsement
-    invalidation = getattr(endorsement, 'invalidation', None)
     if invalidation:
-        paragraph('INVALIDATED - ' + invalidation.reason, 'Heading2')
-        paragraph(f'Marked invalid by record owner {display_date(invalidation.created_at.date())}. Original signed wording retained.', 'Normal')
+        paragraph(('VOID - Rescinded by Instructor: ' if invalidation.source=='instructor_void' else 'INVALIDATED - ') + invalidation.reason, 'Heading2')
+        paragraph(f'Marked invalid {display_date(invalidation.created_at.date())}. Original signed wording retained.', 'Normal')
     replacement = Endorsement.objects.filter(supersedes_id=endorsement.pk).values_list('pk', flat=True).first() if endorsement.pk else None
     if replacement:
         paragraph(f'REPLACED by Endorsement {replacement}. Original signed wording retained.', 'Heading2')
     if getattr(endorsement, 'supersedes_id', None):
         paragraph(f'Correction of Endorsement {endorsement.supersedes_id}. Original retained.', 'Normal')
     paragraph(payload['body'])
-    if data.get('authorization_endorsement_date') or data.get('authorization_training_date'):
-        paragraph('Authorization Until ' + display_date(data['authorization_expires']))
+    if expires:
+        paragraph(('Authorization Expired ' if expired else 'Authorization Until ') + display_date(expires) + ' | Midnight (' + signing_zone(payload) + ')')
     paragraph(f"{presentation(data['kind'])['signer_section_label']}: {data['instructor_name']}" + (f" | Certificate / Authorization {data['instructor_certificate']}" if data.get('instructor_certificate') else ''))
     if data.get('instructor_end_date') and signer_date_applies(data):
         paragraph(f"{data['instructor_date_type']} {display_date(data['instructor_end_date'])}")
@@ -54,21 +93,19 @@ def endorsement_pdf(endorsement):
         paragraph(ISSUERS[data['details']['issuer_role']])
     signature = render_signature(payload['strokes'], payload['aspect_ratio'])
     image = BytesIO(base64.b64decode(signature.split(',', 1)[1]))
-    width = min(3 * inch, 1.2 * inch * payload['aspect_ratio'])
+    width = min(2 * inch, .8 * inch * payload['aspect_ratio'])
     story.append(Image(image, width=width, height=width / payload['aspect_ratio'], hAlign='LEFT'))
     from django.utils.dateparse import parse_datetime
     from datetime import timezone as dt_timezone
     signed = parse_datetime(payload['signed_at']).astimezone(dt_timezone.utc)
     paragraph('Signed electronically ' + display_date(signed.date()) + signed.strftime(' %H:%M UTC'), 'Normal')
-    story.append(Spacer(1, 16))
+    story.append(Spacer(1, 8))
     story.append(HRFlowable(width='100%', color=colors.HexColor('#cbd5e1')))
     if endorsement.flight_index is not None:
         paragraph(f"Logbook index: Flight {payload.get('flight_reference') or endorsement.flight_index} (correlation only)", 'Normal')
-    paragraph('Record fingerprint (SHA-256):', 'Normal')
-    paragraph(' '.join(endorsement.fingerprint[i:i+16] for i in range(0, 64, 16)), 'Code')
-    paragraph(RESPONSIBILITY, 'Normal')
+    paragraph('SHA-256: ' + endorsement.fingerprint, 'Code')
     for index in data.get('supporting_records', {}):
         paragraph(f'Supporting logbook index: Flight {index} (correlation only)', 'Normal')
-    paragraph('Wording based on ' + (data.get('reference') or ('FAA AC 61-65K A.69' if data['kind']=='BFR' else 'FAA AC 61-65K A.71')) + '. A fingerprint checks record integrity; it does not verify instructor identity or qualifications.', 'Normal')
+    paragraph('Wording: ' + (data.get('reference') or ('FAA AC 61-65K A.69' if data['kind']=='BFR' else 'FAA AC 61-65K A.71')) + '. Retain this signed record; verify your records before use.', 'Normal')
     document.build(story)
     return output.getvalue()

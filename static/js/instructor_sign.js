@@ -4,6 +4,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const button = form.querySelector('button[type="submit"]');
   const feedback = form.querySelector('[data-signing-error]');
   let saving = false;
+  const zoneField = form.elements.signing_timezone;
+  const zoneNote = form.querySelector('[data-signing-timezone]');
+  if (zoneField) {
+    let zone = 'UTC';
+    try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch {}
+    zoneField.value = zone;
+    if (zoneNote) zoneNote.textContent = `Expiration uses midnight at the end of the due date in ${zone}. Check your device time zone before signing.`;
+  }
   function valid() {
     let strokes;
     try { strokes = JSON.parse(form.elements.strokes.value); } catch { strokes = []; }

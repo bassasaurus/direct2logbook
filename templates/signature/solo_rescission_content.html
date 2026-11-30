@@ -1,0 +1,6 @@
+<section class="card site-page-card"><div class="card-body"><h4>Withdraw Solo Authorization</h4>
+<p>{{ body }}</p><p>Instructor: {{ document.instructor_name }}</p>
+{% if sent %}<p>A confirmation link was emailed to the instructor address on the original signed record. Nothing has been withdrawn yet. Open the new email to confirm.</p>
+{% elif endorsement.invalidation %}<p>This record is already invalidated: {{ endorsement.invalidation.reason }}</p>
+{% else %}<p>This records your withdrawal of this solo authorization. The original signature and wording remain retained. Both you and the pilot will be notified after confirmation.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-danger" type="submit">Notify Student</button></form>{% endif %}</div></section>
