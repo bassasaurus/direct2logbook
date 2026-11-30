@@ -48,7 +48,7 @@ class Command(BaseCommand):
         current = read_cron()
         updated = monitored_crontab(current)
         if not apply:
-            self.stdout.write('12 jobs reviewed. Cron timing, logs and business commands will be preserved. No changes made.')
+            self.stdout.write(f'{len(JOBS)} jobs reviewed. Existing timing is preserved; missing approved cleanup jobs will be added. No changes made.')
             return
         backup = state / 'cron-before-monitoring.txt'
         if not backup.exists():
@@ -70,4 +70,4 @@ class Command(BaseCommand):
                 write_cron(current)
             raise
         (state / 'cron-monitoring-active').touch(mode=0o600)
-        self.stdout.write(f'Monitoring enabled for 12 cron jobs. Original crontab: {backup}. No services added.')
+        self.stdout.write(f'Monitoring enabled for {len(JOBS)} cron jobs. Original crontab: {backup}. No services added.')

@@ -8,4 +8,8 @@ from .models import MobileSyncReceipt
 
 @admin.register(MobileSyncReceipt)
 class MobileSyncReceiptAdmin(ReadOnlyRecordAdmin):
-    list_display = ('user', 'operation_id', 'created_at')
+    list_display = ('user', 'operation_id', 'created_at', 'response_retained')
+
+    @admin.display(boolean=True, description='Response Retained')
+    def response_retained(self, obj):
+        return obj.response is not None

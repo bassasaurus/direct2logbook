@@ -215,3 +215,23 @@ class MobileSyncConcurrencyTests(APITransactionTestCase):
         self.assertEqual(results[0][1], results[1][1])
         self.assertEqual(Flight.objects.filter(user=self.owner).count(), 1)
         self.assertEqual(MobileSyncReceipt.objects.count(), 1)
+
+    def test_concurrent_separate_operations_with_same_date_route_require_review(self):
+        owner_id = self.owner.pk
+
+        def upload(_):
+            close_old_connections()
+            try:
+                client = APIClient()
+                client.force_authenticate(get_user_model().objects.get(pk=owner_id))
+                return client.post('/api/mobile/flight-sync/', {
+                    'operation_id': str(uuid.uuid4()), 'action': 'create',
+                    'review_duplicates': True, 'data': self.data}, format='json').status_code
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            statuses = list(executor.map(upload, range(2)))
+        self.assertEqual(sorted(statuses), [200, 409])
+        self.assertEqual(Flight.objects.filter(user=self.owner).count(), 1)
+        self.assertEqual(MobileSyncReceipt.objects.count(), 1)

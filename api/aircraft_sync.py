@@ -8,6 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from api.models import MobileSyncReceipt
+from api.sync_receipts import replay_receipt
 from api.revisions import aircraft_revision
 from api.serializers import AircraftSerializer
 from flights.models import Aircraft
@@ -40,9 +41,7 @@ class MobileAircraftSyncView(APIView):
         get_user_model().objects.select_for_update().get(pk=request.user.pk)
         previous = MobileSyncReceipt.objects.filter(user=request.user, operation_id=values['operation_id']).first()
         if previous:
-            if previous.request_hash != fingerprint:
-                return Response({'detail': 'Operation ID already used for different data.'}, status=409)
-            return Response(previous.response)
+            return replay_receipt(previous, fingerprint)
         aircraft = None
         if values['action'] != 'create':
             aircraft = Aircraft.objects.select_for_update().filter(pk=values['record_id'], user=request.user).first()

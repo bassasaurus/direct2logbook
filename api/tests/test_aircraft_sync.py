@@ -143,3 +143,11 @@ class AircraftSyncTests(APITestCase):
                     self.assertEqual(self.send(**values).data, response.data)
                 self.assertFalse(Reminder.objects.filter(pk=linked.pk).exists())
                 self.assertTrue(Reminder.objects.filter(pk=unrelated.pk).exists())
+
+    def test_pruned_receipt_blocks_old_create_without_repeating_the_write(self):
+        values, _ = self.create()
+        MobileSyncReceipt.objects.update(response=None)
+        response = self.send(**values)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data['code'], 'sync_receipt_expired')
+        self.assertEqual(Aircraft.objects.filter(user=self.user).count(), 1)

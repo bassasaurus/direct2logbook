@@ -36,6 +36,13 @@ class CronConfigTests(SimpleTestCase):
             self.assertIn(job.monitored_cron_line, result)
         self.assertNotIn('flock', result)  # Same locks are taken inside the wrapper.
 
+    def test_installs_new_cleanup_without_changing_existing_jobs(self):
+        cleanup = next(job for job in JOBS if job.command == 'cleanup_sync_receipts')
+        old = original().replace(cleanup.cron_line + '\n', '')
+        updated = monitored_crontab(old)
+        self.assertIn(cleanup.monitored_cron_line, updated)
+        self.assertEqual(updated, monitored_crontab(updated))
+
     def test_missing_modified_unknown_duplicate_and_timezone_overrides_fail_closed(self):
         for content in (original().replace(JOBS[0].cron_line, ''),
                 original().replace('*/5', '*/10', 1), original()+JOBS[0].cron_line+'\n',
@@ -220,7 +227,7 @@ class InstallTests(TestCase):
             self.assertEqual(self.install(state, original(), apply=False), original())
             self.assertFalse(CronJob.objects.exists())
             updated = self.install(state, original())
-            self.assertEqual(CronJob.objects.count(), 12)
+            self.assertEqual(CronJob.objects.count(), len(JOBS))
             baseline = list(CronJob.objects.values_list('monitored_since', flat=True))
             self.assertEqual(self.install(state, updated), updated)
             self.assertEqual(list(CronJob.objects.values_list('monitored_since', flat=True)), baseline)

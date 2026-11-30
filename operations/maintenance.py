@@ -12,6 +12,7 @@ class Job:
     max_runtime: int = 900
     title: str = ''
     purpose: str = ''
+    install_if_missing: bool = False
 
     @property
     def cron_line(self):
@@ -41,6 +42,7 @@ JOBS = (
     Job('scheduled_airport_sync', '30 8 1 * *', 'airport-sync.log', 'airport-sync.lock', max_runtime=7200, title='Map DB Cleanup', purpose='Refresh airport reference data, preserve historical closed airports, and write an audit report.'),
     Job('process_account_deletions', '*/5 * * * *', 'account-deletion-cleanup.log', 'account-deletion-cleanup.lock', title='Account Deletion Processing', purpose='Retry pending Stripe and uploaded-file cleanup after account deletion.'),
     Job('cleanup_unverified_signups', '20 3 * * *', 'unverified-signups.log', 'unverified-signups.lock', title='Unverified Signup Cleanup', purpose='Remove unverified signups after the configured waiting period.'),
+    Job('cleanup_sync_receipts', '40 3 * * *', 'sync-receipt-cleanup.log', title='Sync Receipt Cleanup', purpose='Clear sync response data after 90 days while retaining operation identities to prevent duplicate writes.', install_if_missing=True),
     # Keep the existing Central-time guard, retry window and DST deduplication.
     Job('refresh_aircraft_registry', '*/30 * * * *', 'registry-sync.log', 'registry-sync.lock', ('scheduled',), 7200, title='Aircraft Registry Refresh', purpose='Refresh aircraft registration references when due at 1:30 AM Central, with retries through 5:30 AM; refresh the type-designator catalog when due.'),
 )
