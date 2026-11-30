@@ -19,15 +19,11 @@ router.register(r'aircraft', views.AircraftViewSet, basename='Aircraft')
 router.register(r'tailnumbers', views.TailNumberViewSet, basename='TailNumber')
 
 
-def trigger_error(request):
-    division_by_zero = 1 / 0
-
 
 from operations.views import background_health
 
 urlpatterns = [
     path('health/background/', background_health, name='background_health'),
-    path('sentry-debug/', trigger_error),
 
     path('', include('profile.urls')),
     path('', include('accounts.urls')),
@@ -42,7 +38,6 @@ urlpatterns = [
 
     path('api/', include(router.urls)),
     path('api/', include('api.urls')),
-    path('api/', include('rest_framework.urls', namespace='rest_framework')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 

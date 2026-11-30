@@ -1,5 +1,5 @@
 from django.test import SimpleTestCase
-from django.urls import resolve
+from django.urls import resolve, Resolver404
 from django.contrib import admin
 from api import views as api_views
 
@@ -31,7 +31,6 @@ class TestProjectURLs(SimpleTestCase):
         resolver = resolve(url)
         self.assertEqual(resolver.func.cls, api_views.TailNumberViewSet)
 
-    def test_sentry_debug_url_resolves(self):
-        url = '/sentry-debug/'
-        resolver = resolve(url)
-        self.assertEqual(resolver.func.__name__, 'trigger_error')
+    def test_sentry_debug_url_is_not_exposed(self):
+        with self.assertRaises(Resolver404):
+            resolve('/sentry-debug/')

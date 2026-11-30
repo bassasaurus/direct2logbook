@@ -30,6 +30,9 @@ git merge-base --is-ancestor HEAD "$revision"
 previous="$(git rev-parse HEAD)"
 printf 'previous=%s\ntarget=%s\n' "$previous" "$revision" > "$state_dir/last-attempt"
 
+# Fail before changing services if client identity could collapse into one budget.
+git show "$revision:deploy/check_auth_proxy.py" | "$app_python" -
+
 # No runtime mutation until a fresh, off-server backup passes verification.
 "$app_python" manage.py backup_database
 

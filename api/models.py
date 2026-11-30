@@ -14,3 +14,10 @@ class MobileSyncReceipt(models.Model):
         constraints = [models.UniqueConstraint(
             fields=['user', 'operation_id'], name='mobile_sync_user_operation_unique',
         )]
+
+
+class LoginAttemptWindow(models.Model):
+    """Shared login-attempt budget; identifiers are keyed hashes, not personal data."""
+    key = models.CharField(max_length=64, primary_key=True)
+    started_at = models.DateTimeField(db_index=True)
+    attempts = models.PositiveIntegerField(default=0)

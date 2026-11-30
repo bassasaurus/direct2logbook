@@ -1,5 +1,9 @@
 import logging
 import uuid
+import math
+from datetime import timedelta
+from django.contrib.auth import get_user_model
+from django.db import transaction
 
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
@@ -22,7 +26,25 @@ logger = logging.getLogger('django.pdf_output')
 @csrf_protect
 def PDFView(request, user_id):
     # The URL and request body must never choose another user's export.
-    job = PDFRequest.objects.create(user=request.user, task_id=str(uuid.uuid4()))
+    # Lock a stable per-account row: even concurrent first requests share a budget.
+    with transaction.atomic():
+        get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        existing = PDFRequest.objects.filter(user=request.user).exclude(
+            status__in=[PDFRequest.Status.SENT, PDFRequest.Status.FAILED]).first()
+        if existing:
+            return JsonResponse({
+                'status': existing.status,
+                'status_url': reverse('pdf_status', args=[existing.pk]),
+                'message': 'A logbook request is already pending. Check its status before requesting another copy.',
+            }, status=409 if existing.status == PDFRequest.Status.UNCERTAIN else 202)
+        latest = PDFRequest.objects.filter(user=request.user).first()
+        if latest:
+            wait = math.ceil((latest.created_at + timedelta(minutes=5) - timezone.now()).total_seconds())
+            if wait > 0:
+                response = JsonResponse({'message': 'Please wait before requesting another logbook copy.'}, status=429)
+                response['Retry-After'] = str(wait)
+                return response
+        job = PDFRequest.objects.create(user=request.user, task_id=str(uuid.uuid4()))
     status_url = reverse('pdf_status', args=[job.pk])
     try:
         pdf_generate.apply_async(

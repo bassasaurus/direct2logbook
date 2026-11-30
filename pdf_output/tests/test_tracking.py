@@ -120,9 +120,11 @@ class PDFTrackingTests(TestCase):
 
     @patch('pdf_output.views.pdf_generate.apply_async', side_effect=OperationalError('broker'))
     def test_unconfirmed_submission_retains_trackable_request(self, publish):
+        # No outstanding request: a pending one must now be reused instead.
+        self.job.delete()
         response = self.client.post(reverse('pdf', args=[self.user.pk]))
         self.assertEqual(response.status_code, 503)
-        job = PDFRequest.objects.exclude(pk=self.job.pk).get()
+        job = PDFRequest.objects.get()
         self.assertEqual(job.status, PDFRequest.Status.UNCONFIRMED)
         self.assertEqual(self.client.get(response.json()['status_url']).json()['status'], 'unconfirmed')
 

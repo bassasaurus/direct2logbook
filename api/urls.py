@@ -13,7 +13,7 @@ from api.mobile_recency import MobileRecencyView
 from api.mobile_stats import MobileStatsView
 from api.aircraft_default import MobileDefaultAircraftView
 from django.urls import path
-from rest_framework.authtoken.views import obtain_auth_token
+from api.token_auth import LimitedTokenAuthView
 
 from api.airport_checks import RouteAirportCheckView
 from api.aircraft_sync import MobileAircraftSyncView
@@ -53,6 +53,6 @@ urlpatterns = [
     path('mobile/aircraft-sync/', MobileAircraftSyncView.as_view(), name='mobile_aircraft_sync'),
     path('mobile/session/', MobileSessionView.as_view(), name='mobile_session'),
     path('mobile/flight-sync/', MobileFlightSyncView.as_view(), name='mobile_flight_sync'),
-    path('token-auth/', obtain_auth_token,
+    path('token-auth/', LimitedTokenAuthView.as_view(),
          name='api_token_auth'),
 ]

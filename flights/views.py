@@ -39,14 +39,11 @@ from django.contrib import messages
 CharField.register_lookup(Length, 'length')
 
 
-class OwnObjectMixin(UserPassesTestMixin):
+class OwnObjectMixin(ProfileNotActiveMixin):
 
     def test_func(self):
-        object = self.get_object()
-        if self.request.user.pk == object.user.pk:
-            return True
-        else:
-            return False
+        obj = self.get_object()
+        return obj.user_id == self.request.user.pk and super().test_func()
 
     def handle_no_permission(self):
 

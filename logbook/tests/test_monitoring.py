@@ -6,7 +6,16 @@ from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.celery import CeleryIntegration
 from celery import Celery
 from django.test import SimpleTestCase, override_settings
+from django.urls import path, include
 from logbook.monitoring import configure_sentry
+
+
+def test_only_error(request):
+    raise ZeroDivisionError('Test-only Sentry capture')
+
+
+# This URL configuration is installed only by the SDK integration test.
+urlpatterns = [path('test-only-error/', test_only_error), path('', include('logbook.urls'))]
 
 
 class MemoryTransport(Transport):
@@ -38,7 +47,7 @@ class SentryConfigurationTests(SimpleTestCase):
         self.assertEqual(options['profiles_sample_rate'], 0)
         self.assertFalse(options['enable_logs'])
 
-    @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver'])
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver'], ROOT_URLCONF=__name__)
     def test_django_exception_is_captured_by_installed_sdk_without_network(self):
         transport = MemoryTransport()
         with sentry_sdk.init(dsn='https://key@example.com/1', transport=transport,
@@ -46,7 +55,7 @@ class SentryConfigurationTests(SimpleTestCase):
                              integrations=[DjangoIntegration()],
                              traces_sample_rate=0):
             with self.assertRaises(ZeroDivisionError):
-                self.client.get('/sentry-debug/')
+                self.client.get('/test-only-error/')
             sentry_sdk.flush()
         self.assertTrue(any(event.get('exception', {}).get('values', [{}])[-1].get('type') == 'ZeroDivisionError'
                             for event in transport.events))

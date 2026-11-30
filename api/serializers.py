@@ -46,6 +46,8 @@ class UserSerializer(serializers.HyperlinkedModelSerializer):
     class Meta:
         model = User
         fields = ['url', 'username', 'email']
+        read_only_fields = fields
+        extra_kwargs = {'url': {'view_name': 'User-detail'}}
 
 
 class GroupSerializer(serializers.HyperlinkedModelSerializer):
@@ -75,7 +77,7 @@ class AircraftSerializer(FriendlyValidationSerializer):
     class Meta:
         model = Aircraft
         fields = '__all__'
-        read_only_fields = ['user', 'is_default']
+        read_only_fields = ['user', 'is_default', 'image']
         extra_kwargs = {
             'aircraft_category': {'allow_blank': True},
             'aircraft_class': {'allow_blank': True},
