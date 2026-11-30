@@ -55,7 +55,7 @@ stdout_logfile_backups=3
 
 [program:celery-beat]
 directory=/home/blakepowell/app
-command=/usr/bin/flock -n /home/blakepowell/deploy-state/beat.lock /home/blakepowell/venv312/bin/celery -A logbook beat -S operations.scheduler:MonitoredDatabaseScheduler --loglevel=INFO --pidfile=/home/blakepowell/deploy-state/beat.pid
+command=/usr/bin/flock --no-fork -n /home/blakepowell/deploy-state/beat.lock /home/blakepowell/venv312/bin/celery -A logbook beat -S operations.scheduler:MonitoredDatabaseScheduler --loglevel=INFO --pidfile=/home/blakepowell/deploy-state/beat.pid
 user=blakepowell
 autostart=true
 autorestart=true
