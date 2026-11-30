@@ -188,6 +188,24 @@ class StatusAndAlertTests(TestCase):
         self.assertEqual(CronJobRun.objects.count(), 2)
         self.assertFalse(CronJobRun.objects.filter(pk=old.pk).exists())
 
+    def test_retention_preserves_monthly_success_and_latest_failure(self):
+        from datetime import datetime, timezone as dt_timezone
+        now = datetime(2026, 12, 31, 10, tzinfo=dt_timezone.utc)
+        job = CronJob.objects.create(name='scheduled_airport_sync', monitored_since=now-timedelta(days=60))
+        success = CronJobRun.objects.create(job=job, state='SUCCESS',
+            started_at=datetime(2026, 12, 1, 8, 30, tzinfo=dt_timezone.utc),
+            finished_at=datetime(2026, 12, 1, 8, 31, tzinfo=dt_timezone.utc))
+        prune_history(now)
+        self.assertTrue(CronJobRun.objects.filter(pk=success.pk).exists())
+        self.assertEqual(job_status(job, now), 'Succeeded')
+        failed = CronJobRun.objects.create(job=job, state='FAILED',
+            started_at=now-timedelta(days=30, hours=1),
+            finished_at=now-timedelta(days=30, minutes=30))
+        # Keep the latest meaningful failure as well as the last success.
+        prune_history(now)
+        self.assertTrue(CronJobRun.objects.filter(pk=failed.pk).exists())
+
+
 
 class InstallTests(TestCase):
     def install(self, state, current, apply=True, save_failure=False):

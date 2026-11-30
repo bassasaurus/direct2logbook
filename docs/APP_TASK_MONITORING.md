@@ -29,7 +29,9 @@ verification/retention, and command-specific alerts are preserved.
 An interrupted process can leave a Running row. Once the next invocation acquires
 the same OS lock, it marks the abandoned record Interrupted. Monitoring never
 retries a failed operation or changes customer records. Finished execution history
-is pruned in bounded batches after 30 days; unfinished runs remain available.
+is pruned in bounded batches after 30 days. Unfinished runs and each job’s latest
+meaningful outcome and success remain available, including monthly jobs across
+31-day months.
 
 The registry retains its 01:30 America/Chicago guard, retry window through 05:30,
 DST deduplication, source freshness rules and six-month catalog checks. A guarded
