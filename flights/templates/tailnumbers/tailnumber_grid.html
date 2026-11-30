@@ -1,5 +1,5 @@
-<div class="aircraft-tailnumber-grid" role="group" aria-label="Tailnumbers">
+<div class="aircraft-tailnumber-grid" data-preserve-case role="group" aria-label="Tailnumbers">
   {% for tailnumber in tailnumbers %}
-  <a data-tailnumber data-preserve-case href="{% url 'tailnumber_detail' tailnumber.pk %}">{{ tailnumber.registration }}</a>
+  <a data-tailnumber href="{% url 'tailnumber_detail' tailnumber.pk %}">{{ tailnumber.registration }}</a>
   {% empty %}<p class="text-muted mb-0">No Tailnumbers</p>{% endfor %}
 </div>
