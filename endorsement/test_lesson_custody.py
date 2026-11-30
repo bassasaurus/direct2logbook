@@ -175,6 +175,8 @@ class LessonCustodyTests(SigningFixtures):
         self.assertNotIn('Send a copy',record.signed_data['signing_audit']['consent_text'])
 
     def test_update_form_warns_before_changing_a_signed_lesson(self):
+        self.user.profile.free_access = True
+        self.user.profile.save(update_fields=['free_access'])
         self.lesson()
         response = self.client.get(reverse('flight_update', args=[self.flight.pk]))
         self.assertContains(response, 'Changing this flight will invalidate its signed Lesson Details.')

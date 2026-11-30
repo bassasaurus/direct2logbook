@@ -124,6 +124,8 @@ class SharedCSVFieldImportTests(TestCase):
         self.assertEqual(Total.objects.get(user=self.user,total='All').total_time,Decimal('3.0'))
 
     def test_count_only_is_displayed_as_unspecified(self):
+        self.user.profile.free_access = True
+        self.user.profile.save(update_fields=['free_access'])
         csv_import.run(self.request,content())
         flight=Flight.objects.get(user=self.user)
         self.assertEqual(flight.approach_set.get().approach_type,'')

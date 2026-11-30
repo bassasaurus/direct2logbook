@@ -13,7 +13,7 @@ from api.serializers import UserSerializer, GroupSerializer, FlightSerializer, A
 from flights.models import Flight, Aircraft, TailNumber
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action, permission_classes, api_view, authentication_classes
-from rest_framework.authentication import BasicAuthentication, TokenAuthentication
+from rest_framework.authentication import TokenAuthentication
 from django.http import HttpResponse, JsonResponse
 from rest_framework.mixins import CreateModelMixin
 
@@ -37,12 +37,12 @@ class Unpaginated(LimitOffsetPagination):
         return list(queryset)
 
 
-class UserViewSet(viewsets.ModelViewSet):
+class UserViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
 
         user = self.request.user
-        return User.objects.filter(pk=user.pk)
+        return User.objects.filter(pk=user.pk).order_by('pk')
 
     serializer_class = UserSerializer
     permission_classes = [IsAuthenticated]
