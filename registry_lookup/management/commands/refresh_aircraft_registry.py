@@ -21,10 +21,10 @@ class Command(BaseCommand):
         with refresh_lock() as acquired:
             if not acquired:
                 self.stdout.write('Another registry refresh is running.')
-                return
+                return ''
             latest = AircraftRegistryEntry.objects.order_by('-downloaded_at').first()
             if options['scheduled'] and not scheduled_due(now, last_checked(latest)):
-                return
+                return ''
             try:
                 counts = refresh_registry(options['file'], now, type_file=options['types_file'])
             except Exception as error:

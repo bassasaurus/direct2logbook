@@ -24,8 +24,8 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if settings.DEBUG or Path(settings.BASE_DIR).resolve() != Path('/home/blakepowell/app'):
             raise CommandError('This cron installer is for the production checkout only.')
-        if Path('/home/blakepowell/deploy-state/cron-beat-active').exists():
-            self.stdout.write('Registry refresh is owned by Celery Beat; cron installation skipped.')
+        if Path('/home/blakepowell/deploy-state/cron-monitoring-active').exists():
+            self.stdout.write('Registry cron is owned by the monitored cron installer.')
             return
         previous = subprocess.run(['crontab', '-l'], capture_output=True, text=True)
         if previous.returncode and 'no crontab for' not in previous.stderr.lower():
