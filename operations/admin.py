@@ -49,9 +49,21 @@ from .maintenance import JOB_BY_NAME
 
 @admin.register(CronJob)
 class CronJobAdmin(ReadOnlyRecordAdmin):
-    list_display = ('name', 'status', 'schedule', 'last_success', 'next_run', 'last_duration', 'diagnostics')
+    list_display = ('job_title', 'purpose', 'name', 'status', 'schedule', 'last_success', 'next_run', 'last_duration', 'diagnostics')
     list_filter = ('enabled',)
     search_fields = ('name',)
+
+    def get_readonly_fields(self, request, obj=None):
+        return ('job_title', 'purpose') + super().get_readonly_fields(request, obj)
+
+    @admin.display(description='Job')
+    def job_title(self, obj):
+        return str(obj)
+
+    @admin.display(description='Purpose')
+    def purpose(self, obj):
+        job = JOB_BY_NAME.get(obj.name)
+        return job.purpose if job else 'No description available for this command.'
 
     def get_urls(self):
         return [path('<str:job_name>/log/', self.admin_site.admin_view(self.log_view), name='operations_cronjob_log')] + super().get_urls()
@@ -61,7 +73,7 @@ class CronJobAdmin(ReadOnlyRecordAdmin):
             raise Http404
         from .cron_logs import recent_log
         response = TemplateResponse(request, 'admin/operations/cronjob_log.html', {
-            **self.admin_site.each_context(request), 'title': f'{job_name} — Recent Log',
+            **self.admin_site.each_context(request), 'title': f'{JOB_BY_NAME[job_name].title} — Recent Log',
             'job_name': job_name, 'log_text': recent_log(job_name), 'opts': self.model._meta})
         response['Cache-Control'] = 'no-store'
         return response

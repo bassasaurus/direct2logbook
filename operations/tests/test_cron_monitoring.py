@@ -269,7 +269,13 @@ class AdminDiagnosticsTests(TestCase):
             for secret in ('private-password', 'private-value', 'private-link', 'privateSentrySecret'):
                 self.assertNotContains(response, secret)
             self.assertIn('no-store', response['Cache-Control'])
-        self.assertContains(self.client.get(reverse('admin:operations_cronjob_changelist')), 'Scheduled Jobs')
+        listing = self.client.get(reverse('admin:operations_cronjob_changelist'))
+        self.assertContains(listing, 'CSV Preview Cleanup')
+        self.assertContains(listing, 'Remove expired CSV import previews and temporary files.')
+        self.assertContains(listing, 'cleanup_csv_previews')
+        detail = self.client.get(reverse('admin:operations_cronjob_change', args=[job.pk]))
+        self.assertContains(detail, 'CSV Preview Cleanup')
+        self.assertContains(detail, 'Remove expired CSV import previews and temporary files.')
         self.assertContains(self.client.get(reverse('admin:operations_cronjobrun_changelist')), 'Scheduled Job Runs')
 
     def test_log_view_rejects_symlinks_and_bounds_output(self):

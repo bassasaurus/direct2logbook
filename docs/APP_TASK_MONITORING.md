@@ -52,10 +52,10 @@ has succeeded and the worker has responded within 15 minutes. Otherwise it retur
 503, including during database failures. An external uptime monitor can watch this
 one endpoint to detect a stopped cron daemon, host, broker, or worker. App email
 cannot report a failure while the host/cron/database/mail infrastructure itself is
-unavailable. No Sentry account setting is changed automatically. Existing optional backup
-check-ins remain intact during this rollout; this monitoring does not require
-Sentry cron monitors. Disable an old Sentry monitor before clearing its configured
-DB_BACKUP_SENTRY_MONITOR_SLUG to avoid a false missed-check-in alert.
+unavailable. Backup check-ins to Sentry have been removed; an old
+DB_BACKUP_SENTRY_MONITOR_SLUG environment entry is ignored. Backup success,
+failure and recovery are monitored here. Keep independent uptime monitoring and
+both website/mobile error monitors; ordinary Sentry error reporting is unchanged.
 
 ## Deployment and rollback
 

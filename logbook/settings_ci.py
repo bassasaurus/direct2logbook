@@ -45,7 +45,6 @@ STORAGES = {
     'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
 }
 DB_BACKUP_REMOTE = ''
-DB_BACKUP_SENTRY_MONITOR_SLUG = ''
 DB_BACKUP_ALERT_EMAIL = ''
 STRIPE_WEBHOOK_ALERT_EMAIL = ''
 
