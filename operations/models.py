@@ -44,7 +44,9 @@ class CronJob(models.Model):
         verbose_name_plural = 'Scheduled Jobs'
 
     def __str__(self):
-        return self.name.replace('_', ' ').title()
+        from .maintenance import JOB_BY_NAME
+        job = JOB_BY_NAME.get(self.name)
+        return job.title if job and job.title else self.name.replace('_', ' ').title()
 
 
 class CronJobRun(models.Model):

@@ -10,6 +10,8 @@ class Job:
     lock: str = ''
     options: tuple = ()
     max_runtime: int = 900
+    title: str = ''
+    purpose: str = ''
 
     @property
     def cron_line(self):
@@ -28,19 +30,19 @@ class Job:
 
 # Verified against the production user's crontab on November 29, 2026.
 JOBS = (
-    Job('check_stripe_webhooks', '*/5 * * * *', 'stripe-webhook-monitor.log'),
-    Job('reconcile_pdf_requests', '*/5 * * * *', 'pdf-request-monitor.log'),
-    Job('cleanup_csv_previews', '*/5 * * * *', 'csv-preview-cleanup.log'),
-    Job('check_database_backups', '30 * * * *', 'database-backup-check.log'),
-    Job('scheduled_database_backup', '0 8 * * *', 'database-backup.log', max_runtime=7200),
-    Job('check_disk_space', '15 * * * *', 'disk-space-monitor.log'),
-    Job('check_background_jobs', '*/5 * * * *', 'background-job-monitor.log'),
-    Job('refresh_rolling_stats', '0 0 * * *', 'rolling-stats-refresh.log', max_runtime=3600),
-    Job('scheduled_airport_sync', '30 8 1 * *', 'airport-sync.log', 'airport-sync.lock', max_runtime=7200),
-    Job('process_account_deletions', '*/5 * * * *', 'account-deletion-cleanup.log', 'account-deletion-cleanup.lock'),
-    Job('cleanup_unverified_signups', '20 3 * * *', 'unverified-signups.log', 'unverified-signups.lock'),
+    Job('check_stripe_webhooks', '*/5 * * * *', 'stripe-webhook-monitor.log', title='Stripe Webhook Alerts', purpose='Alert on unresolved Stripe webhook failures.'),
+    Job('reconcile_pdf_requests', '*/5 * * * *', 'pdf-request-monitor.log', title='Logbook PDF Request Recovery', purpose='Reconcile stalled PDF requests so users can retry when appropriate.'),
+    Job('cleanup_csv_previews', '*/5 * * * *', 'csv-preview-cleanup.log', title='CSV Preview Cleanup', purpose='Remove expired CSV import previews and temporary files.'),
+    Job('check_database_backups', '30 * * * *', 'database-backup-check.log', title='Database Backup Health Check', purpose='Check backup freshness and off-server archive availability.'),
+    Job('scheduled_database_backup', '0 8 * * *', 'database-backup.log', max_runtime=7200, title='Daily Database Backup', purpose='Create and verify a database backup, then apply backup retention.'),
+    Job('check_disk_space', '15 * * * *', 'disk-space-monitor.log', title='Disk Space Check', purpose='Check available server disk space and alert when it is low.'),
+    Job('check_background_jobs', '*/5 * * * *', 'background-job-monitor.log', title='Scheduled and Background Job Health', purpose='Check scheduled jobs and background work, probe the Celery worker, and send failure or recovery alerts.'),
+    Job('refresh_rolling_stats', '0 0 * * *', 'rolling-stats-refresh.log', max_runtime=3600, title='Daily Flight Statistics Refresh', purpose='Refresh rolling flight totals and Last Flown without changing flight records or lifetime totals.'),
+    Job('scheduled_airport_sync', '30 8 1 * *', 'airport-sync.log', 'airport-sync.lock', max_runtime=7200, title='Map DB Cleanup', purpose='Refresh airport reference data, preserve historical closed airports, and write an audit report.'),
+    Job('process_account_deletions', '*/5 * * * *', 'account-deletion-cleanup.log', 'account-deletion-cleanup.lock', title='Account Deletion Processing', purpose='Retry pending Stripe and uploaded-file cleanup after account deletion.'),
+    Job('cleanup_unverified_signups', '20 3 * * *', 'unverified-signups.log', 'unverified-signups.lock', title='Unverified Signup Cleanup', purpose='Remove unverified signups after the configured waiting period.'),
     # Keep the existing Central-time guard, retry window and DST deduplication.
-    Job('refresh_aircraft_registry', '*/30 * * * *', 'registry-sync.log', 'registry-sync.lock', ('scheduled',), 7200),
+    Job('refresh_aircraft_registry', '*/30 * * * *', 'registry-sync.log', 'registry-sync.lock', ('scheduled',), 7200, title='Aircraft Registry Refresh', purpose='Refresh aircraft registration references when due at 1:30 AM Central, with retries through 5:30 AM; refresh the type-designator catalog when due.'),
 )
 
 JOB_BY_NAME = {job.command: job for job in JOBS}

@@ -78,7 +78,6 @@ CELERY_BEAT_SCHEDULER = 'celery.beat.PersistentScheduler'
 # Monitoring and backup jobs must not act as production jobs from this copy.
 DB_BACKUP_REMOTE = ''
 DB_BACKUP_ALERT_EMAIL = ''
-DB_BACKUP_SENTRY_MONITOR_SLUG = ''
 STRIPE_WEBHOOK_ALERT_EMAIL = ''
 DISK_ALERT_EMAIL = ''
 BACKGROUND_JOB_ALERT_EMAIL = ''
