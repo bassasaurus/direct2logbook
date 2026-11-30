@@ -33,12 +33,15 @@ printf 'previous=%s\ntarget=%s\n' "$previous" "$revision" > "$state_dir/last-att
 # No runtime mutation until a fresh, off-server backup passes verification.
 "$app_python" manage.py backup_database
 
+beat_configured=false
+[[ ! -f "${D2L_BEAT_CONFIG:-/etc/supervisor/conf.d/d2l-beat.conf}" ]] || beat_configured=true
 stopped=false
 on_exit() {
   result=$?
   if (( result != 0 )); then
     echo "Deployment failed. Previous revision: $previous. Inspect logs and $state_dir/last-attempt." >&2
     if [[ "$stopped" == true ]]; then
+      if [[ "$beat_configured" == true ]]; then sudo -n /usr/bin/supervisorctl stop celery-beat || true; fi
       sudo -n /usr/bin/supervisorctl stop logbook celery || true
       echo 'Services are stopped. Repair or perform a reviewed rollback before starting them.' >&2
     fi
@@ -48,6 +51,7 @@ trap on_exit EXIT
 
 # A short maintenance window avoids serving code against changing dependencies/schema.
 stopped=true
+if [[ "$beat_configured" == true ]]; then sudo -n /usr/bin/supervisorctl stop celery-beat; fi
 sudo -n /usr/bin/supervisorctl stop logbook celery
 git merge --ff-only "$revision"
 "$uv_bin" pip sync --python "$app_python" requirements.txt
@@ -59,6 +63,7 @@ git merge --ff-only "$revision"
 "$app_python" manage.py migrate --noinput
 "$app_python" manage.py check_database_schema
 "$app_python" manage.py install_registry_cron
+"$app_python" manage.py install_app_schedules
 "$app_python" manage.py encrypt_signatures --apply
 "$app_python" manage.py collectstatic --noinput
 sudo -n /usr/bin/supervisorctl start logbook celery
@@ -67,6 +72,12 @@ printf '%s\n' "$status"
 [[ "$status" =~ logbook[[:space:]]+RUNNING && "$status" =~ celery[[:space:]]+RUNNING ]]
 curl --fail --silent --show-error --location --max-time 15 --retry 4 \
   --retry-delay 3 --retry-connrefused --retry-all-errors "$health_url" > /dev/null
+if [[ "$beat_configured" == true ]]; then
+  sudo -n /usr/bin/supervisorctl start celery-beat
+  sudo -n /usr/bin/supervisorctl status celery-beat
+  curl --fail --silent --show-error --max-time 10 --retry 15 --retry-delay 5 \
+    --retry-all-errors https://direct2logbook.com/health/background/ > /dev/null
+fi
 stopped=false
 printf 'previous=%s\ndeployed=%s\n' "$previous" "$revision" > "$state_dir/last-success"
 echo "Deployment healthy: $revision"

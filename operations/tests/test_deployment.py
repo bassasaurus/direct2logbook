@@ -112,3 +112,18 @@ class DeploymentScriptTests(SimpleTestCase):
         self.assertNotEqual(self.run_deploy().returncode, 0)
         self.assertEqual(self.commands()[-1], ['sudo', '-n', '/usr/bin/supervisorctl', 'stop', 'logbook', 'celery'])
         self.assertFalse((self.root / 'state' / 'last-success').exists())
+
+
+    def test_active_beat_stops_before_schema_changes_and_restarts_after_workers(self):
+        config = self.root / 'd2l-beat.conf'
+        config.touch()
+        result = self.run_deploy(D2L_BEAT_CONFIG=str(config))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        commands = self.commands()
+        beat_stop = commands.index(['sudo', '-n', '/usr/bin/supervisorctl', 'stop', 'celery-beat'])
+        worker_stop = commands.index(['sudo', '-n', '/usr/bin/supervisorctl', 'stop', 'logbook', 'celery'])
+        worker_start = commands.index(['sudo', '-n', '/usr/bin/supervisorctl', 'start', 'logbook', 'celery'])
+        beat_start = commands.index(['sudo', '-n', '/usr/bin/supervisorctl', 'start', 'celery-beat'])
+        self.assertLess(beat_stop, worker_stop)
+        self.assertLess(worker_start, beat_start)
+        self.assertIn('https://direct2logbook.com/health/background/', commands[-1])

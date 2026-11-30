@@ -3,7 +3,8 @@ import json
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django_celery_beat.models import IntervalSchedule, PeriodicTask
+from django_celery_beat.models import CrontabSchedule, IntervalSchedule, PeriodicTask
+from operations.maintenance import JOBS
 
 SCHEDULES = (
     ('operations-worker-heartbeat','operations.tasks.worker_heartbeat',30),
@@ -31,4 +32,15 @@ class Command(BaseCommand):
             if row.task != task:
                 raise CommandError('A schedule name belongs to another task; inspect Admin before continuing.')
             self.stdout.write(f'{name}: {"created" if created else "kept existing settings"}')
+        for job in JOBS:
+            minute, hour, day, month, weekday = job.cron.split()
+            cron, _ = CrontabSchedule.objects.get_or_create(
+                minute=minute, hour=hour, day_of_month=day, month_of_year=month,
+                day_of_week=weekday, timezone='UTC')
+            row, created = PeriodicTask.objects.get_or_create(name=job.name, defaults={
+                'task': job.task, 'crontab': cron, 'enabled': False,
+                'expire_seconds': 300, 'description': 'Migrated production cron; activate with migrate_app_cron.'})
+            if row.task != job.task:
+                raise CommandError('A maintenance schedule name belongs to another task.')
+            self.stdout.write(f'{job.name}: {"created disabled" if created else "kept existing settings"}')
         self.stdout.write('Schedules ready. Configure exactly one monitored Beat process; stop the previous scheduler first.')

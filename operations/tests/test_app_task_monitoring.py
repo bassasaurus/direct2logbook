@@ -103,12 +103,12 @@ class TaskTrackingTests(TestCase):
 class AppScheduleTests(TestCase):
     def test_install_is_idempotent_and_keeps_admin_changes(self):
         call_command('install_app_schedules')
-        self.assertEqual(PeriodicTask.objects.count(),6)
+        self.assertEqual(PeriodicTask.objects.count(),18)
         row = PeriodicTask.objects.get(name='operations-worker-heartbeat')
         row.enabled=False;row.save()
         call_command('install_app_schedules')
         row.refresh_from_db();self.assertFalse(row.enabled)
-        self.assertEqual(PeriodicTask.objects.count(),6)
+        self.assertEqual(PeriodicTask.objects.count(),18)
 
     @override_settings(LOCAL_RESTORE_MODE=True)
     def test_restored_database_refuses_scheduling_by_default(self):

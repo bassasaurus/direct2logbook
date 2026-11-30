@@ -1,50 +1,86 @@
-# App-managed scheduling and monitoring — initial implementation
+# App-managed schedules and monitoring
 
-This branch adds database-backed scheduling, task execution history, scheduler/worker
-heartbeats, and an external readiness endpoint. It does not migrate existing cron
-entries, change production services, or configure the Sentry account automatically.
+Django Admin → Periodic Tasks owns timing and enabled/disabled state. Exactly one
+Supervisor `celery-beat` process publishes tasks; the existing Celery worker executes
+them. No additional worker processes are introduced. Task history and service
+heartbeats are under Operations in Admin.
 
-## Ownership
+## Reviewed production inventory (November 29, 2026)
 
-- Django Admin owns periodic schedules after initial setup (`django-celery-beat`).
-- Celery Beat publishes work; workers execute it.
-- Task history records names, IDs, attempts, state, timings, and exception class only.
-  Arguments, results, email addresses, private signing links, and exception messages
-  are not copied into monitoring history.
-- Sentry should independently request `/health/background/`. It returns 200 only
-  when both scheduler and a worker have reported within two minutes; otherwise 503.
-  This checks actual scheduler ticks and a scheduled task traversing the queue, not
-  merely a running process. The response contains no task or customer details.
+| Command | Schedule (UTC) |
+| --- | --- |
+| check_stripe_webhooks | Every 5 minutes |
+| reconcile_pdf_requests | Every 5 minutes |
+| cleanup_csv_previews | Every 5 minutes |
+| check_background_jobs | Every 5 minutes |
+| process_account_deletions | Every 5 minutes |
+| check_database_backups | Hourly, :30 |
+| check_disk_space | Hourly, :15 |
+| scheduled_database_backup | Daily, 08:00 |
+| refresh_rolling_stats | Daily, 00:00 |
+| cleanup_unverified_signups | Daily, 03:20 |
+| scheduled_airport_sync | First of month, 08:30 |
+| refresh_aircraft_registry --scheduled | Every 30 minutes; existing Central-time guard |
 
-## Controlled setup (not yet performed on production)
+The registry guard starts at 01:30 America/Chicago, retries failures through 05:30,
+and deduplicates the DST repeat. Source freshness and six-month catalog checks
+remain inside that command. Backup verification and retention remain unchanged.
+Maintenance tasks take a nonblocking file lock, including the old cron lock where
+present, and append to the existing command log. They have bounded runtime and
+queue expiration; they do not automatically replay business side effects.
 
-1. Deploy schema/code and inspect current Supervisor configuration and crontab.
-2. Run `python manage.py install_app_schedules` once. Rerunning preserves Admin
-   changes, including disabled schedules. Restored local databases refuse setup by
-   default; tests explicitly opt in on disposable data.
-3. Stop any existing Beat process, including an embedded worker `-B` scheduler.
-4. Start exactly one process under the existing Supervisor service manager:
-   `celery -A logbook beat -S operations.scheduler:MonitoredDatabaseScheduler --loglevel=INFO`.
-   Keep workers managed separately. Do not run two schedulers for the same database.
-5. Confirm both heartbeat records in Admin and HTTP 200 from the endpoint, then
-   configure Sentry uptime to expect 200 from it. Missing/stale heartbeats or a
-   database failure return 503. Maintenance may legitimately produce 503.
-6. Review each existing cron entry before moving it into a database schedule.
-   Disable its old entry only when its replacement is verified. Preserve timezone
-   guards, existing locks, idempotency, retries, and backup verification/retention.
+Existing endorsement tasks, a 30-second worker heartbeat, and bounded 30-day
+execution-history pruning are also seeded. Rerunning `install_app_schedules`
+preserves Admin edits. Maintenance schedules initially stay **disabled**.
 
-The custom scheduler uses Admin schedules without reapplying static settings on
-startup. Initial schedules cover existing endorsement tasks, worker heartbeat,
-and bounded history pruning (finished records older than 30 days). Existing
-operational email alerts remain intact. No automatic retry of failed business
-operations is introduced, and execution telemetry is not an overlap-prevention lock.
+## One-time production cutover
 
-## Next work
+1. Deploy the reviewed master commit normally. This migrates Operations tables,
+   restarts the existing worker so it knows the new tasks, and seeds schedules.
+   Cron remains responsible for all 12 maintenance jobs at this stage.
+2. Run `sudo bash /home/blakepowell/app/deploy/install-beat.sh` on the server.
+   Root is needed only for Supervisor and narrowly scoped deployment sudo rules.
+   The installer refuses any other configured/running Beat, including worker `-B`.
+   If it refuses, review that scheduler and stop/reconfigure it first; never run two.
+3. The installer starts the dedicated scheduler and waits for actual scheduler and
+   queued worker heartbeats. Only then does `migrate_app_cron --apply` replace the
+   exact 12 reviewed cron entries and enable their Admin schedules. Unreviewed or
+   modified app entries stop the migration. Unrelated cron jobs remain intact.
+4. Confirm `/health/background/` returns HTTP 200, Supervisor reports Beat running,
+   and Operations shows recent executions. Observe the next five-minute jobs,
+   then the next daily backup and reference refresh at their normal times.
 
-- Inventory actual production cron and scheduler services.
-- Wrap and migrate remaining maintenance commands with their existing guards.
-- Add per-schedule missed-run/timeout deadlines and incident/recovery emails.
-- Add explicit overlap protection where a command does not already provide it.
-- Update deployment/service lifecycle to stop/start Beat during migrations.
-- Validate restart, broker outage, worker outage, scheduler outage, and recovery
-  end-to-end on disposable data before production enablement.
+A private original crontab is retained at
+`/home/blakepowell/deploy-state/cron-before-beat.txt`. Normal cutover errors restore
+cron and roll back DB changes. If interrupted after cron removal, rerun the same
+command to finish from that snapshot. Completed migrations preserve later Admin
+changes, including disabling a job. Do not manually restore cron while schedules
+remain enabled. For rollback: stop Beat, disable all `maintenance-` schedules, then
+restore the saved crontab as blakepowell. The snapshot contains the original jobs;
+review any unrelated later cron edits before restoring it.
+
+Subsequent deployments stop Beat before worker/schema changes, restart it after
+Django and the worker, and verify background health. The old registry cron installer
+recognizes the cutover marker and does not recreate its cron entry.
+
+## Monitoring
+
+TaskExecution records task name/ID, attempt, state, timestamps and exception class.
+It does not copy arguments, results, exception messages, emails or private links.
+The existing background-job alert digest also reports enabled maintenance tasks
+that failed, exceeded runtime, or were published but did not start within five
+minutes. It does not retry jobs. Existing disk, backup freshness and billing alerts
+retain their own cooldowns. Backup tasks no longer send individual Sentry cron
+check-ins; ordinary exception reporting remains available.
+
+An independent uptime service should request `/health/background/`, expecting 200.
+It returns a generic 503 if Beat/worker heartbeats are missing, more than two minutes
+old, or the database is unavailable. This is the external check for a dead scheduler,
+worker, broker or host; app-managed email cannot run while those services are down.
+Configure one Sentry uptime monitor if desired, rather than one cron monitor per job.
+This code does not change Sentry account configuration.
+
+Restored local databases refuse schedule setup and maintenance execution. Tests
+use disposable databases and mocked commands; do not start production schedules
+against a restored development copy. Command-level integration tests continue to
+cover actual cleanup, registry, backup and reconciliation behavior separately.

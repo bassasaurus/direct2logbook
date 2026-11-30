@@ -53,4 +53,30 @@ def problem_jobs(now):
         for job in cleanup.order_by('created_at', 'pk')[:DETAIL_LIMIT]:
             lines.append(f'  id={job.pk} attempts={job.attempts} created_at={job.created_at.isoformat()}')
         result.append((count, '\n'.join(lines)))
+    result.extend(maintenance_problems(now))
     return result
+
+
+def maintenance_problems(now):
+    """Summarize enabled app schedules without exposing command output or arguments."""
+    from django_celery_beat.models import PeriodicTask
+    from operations.maintenance import JOBS
+    from operations.models import TaskExecution
+
+    problems = []
+    for job in JOBS:
+        schedule = PeriodicTask.objects.filter(name=job.name, task=job.task, enabled=True).first()
+        if not schedule:
+            continue
+        latest = TaskExecution.objects.filter(task_name=job.task).first()
+        reason = ''
+        if latest and latest.state == 'FAILURE':
+            reason = 'last execution failed'
+        elif latest and latest.state == 'STARTED' and latest.started_at < now - timedelta(seconds=job.max_runtime + 60):
+            reason = 'execution exceeded its deadline'
+        elif schedule.last_run_at and schedule.last_run_at < now - timedelta(minutes=5):
+            if not latest or latest.started_at < schedule.last_run_at - timedelta(seconds=5):
+                reason = 'published work has not started'
+        if reason:
+            problems.append(f'  {job.command}: {reason}')
+    return [(len(problems), 'Scheduled maintenance:\n' + '\n'.join(problems))] if problems else []
