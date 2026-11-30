@@ -24,7 +24,7 @@
   </div>
 </div>
 <p id="endorsement-authorization" aria-live="polite" hidden></p>
-{% if correcting %}<p>Replacing <a href="{% url 'endorsement_detail' correcting.pk %}">Endorsement {{ correcting.pk }}</a>. The original is invalidated and preserved. This replacement requires a new instructor signature.</p><div class="mb-3">{% include 'endorsement/endorsement_field.html' with field=form.correction_reason %}</div>{% endif %}
+{% if correcting %}<p>Replacing <a href="{% url 'endorsement_detail' correcting.pk %}">{{ correcting.reference_label }}</a>. The original is invalidated and preserved. This replacement requires a new instructor signature.</p><div class="mb-3">{% include 'endorsement/endorsement_field.html' with field=form.correction_reason %}</div>{% endif %}
 <p class="small text-muted">The instructor receives a private link to review and sign on their own device. No account is required. The invitation expires in 24 hours.</p>
 <p class="small text-muted">{{ responsibility }}</p>
 <p id="endorsement-errors" class="text-danger" aria-live="polite"></p>

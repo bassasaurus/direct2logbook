@@ -143,3 +143,12 @@ class ReplacementWorkflowTests(SigningFixtures):
         self.assertContains(response, 'The replacement must reference this signed record.')
         self.assertEqual(EndorsementInvitation.objects.filter(consumed_at__isnull=True).count(), 0)
         self.assertEqual(Endorsement.objects.count(), 1)
+
+
+    def test_replacement_notice_identifies_faa_date_and_student(self):
+        original = self.original()
+        url = reverse('endorsement_correct', args=[original.pk])
+        self.client.post(url, {'reason': 'Correct instructor certificate'})
+        response = self.client.get(url)
+        self.assertContains(response, original.reference_label)
+        self.assertNotContains(response, f'>Endorsement {original.pk}</a>. The original')
