@@ -313,7 +313,7 @@ class FlightList(LoginRequiredMixin, ProfileNotActiveMixin, ListView):
 
     def get_queryset(self):
         from django.db.models import Exists, OuterRef
-        from signature.models import Endorsement
+        from endorsement.models import Endorsement
         queryset = Flight.objects.filter(user=self.request.user).annotate(has_signed_lesson=Exists(
             Endorsement.objects.filter(flight_id=OuterRef('pk'), user=self.request.user, kind='LES',
                                        invalidation__isnull=True, replacement__isnull=True)))
@@ -520,7 +520,7 @@ class FlightUpdate(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, Us
             holding.instance = self.object
             holding.save()
         if active_lessons and self.object.endorsements.filter(pk__in=active_lessons, invalidation__isnull=False).exists():
-            messages.warning(self.request, 'Signed Lesson Details invalidated. You and the signing instructor will be notified. A new signature is required.')
+            messages.warning(self.request, 'Signed Lesson Details invalidated. A new signature is required.')
 
         # The flight was already saved above, including all summary signals.
         return HttpResponseRedirect(self.get_success_url())
@@ -558,7 +558,7 @@ class FlightDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, De
         context['other_flight_errors'] = [message for message in self.object.validation_errors
                                          if message != self.object.duplicate_error]
         context['detail_has_errors'] = self.object.has_errors or context['airport_confirmation_form'].has_unresolved
-        from signature.models import EndorsementInvitation
+        from endorsement.models import EndorsementInvitation
         from django.utils import timezone
         context['pending_invitations'] = EndorsementInvitation.objects.filter(
             user=user, flight=self.object, consumed_at__isnull=True,

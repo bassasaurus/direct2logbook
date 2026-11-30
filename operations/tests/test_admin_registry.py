@@ -51,6 +51,22 @@ class AdminPageTests(TestCase):
         self.user = get_user_model().objects.create_superuser('admin-test', 'admin@example.com', 'test-password')
         self.client.force_login(self.user)
 
+    def test_profile_signature_has_its_own_readonly_admin_section(self):
+        from profile.models import Profile
+        from django.test import RequestFactory
+        profile = self.user.profile
+        profile.set_signature_strokes([[[.1,.2],[.5,.8]]])
+        profile.save(update_fields=['encrypted_signature'])
+        response = self.client.get(reverse('admin:profile_profile_change',args=[profile.pk]))
+        self.assertContains(response,'Signature')
+        self.assertContains(response,profile.encrypted_signature)
+        request = RequestFactory().get('/admin/')
+        request.user=self.user
+        form = admin.site._registry[Profile].get_form(request,obj=profile)
+        self.assertNotIn('encrypted_signature',form.base_fields)
+        self.assertEqual(apps.get_app_config('signature').verbose_name,'Endorsements')
+        self.assertEqual(apps.get_app_config('signature').name,'endorsement')
+
     def test_all_project_changelists_load(self):
         for app in project_apps():
             for model in app.get_models():
@@ -59,9 +75,9 @@ class AdminPageTests(TestCase):
                     self.assertEqual(response.status_code, 200)
 
     def test_signed_endorsement_is_readable_but_cannot_be_edited_or_deleted(self):
-        from signature.models import Endorsement
-        from signature.encryption import encrypt_payload
-        from signature.endorsements import digest
+        from endorsement.models import Endorsement
+        from endorsement.encryption import encrypt_payload
+        from endorsement.endorsements import digest
         payload = {'body': 'Synthetic signed endorsement for Admin inspection.'}
         item = Endorsement.objects.create(user=self.user, submission_id=uuid.uuid4(), kind='BFR',
             completed_date=timezone.now().date(), encrypted_data=encrypt_payload({'endorsement':payload}, self.user.pk),

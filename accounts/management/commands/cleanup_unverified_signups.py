@@ -14,7 +14,6 @@ from flights.models import Aircraft, Flight, Imported, TailNumber
 from payments.models import BillingProvisioning
 from pdf_output.models import PDFRequest
 from profile.models import Profile, Reminder
-from signature.models import Signature
 
 
 def candidates(cutoff):
@@ -31,8 +30,7 @@ def candidates(cutoff):
         Profile.objects.filter(user_id=OuterRef('pk')).exclude(customer_id=''),
         Profile.objects.filter(user_id=OuterRef('pk')).exclude(subscription_id=''),
         BillingProvisioning.objects.filter(user_id=OuterRef('pk')),
-        Signature.objects.filter(user_id=OuterRef('pk')).exclude(signature=None).exclude(signature=''),
-        Signature.objects.filter(user_id=OuterRef('pk')).exclude(encrypted_data=''),
+        Profile.objects.filter(user_id=OuterRef('pk')).exclude(encrypted_signature=''),
     ]
     protected.extend(model.objects.filter(user_id=OuterRef('pk')) for model in (
         Aircraft, Flight, Imported, TailNumber, Reminder,

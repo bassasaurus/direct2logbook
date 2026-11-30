@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from signature.models import Signature
+from profile.tests.signature_fixtures import save_signature
 from pdf_output.models import PDFRequest
 
 
@@ -16,9 +16,9 @@ class PDFOutputViewsTest(TestCase):
             username="pdf_testuser", password="testpass", email="pdf@example.com"
         )
         self.client.force_login(self.user)
-        self.signature = Signature.objects.create(
+        self.signature = save_signature(
             user=self.user,
-            signature=(
+            image=(
                 "data:image/png;base64,"
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwC"
                 "AAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII="
@@ -29,7 +29,7 @@ class PDFOutputViewsTest(TestCase):
         response = self.client.get(reverse("signature_create"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "signature/signature_form.html")
+        self.assertTemplateUsed(response, "profile/signature_form.html")
         self.assertIn("signature", response.context["form"].fields)
 
     def test_signature_delete_view_get(self):
@@ -38,7 +38,7 @@ class PDFOutputViewsTest(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "signature/signature_confirm_delete.html")
+        self.assertTemplateUsed(response, "profile/signature_confirm_delete.html")
         self.assertContains(response, "Delete")
 
     @patch("pdf_output.views.pdf_generate.apply_async")

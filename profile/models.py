@@ -17,6 +17,7 @@ class Profile(models.Model):
         KM = 'km', 'km'
 
     user = models.OneToOneField(User, on_delete=models.CASCADE)
+    encrypted_signature = models.TextField(blank=True, default='', editable=False)
     distance_unit = models.CharField(max_length=2, choices=DistanceUnit.choices, default=DistanceUnit.NM)
     from flights.operating_rules import FLIGHT_RULE_CHOICES
     default_operating_rule = models.CharField(max_length=3, choices=FLIGHT_RULE_CHOICES, blank=True, default='')
@@ -58,6 +59,35 @@ class Profile(models.Model):
             condition=models.Q(flight_instructor_certificate=True) | models.Q(instrument_instructor=False, multi_engine_instructor=False),
             name='profile_instructor_ratings_require_cfi',
         )]
+
+    def set_signature_strokes(self, strokes, aspect_ratio=3):
+        import math
+        from django.core.exceptions import ValidationError
+        from endorsement.strokes import validate_strokes
+        from endorsement.encryption import encrypt_payload
+        if self.user_id is None:
+            raise ValueError('A signature must belong to an account before encryption.')
+        validate_strokes(strokes)
+        if not math.isfinite(aspect_ratio) or not .5 <= aspect_ratio <= 10:
+            raise ValidationError('Invalid signature proportions.')
+        self.encrypted_signature = encrypt_payload({'strokes':strokes, 'aspect_ratio':aspect_ratio}, self.user_id)
+
+    def set_signature_image(self, image):
+        from signature_pad import SignaturePadField
+        from endorsement.encryption import encrypt_payload
+        if self.user_id is None:
+            raise ValueError('A signature must belong to an account before encryption.')
+        image = SignaturePadField().clean(image, self)
+        self.encrypted_signature = encrypt_payload({'image':str(image)}, self.user_id)
+
+    @property
+    def rendered_signature(self):
+        if not self.encrypted_signature:
+            return None
+        from endorsement.encryption import decrypt_payload
+        from endorsement.rendering import render_signature
+        data = decrypt_payload(self.encrypted_signature, self.user_id)
+        return render_signature(data['strokes'], data['aspect_ratio']) if 'strokes' in data else data['image']
 
     def __str__(self):
         title = "{} {}".format(self.user, self.pk)

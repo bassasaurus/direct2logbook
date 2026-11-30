@@ -11,7 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 APPS = {
     'accounts', 'api', 'csv_app', 'errors', 'flights', 'home', 'logbook',
-    'operations', 'payments', 'pdf_output', 'profile', 'signature', 'registry_lookup',
+    'operations', 'payments', 'pdf_output', 'profile', 'endorsement', 'registry_lookup',
 }
 BASELINE = {
     'operations.tests.test_ci_selection', 'operations.tests.test_ci_verification',
@@ -21,7 +21,7 @@ UI_CHECKS = {
     'accounts.tests.test_views', 'flights.tests.test_forms',
     'flights.tests.test_logbook_indexes', 'home.tests.test_reminder_card_layout',
     'home.tests.test_iacra_layout', 'profile.tests.test_views',
-    'signature.test_training', 'signature.test_live_signoffs',
+    'endorsement.test_training', 'endorsement.test_live_signoffs',
     'csv_app.tests.test_confirmation', 'pdf_output.tests.test_forms',
 }
 SHARED_CHECKS = UI_CHECKS | {
@@ -31,7 +31,7 @@ SHARED_CHECKS = UI_CHECKS | {
     'flights.tests.test_database_constraints', 'flights.tests.test_summary_constraints',
     'home.tests.test_pilot_time', 'home.tests.test_passenger_currency',
     'home.tests.test_currency_rollover', 'csv_app.tests.test_atomic_import',
-    'signature.test_signing_security', 'payments.tests.test_stripe_transport_compatibility',
+    'endorsement.test_signing_security', 'payments.tests.test_stripe_transport_compatibility',
 }
 DEPLOY_CHECKS = {
     'operations.tests.test_deployment', 'operations.tests.test_ci_verification',
@@ -51,8 +51,10 @@ RELATED = {
     'operations': set(),
     'payments': {'profile.tests.test_billing_views', 'accounts.tests.test_user_deletion'},
     'pdf_output': {'home.tests.test_pilot_time'},
-    'profile': {'home.tests.test_reminders', 'api.tests.test_mobile_profile'},
-    'signature': {'api.tests.test_mobile_signature', 'profile.tests.test_signature_update'},
+    'profile': {'home.tests.test_reminders', 'api.tests.test_mobile_profile',
+                'api.tests.test_mobile_signature', 'endorsement.tests',
+                'pdf_output.tests.test_pdf_rendering_security'},
+    'endorsement': {'api.tests.test_mobile_signature', 'profile.tests.test_signature_update'},
     'errors': {'flights.tests.test_record_validation_parity'},
 }
 PYTHON_CHECKS = {
@@ -76,7 +78,7 @@ PYTHON_CHECKS = {
 TEMPLATE_CHECKS = {
     'account': {'accounts'}, 'socialaccount': {'accounts'},
     'profile': {'profile.tests.test_views', 'profile.tests.test_signature_update'},
-    'signature': {'signature'},
+    'endorsement': {'endorsement'},
     'flights': {'flights.tests.test_forms', 'flights.tests.test_inline_errors',
                 'flights.tests.test_form_ownership', 'flights.tests.test_logbook_indexes'},
     'aircraft': {'flights.tests.test_aircraft_crud', 'flights.tests.test_aircraft_classification'},

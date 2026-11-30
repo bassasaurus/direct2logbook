@@ -1,6 +1,6 @@
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from signature import test_endorsements as fixtures
+from endorsement import test_endorsements as fixtures
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)

@@ -13,7 +13,7 @@ from accounts.management.commands.cleanup_unverified_signups import candidates
 from flights.models import Aircraft
 from payments.models import BillingProvisioning
 from profile.models import Reminder
-from signature.models import Signature
+from profile.tests.signature_fixtures import save_signature
 
 
 @override_settings(SIGNATURE_ENCRYPTION_KEYS=["c2lnbmF0dXJlLXRlc3Qta2V5LW9ubHktMzItYnl0ZXM="])
@@ -107,8 +107,8 @@ class UnverifiedSignupCleanupTests(TestCase):
             self.assertIn('Removed 1', self.run_cleanup())
 
     def test_preserves_drawn_signature_but_not_empty_default_signature(self):
-        Signature.objects.update_or_create(user=self.user, defaults={'signature': 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII='})
+        save_signature(user=self.user, image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII=')
         empty = self.make_user('empty-signature')
-        Signature.objects.update_or_create(user=empty, defaults={'signature': ''})
+        self.assertEqual(empty.profile.encrypted_signature, '')
         self.assertIn('Removed 1', self.run_cleanup())
         self.assertTrue(get_user_model().objects.filter(pk=self.user.pk).exists())
