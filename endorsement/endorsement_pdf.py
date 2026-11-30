@@ -26,7 +26,7 @@ class EndorsementDocument(SimpleDocTemplate):
             canvas.rotate(45)
             canvas.setFillColor(colors.HexColor('#d01818'))
             canvas.setFillAlpha(.28)
-            font_size = 62 if self.watermark == 'EXPIRED' else 86
+            font_size = {'EXPIRED': 62, 'INVALID': 62}.get(self.watermark, 86)
             canvas.setFont('Helvetica-Bold', font_size)
             canvas.drawCentredString(0, -font_size * .34, self.watermark)
             canvas.restoreState()
@@ -70,7 +70,7 @@ def endorsement_pdf(endorsement):
     from .expiry import is_expired, signing_zone
     expired = is_expired(payload)
     invalidation = getattr(endorsement, 'invalidation', None)
-    document.watermark = 'VOID' if invalidation and invalidation.source == 'instructor_void' else 'EXPIRED' if expired else None
+    document.watermark = 'VOID' if invalidation and invalidation.source == 'instructor_void' else 'INVALID' if invalidation else 'EXPIRED' if expired else None
     story = []
     def paragraph(text, style='BodyText'):
         story.append(Paragraph(escape(text), styles[style]))

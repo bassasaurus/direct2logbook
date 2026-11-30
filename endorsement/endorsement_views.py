@@ -456,6 +456,6 @@ def endorsement_status(request):
     for row in rows:
         event = getattr(row, 'invalidation', None)
         lifecycle = getattr(row, 'lifecycle', None)
-        state = 'rescinded' if event and event.source == 'instructor_void' else 'expired' if lifecycle and lifecycle.expires_at and lifecycle.expires_at <= now else 'signed'
+        state = 'rescinded' if event and event.source == 'instructor_void' else 'invalidated' if event else 'expired' if lifecycle and lifecycle.expires_at and lifecycle.expires_at <= now else 'signed'
         results.append({'id':row.pk, 'state':state})
     return JsonResponse({'endorsements':results})

@@ -977,3 +977,11 @@ table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a,
 .form-check-input.is-invalid, .was-validated .form-check-input:invalid {
   border-color: var(--bs-danger, #dc3545) !important;
 }
+
+.endorsement-document { position: relative; overflow: hidden; }
+.endorsement-watermark {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: #d01818; opacity: .28; font-size: clamp(1.8rem, 10vw, 5rem);
+  font-weight: 700; transform: rotate(-35deg); pointer-events: none;
+  user-select: none; z-index: 1;
+}

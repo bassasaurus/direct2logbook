@@ -87,6 +87,7 @@ def confirm_rescission(challenge):
 def status(endorsement, payload=None):
     event=getattr(endorsement,'invalidation',None)
     if event and event.source=='instructor_void':return 'rescinded'
+    if event:return 'invalidated'
     data=(payload or endorsement.signed_data)['document']
     from .expiry import is_expired
     if is_expired(payload or endorsement.signed_data):return 'expired'

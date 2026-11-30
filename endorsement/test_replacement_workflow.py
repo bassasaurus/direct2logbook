@@ -152,3 +152,16 @@ class ReplacementWorkflowTests(SigningFixtures):
         response = self.client.get(url)
         self.assertContains(response, original.reference_label)
         self.assertNotContains(response, f'>Endorsement {original.pk}</a>. The original')
+
+
+    def test_invalidated_record_is_watermarked_and_muted_in_list(self):
+        original = self.original()
+        self.client.post(reverse('endorsement_invalidate', args=[original.pk]), {'reason': 'Incorrect details'})
+        detail = self.client.get(reverse('endorsement_detail', args=[original.pk]))
+        self.assertContains(detail, 'class="endorsement-watermark"')
+        self.assertContains(detail, '>INVALID</span>')
+        listing = self.client.get(reverse('training'))
+        self.assertContains(listing, 'data-endorsement-state="invalidated" class="endorsement-expired"')
+        self.assertNotContains(listing, f'href="{reverse("endorsement_pdf", args=[original.pk])}"')
+        state = self.client.get(reverse('endorsement_status'), {'id': original.pk}).json()
+        self.assertEqual(state['endorsements'][0]['state'], 'invalidated')
