@@ -46,6 +46,7 @@ class MaintenanceExecutionTests(SimpleTestCase):
             task = TASKS[job.command]
             self.assertEqual(task.name, job.task)
             self.assertFalse(task.acks_late)
+            self.assertEqual(task.queue, 'maintenance')
             self.assertEqual(task.time_limit, job.max_runtime + 60)
 
     @override_settings(LOCAL_RESTORE_MODE=True)
@@ -101,6 +102,7 @@ class CutoverTests(TestCase):
             row = PeriodicTask.objects.get(name=job.name)
             self.assertFalse(row.enabled)
             self.assertEqual(row.task, job.task)
+            self.assertEqual(row.queue, 'maintenance')
             cron = row.crontab
             self.assertEqual(' '.join([cron.minute, cron.hour, cron.day_of_month, cron.month_of_year, cron.day_of_week]), job.cron)
             self.assertEqual(str(cron.timezone), 'UTC')
@@ -177,3 +179,16 @@ class CutoverTests(TestCase):
         execution.state = 'FAILURE'
         execution.save()
         self.assertEqual(maintenance_problems(now), [])
+
+    def test_maintenance_queue_probe_must_actually_run_before_cutover(self):
+        from operations.tasks import maintenance_probe
+        def delivered(**options):
+            ServiceHeartbeat.objects.update_or_create(name='maintenance-worker', defaults={'seen_at': timezone.now()})
+        with patch.object(maintenance_probe, 'apply_async', side_effect=delivered) as publish:
+            Command().verify_maintenance_queue()
+        publish.assert_called_once_with(expires=60)
+        ServiceHeartbeat.objects.filter(name='maintenance-worker').delete()
+        with patch.object(maintenance_probe, 'apply_async'), patch('operations.management.commands.migrate_app_cron.time.sleep'):
+            with self.assertRaisesMessage(CommandError, 'Cron preserved'):
+                Command().verify_maintenance_queue()
+        self.assertEqual(self.cron, original_cron())

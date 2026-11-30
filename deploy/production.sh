@@ -41,7 +41,10 @@ on_exit() {
   if (( result != 0 )); then
     echo "Deployment failed. Previous revision: $previous. Inspect logs and $state_dir/last-attempt." >&2
     if [[ "$stopped" == true ]]; then
-      if [[ "$beat_configured" == true ]]; then sudo -n /usr/bin/supervisorctl stop celery-beat || true; fi
+      if [[ "$beat_configured" == true ]]; then
+        sudo -n /usr/bin/supervisorctl stop celery-beat || true
+        sudo -n /usr/bin/supervisorctl stop celery-maintenance || true
+      fi
       sudo -n /usr/bin/supervisorctl stop logbook celery || true
       echo 'Services are stopped. Repair or perform a reviewed rollback before starting them.' >&2
     fi
@@ -51,7 +54,10 @@ trap on_exit EXIT
 
 # A short maintenance window avoids serving code against changing dependencies/schema.
 stopped=true
-if [[ "$beat_configured" == true ]]; then sudo -n /usr/bin/supervisorctl stop celery-beat; fi
+if [[ "$beat_configured" == true ]]; then
+  sudo -n /usr/bin/supervisorctl stop celery-beat
+  sudo -n /usr/bin/supervisorctl stop celery-maintenance
+fi
 sudo -n /usr/bin/supervisorctl stop logbook celery
 git merge --ff-only "$revision"
 "$uv_bin" pip sync --python "$app_python" requirements.txt
@@ -73,6 +79,8 @@ printf '%s\n' "$status"
 curl --fail --silent --show-error --location --max-time 15 --retry 4 \
   --retry-delay 3 --retry-connrefused --retry-all-errors "$health_url" > /dev/null
 if [[ "$beat_configured" == true ]]; then
+  sudo -n /usr/bin/supervisorctl start celery-maintenance
+  sudo -n /usr/bin/supervisorctl status celery-maintenance
   sudo -n /usr/bin/supervisorctl start celery-beat
   sudo -n /usr/bin/supervisorctl status celery-beat
   curl --fail --silent --show-error --max-time 10 --retry 15 --retry-delay 5 \

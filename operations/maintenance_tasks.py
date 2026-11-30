@@ -36,7 +36,7 @@ def run_job(job):
 
 def register(job):
     # Default delivery semantics: no automatic retry/replay of business side effects.
-    @shared_task(name=job.task, ignore_result=True, acks_late=False,
+    @shared_task(name=job.task, ignore_result=True, acks_late=False, queue='maintenance',
                  soft_time_limit=job.max_runtime, time_limit=job.max_runtime + 60)
     def task():
         return run_job(job)

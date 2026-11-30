@@ -3,6 +3,7 @@ import fcntl
 import os
 from pathlib import Path
 import subprocess
+import time
 from datetime import timedelta
 
 from django.conf import settings
@@ -41,9 +42,21 @@ class Command(BaseCommand):
         fd = os.open(state / 'cron-cutover.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if options['apply'] and not (state / 'cron-beat-active').exists():
+                self.verify_maintenance_queue()
             self.cutover(state, options['apply'])
         finally:
             os.close(fd)
+
+    def verify_maintenance_queue(self):
+        from operations.tasks import maintenance_probe
+        requested = timezone.now()
+        maintenance_probe.apply_async(expires=60)
+        for _ in range(45):
+            if ServiceHeartbeat.objects.filter(name='maintenance-worker', seen_at__gte=requested).exists():
+                return
+            time.sleep(1)
+        raise CommandError('Maintenance queue did not execute its harmless probe. Cron preserved.')
 
     def cutover(self, state, apply):
         current = read_cron()
@@ -59,6 +72,8 @@ class Command(BaseCommand):
         rows = list(PeriodicTask.objects.filter(name__in=[job.name for job in JOBS]))
         if {(row.name, row.task) for row in rows} != {(job.name, job.task) for job in JOBS}:
             raise CommandError('Install the reviewed app schedules first.')
+        if any(row.queue != 'maintenance' for row in rows):
+            raise CommandError('Maintenance schedules must use the isolated maintenance queue.')
         if current == original and any(row.enabled for row in rows):
             raise CommandError('Maintenance schedules are already enabled alongside cron. Stop Beat and review.')
         if not apply:

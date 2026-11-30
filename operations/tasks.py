@@ -18,3 +18,9 @@ def prune_task_executions():
 
 # Imported here so normal Celery autodiscovery registers the reviewed maintenance tasks.
 from .maintenance_tasks import TASKS  # noqa: E402,F401
+
+
+@shared_task(ignore_result=True, queue='maintenance')
+def maintenance_probe():
+    """One-shot cutover check; never invokes a maintenance/business command."""
+    ServiceHeartbeat.objects.update_or_create(name='maintenance-worker', defaults={'seen_at': timezone.now()})
