@@ -66,3 +66,15 @@ class SignatureUpdateTests(TestCase):
         self.assertEqual(saved.encrypted_signature,'')
         self.foreign.refresh_from_db()
         self.assertEqual(self.foreign.rendered_signature,image('white'))
+
+    def test_signature_save_preserves_concurrent_profile_and_billing_changes(self):
+        from profile.signature_forms import SignatureForm
+        stale = Profile.objects.get(user=self.user)
+        form = SignatureForm({'signature':image('red')},instance=stale)
+        self.assertTrue(form.is_valid(),form.errors)
+        Profile.objects.filter(pk=stale.pk).update(company='Concurrent Update',active=True)
+        form.save()
+        fresh = Profile.objects.get(pk=stale.pk)
+        self.assertEqual(fresh.company,'Concurrent Update')
+        self.assertTrue(fresh.active)
+        self.assertEqual(fresh.rendered_signature,image('red'))
