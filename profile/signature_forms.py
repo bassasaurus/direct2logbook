@@ -52,5 +52,8 @@ class SignatureForm(forms.ModelForm):
         elif self.cleaned_data.get('signature'):
             instance.set_signature_image(self.cleaned_data['signature'])
         if commit:
-            instance.save()
+            if instance.pk:
+                instance.save(update_fields=['encrypted_signature'])
+            else:
+                instance.save()
         return instance
