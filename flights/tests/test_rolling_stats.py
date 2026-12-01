@@ -22,7 +22,7 @@ class RollingStatisticsTests(TestCase):
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172',
                                                aircraft_category='A', aircraft_class='SEL')
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N123A')
-        self.as_of = date(2028, 1, 1)
+        self.as_of = date(2025, 1, 1)
         self.stat = Stat.objects.create(user=self.user, aircraft_type='C172', total_time=100,
                                        pilot_in_command=75, last_30=99, ytd=99)
         self.total = Total.objects.get(user=self.user, total='All')
@@ -49,29 +49,29 @@ class RollingStatisticsTests(TestCase):
                 self.assertEqual(self.values(self.as_of + timedelta(days=1), source)[field], 0)
 
     def test_new_year_and_future_flights_advance_without_editing(self):
-        self.flight(date(2027, 12, 31), '2.5')
-        self.flight(date(2028, 1, 1), '3.5')
-        previous = self.values(date(2027, 12, 31))
-        current = self.values(date(2028, 1, 1))
+        self.flight(date(2024, 12, 31), '2.5')
+        self.flight(date(2025, 1, 1), '3.5')
+        previous = self.values(date(2024, 12, 31))
+        current = self.values(date(2025, 1, 1))
         self.assertEqual(previous['ytd'], Decimal('2.5'))
-        self.assertEqual(previous['last_flown'], date(2027, 12, 31))
+        self.assertEqual(previous['last_flown'], date(2024, 12, 31))
         self.assertEqual(current['ytd'], Decimal('3.5'))
         self.assertEqual(current['last_30'], Decimal('6.0'))
-        self.assertEqual(current['last_flown'], date(2028, 1, 1))
+        self.assertEqual(current['last_flown'], date(2025, 1, 1))
 
     def test_historical_last_flown_is_used_but_undated_windows_are_not(self):
         Imported.objects.bulk_create([Imported(user=self.user, aircraft_type=self.aircraft,
-            total_time=100, last_flown=date(2027, 12, 15), last_30=99, last_60=99,
+            total_time=100, last_flown=date(2024, 12, 15), last_30=99, last_60=99,
             last_90=99, last_180=99, last_yr=99, last_2yr=99, ytd=99)])
         values = self.values(self.as_of)
-        self.assertEqual(values.pop('last_flown'), date(2027, 12, 15))
+        self.assertEqual(values.pop('last_flown'), date(2024, 12, 15))
         self.assertTrue(all(value == 0 for value in values.values()))
         refresh_rolling_stats(self.as_of, user_id=self.user.pk)
         for summary in (self.stat, self.total):
             summary.refresh_from_db()
             self.assertEqual(summary.total_time, Decimal('100'))
             self.assertEqual(summary.pilot_in_command, Decimal('75'))
-            self.assertEqual(summary.last_flown, date(2027, 12, 15))
+            self.assertEqual(summary.last_flown, date(2024, 12, 15))
         imported = Imported.objects.get(user=self.user)
         self.assertEqual(imported.last_30, Decimal('99'))  # Source input is not destroyed.
 

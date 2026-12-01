@@ -56,7 +56,8 @@ class ClassificationAuditTests(TestCase):
         self.assertEqual(report['aircraft'][0]['counts'],
                          {'flights': 1, 'simulator_sessions': 1, 'imported_balances': 1, 'tailnumbers': 1})
 
-    def test_rolling_bounds_and_future_records_are_independently_calculated(self):
+    @patch('flights.models.validate_flight_date')  # Seed legacy future-date records for the read-only audit.
+    def test_rolling_bounds_and_future_records_are_independently_calculated(self, legacy_dates):
         for age in (30, 31, -1):
             Flight.objects.create(user=self.user, aircraft_type=self.aircraft, registration=self.tail,
                 route='SEA-PDX', date=self.today - timedelta(days=age), duration='0.3')

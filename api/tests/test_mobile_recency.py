@@ -18,9 +18,13 @@ class MobileRecencyTests(APITestCase):
             'aircraft_category': 'A', 'aircraft_class': 'MEL', 'requires_type': True})
         tail, _ = TailNumber.objects.get_or_create(user=user, aircraft=aircraft, registration='NREC')
         flight = Flight.objects.create(user=user, aircraft_type=aircraft, registration=tail,
-                                       date=datetime.date.today() - datetime.timedelta(days=days),
+                                       date=min(datetime.date.today(), datetime.date.today() - datetime.timedelta(days=days)),
                                        route='IAH-LAX', duration='2.0', instrument='0.2', landings_day=landings,
                                        landings_night=1, hold=True)
+        if days < 0:
+            # Legacy records may predate the new write-time date validation.
+            flight.date = datetime.date.today() - datetime.timedelta(days=days)
+            Flight.objects.filter(pk=flight.pk).update(date=flight.date)
         Approach.objects.create(flight_object=flight, approach_type='ILS', number=approaches)
         return flight
 
