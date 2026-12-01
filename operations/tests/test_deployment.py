@@ -45,7 +45,7 @@ class DeploymentScriptTests(SimpleTestCase):
         self.app = self.root / 'app'
         self.app.mkdir()
         self.trace = self.root / 'trace'
-        for name in ('git', 'uv', 'app-python', 'sudo', 'flock', 'curl'):
+        for name in ('git', 'uv', 'app-python', 'sudo', 'flock', 'curl', 'install', 'gunicorn-start'):
             executable = self.bin / name
             executable.write_text('#!' + sys.executable + '\n' + SHIM)
             executable.chmod(0o700)
@@ -57,6 +57,7 @@ class DeploymentScriptTests(SimpleTestCase):
             'D2L_APP_PYTHON': str(self.bin / 'app-python'),
             'D2L_UV_BIN': str(self.bin / 'uv'),
             'D2L_DEPLOY_STATE_DIR': str(self.root / 'state'),
+            'D2L_GUNICORN_START': str(self.bin / 'gunicorn-start'),
         }
 
     def run_deploy(self, target=TARGET, **changes):
@@ -75,6 +76,13 @@ class DeploymentScriptTests(SimpleTestCase):
         sync = next(i for i, c in enumerate(commands) if c[:3] == ['uv', 'pip', 'sync'])
         migrate = commands.index(['app-python', 'manage.py', 'migrate', '--noinput'])
         start = commands.index(['sudo', '-n', '/usr/bin/supervisorctl', 'start', 'logbook', 'celery'])
+        preflight = commands.index(['git', 'show', TARGET + ':deploy/preflight_data.py'])
+        install = next(i for i, c in enumerate(commands) if c[0] == 'install')
+        launcher_check = commands.index(['gunicorn-start', '--check-config'])
+        self.assertLess(preflight, stop)
+        self.assertLess(migrate, install)
+        self.assertLess(install, launcher_check)
+        self.assertLess(launcher_check, start)
         self.assertLess(backup, stop)
         self.assertLess(stop, sync)
         self.assertLess(sync, migrate)
@@ -93,6 +101,18 @@ class DeploymentScriptTests(SimpleTestCase):
     def test_stale_workflow_commit_cannot_deploy_over_new_master(self):
         self.assertNotEqual(self.run_deploy(FAKE_MASTER='c' * 40).returncode, 0)
         self.assertFalse(any(c[0] in ('sudo', 'app-python') for c in self.commands()))
+
+    def test_failed_data_preflight_keeps_site_online(self):
+        result = self.run_deploy(FAIL_COMMAND='git show ' + TARGET + ':deploy/preflight_data.py')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(any(c[0] == 'sudo' or c[:2] == ['git', 'merge'] for c in self.commands()))
+        self.assertFalse((self.root / 'state' / 'last-success').exists())
+
+    def test_failed_launcher_check_does_not_start_services(self):
+        result = self.run_deploy(FAIL_COMMAND='gunicorn-start --check-config')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(any('start' in c for c in self.commands()))
+        self.assertFalse((self.root / 'state' / 'last-success').exists())
 
     def test_failed_backup_does_not_stop_services_or_change_code(self):
         result = self.run_deploy(FAIL_COMMAND='app-python manage.py backup_database')
