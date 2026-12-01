@@ -15,7 +15,7 @@ class CurrencyRolloverTests(TestCase):
         self.user = with_part_91_default(get_user_model().objects.create_user(username='currency_rollover'))
         self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='B737', requires_type=True)
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N123A')
-        self.as_of = date(2028, 1, 1)
+        self.as_of = date(2025, 1, 1)
 
     def flight(self, day):
         Flight.objects.bulk_create([Flight(user=self.user, aircraft_type=self.aircraft,

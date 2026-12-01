@@ -77,15 +77,14 @@ class MatchingOwnershipTests(TestCase):
         self.assertEqual(TailNumber.objects.filter(registration='N123A').count(), 2)
         connection.check_constraints()
 
-    def test_coherent_owner_transfer_can_finish_in_one_transaction(self):
+    def test_account_local_flight_references_prevent_owner_transfer(self):
         third = get_user_model().objects.bulk_create([get_user_model()(username='owner-three')])[0]
-        with transaction.atomic():
+        with self.assertRaisesMessage(IntegrityError, 'Flight indexes and owners cannot be changed'), transaction.atomic():
             Aircraft.objects.filter(pk=self.aircraft.pk).update(user=third)
             TailNumber.objects.filter(pk=self.tail.pk).update(user=third)
             Flight.objects.filter(pk=self.flight.pk).update(user=third)
-            Imported.objects.filter(pk=self.imported.pk).update(user=third)
-            Reminder.objects.filter(pk=self.reminder.pk).update(user=third)
-            connection.check_constraints()
+        self.flight.refresh_from_db()
+        self.assertEqual(self.flight.user_id, self.user.pk)
         self.assertEqual(ownership_integrity_issues(apps, 'default'), [])
 
     def test_whole_user_deletion_removes_only_that_pilots_records(self):

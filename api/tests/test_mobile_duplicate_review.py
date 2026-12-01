@@ -75,7 +75,10 @@ class MobileDuplicateReviewTests(APITestCase):
         self.create()
         aircraft = Aircraft.objects.create(user=self.other, aircraft_type='C172')
         tail = TailNumber.objects.create(user=self.other, aircraft=aircraft, registration='N1234')
-        Flight.objects.update(user=self.other, aircraft_type=aircraft, registration=tail)
+        previous = Flight.objects.get()
+        previous.delete()
+        Flight.objects.create(user=self.other, aircraft_type=aircraft, registration=tail,
+            date=previous.date, route=previous.route, duration=previous.duration, operating_rule='91')
         self.assertEqual(self.send(**self.request()).status_code, 200)
 
     def test_old_operation_fingerprint_and_replay_remain_compatible(self):

@@ -20,7 +20,7 @@ def approach_sample(row_count=40, approaches=MULTIPLE_APPROACHES, captured=None,
     for index in range(row_count):
         entries = approaches(index) if callable(approaches) else approaches
         entries = [SimpleNamespace(approach_type=code, number=count) for code, count in entries]
-        rows.append(SimpleNamespace(pk=14847+index, date=datetime.date(2026, 11, 24) - datetime.timedelta(days=index),
+        rows.append(SimpleNamespace(pk=14847+index, logbook_number=index+1, date=datetime.date(2026, 11, 24) - datetime.timedelta(days=index),
             aircraft_type='B737', registration=f'N{10000 + index}', route='SEA-ORD-MEM',
             duration=Decimal('1.2'), night=Decimal('0.3'), instrument=Decimal('0.2'),
             landings_day=1, landings_night=0, simulated_instrument=0, simulator=False,
@@ -122,6 +122,7 @@ class ApproachPaginationTests(SimpleTestCase):
         self.assertTrue(result.startswith(b'%PDF-'))
         row=logbooks(tables)[0]._cellvalues[1]
         paragraph=row[0][0]
-        self.assertIn('14847',paragraph.getPlainText())
+        self.assertIn('1',paragraph.getPlainText())
+        self.assertNotIn('14847',paragraph.getPlainText())
         self.assertIn('Nov 24, 2026',paragraph.getPlainText())
-        self.assertLess(paragraph.text.index('14847'),paragraph.text.index('Nov 24, 2026'))
+        self.assertLess(paragraph.text.index('1'),paragraph.text.index('Nov 24, 2026'))

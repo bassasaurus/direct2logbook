@@ -29,13 +29,15 @@ class LessonListTests(SigningFixtures):
         self.assertEqual({row['endorsement'].pk for row in response.context['endorsements']}, {formal.pk})
         self.assertNotIn(foreign.pk,{row['endorsement'].pk for row in response.context['lessons']})
         self.assertContains(response,'class="tab-pane fade show active" id="training-lessons"')
-        self.assertContains(response,'Invalidated')
+        self.assertContains(response,'Previous Version')
 
     def test_lesson_pagination_keeps_the_lessons_tab_active(self):
         item = self.lesson()
-        Endorsement.objects.bulk_create([Endorsement(user=self.user,kind='LES',completed_date=self.day,
+        from flights.indexes import reserve_numbers
+        numbers = reserve_numbers(self.user.pk, 50, lessons=True)
+        Endorsement.objects.bulk_create([Endorsement(user=self.user,kind='LES',lesson_number=number,completed_date=self.day,
             submission_id=uuid4(),encrypted_data=item.encrypted_data,fingerprint=item.fingerprint,
-            request_fingerprint='c'*64,flight_index=self.flight.pk) for _ in range(50)])
+            request_fingerprint='c'*64,flight_index=self.flight.pk) for number in numbers])
         self.client.force_login(self.user)
         response = self.client.get(reverse('training'),{'tab':'lessons','lessons_page':2})
         self.assertEqual(response.status_code,200)
