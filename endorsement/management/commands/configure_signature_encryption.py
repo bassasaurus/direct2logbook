@@ -35,6 +35,13 @@ class Command(BaseCommand):
                         cursor.execute(f"SELECT EXISTS (SELECT 1 FROM {table} WHERE {field} <> '')")
                         if cursor.fetchone()[0]:
                             raise CommandError('Encrypted signatures exist. Restore their original key; no key was created.')
+            if 'profile_profile' in tables:
+                columns = {column.name for column in connection.introspection.get_table_description(cursor, 'profile_profile')}
+                for field in ('instructor_certificate_number', 'pilot_certificate_number', 'medical_issue_date', 'first_class', 'web_reminder_preferences'):
+                    if field in columns:
+                        cursor.execute(f"SELECT EXISTS (SELECT 1 FROM profile_profile WHERE {field}::text LIKE 'enc:v1:%')")
+                        if cursor.fetchone()[0]:
+                            raise CommandError('Encrypted profile values exist. Restore their original key; no key was created.')
             for table in ('signature_signedendorsement', 'signature_endorsement'):
                 if table in tables:
                     cursor.execute(f"SELECT EXISTS (SELECT 1 FROM {table} WHERE encrypted_data <> '')")

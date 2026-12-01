@@ -1,6 +1,6 @@
 /* Validate entered credentials without adding or removing a certificate suffix. */
 document.addEventListener('DOMContentLoaded', () => {
-  for (const input of document.querySelectorAll('[name="pilot_certificate"], [name="instructor_certificate"], [name="instructor_certificate_number"]')) {
+  for (const input of document.querySelectorAll('[name="pilot_certificate"], [name="pilot_certificate_number"], [name="instructor_certificate"], [name="instructor_certificate_number"]')) {
     input.setAttribute('autocapitalize', 'characters');
     input.setAttribute('spellcheck', 'false');
     const uppercase = () => {

@@ -26,7 +26,7 @@
       <div class="form-check mb-3">{{ cfi_features_form.cfi_features_enabled }}<label class="form-check-label" for="{{ cfi_features_form.cfi_features_enabled.id_for_label }}">Enable Instructor Features</label>{{ cfi_features_form.cfi_features_enabled.errors }}</div>
       <fieldset data-instructor-feature-fields{% if not cfi_features_form.cfi_features_enabled.value %} hidden disabled{% endif %}>
       <div class="mb-3"><label class="form-label" for="{{ cfi_features_form.instructor_kind.id_for_label }}">Instructor Type</label>{{ cfi_features_form.instructor_kind }}{{ cfi_features_form.instructor_kind.errors }}</div>
-      <div class="mb-3"><label class="form-label" for="{{ cfi_features_form.instructor_certificate_number.id_for_label }}">Certificate Number</label>{{ cfi_features_form.instructor_certificate_number }}{{ cfi_features_form.instructor_certificate_number.errors }}</div>
+      <div class="mb-3"><label class="form-label" for="{{ cfi_features_form.instructor_certificate_number.id_for_label }}">Certificate Number</label>{{ cfi_features_form.instructor_certificate_number }}{{ cfi_features_form.instructor_certificate_number.errors }}<div class="form-text lh-sm">{{ cfi_features_form.instructor_certificate_number.help_text }}<br>Prefills Endorsements You Initiate for Students</div></div>
       <div data-instructor-date-settings{% if cfi_features_form.instructor_kind.value == 'ground_instructor' %} hidden{% endif %}>
         <div class="mb-3"><label class="form-label" for="{{ cfi_features_form.instructor_date_type.id_for_label }}">Instructor Date</label>{{ cfi_features_form.instructor_date_type }}{{ cfi_features_form.instructor_date_type.errors }}</div>
         <div class="mb-3"><label class="form-label" for="{{ cfi_features_form.instructor_end_date.id_for_label }}">Month / Year</label>{{ cfi_features_form.instructor_end_date }}{{ cfi_features_form.instructor_end_date.errors }}</div>
@@ -38,7 +38,14 @@
   </div>
 </section>
 </div>
-<div class="col">{% include 'profile/defaults_card.html' %}</div>
+<div class="col">{% include 'profile/defaults_card.html' %}
+<section class="card record-form-card profile-section mx-auto mb-3" aria-labelledby="pilot-certificate-heading"><div class="card-body">
+<h5 id="pilot-certificate-heading">Pilot Certificate</h5>
+<form method="post" action="{% url 'settings' %}" data-save-state="true" data-save-errors="{% if pilot_certificate_form.errors %}true{% else %}false{% endif %}">
+{% csrf_token %}<input type="hidden" name="section" value="pilot_certificate">
+<div class="mb-3"><label class="form-label" for="{{ pilot_certificate_form.pilot_certificate_number.id_for_label }}">Pilot Certificate Number</label>{{ pilot_certificate_form.pilot_certificate_number }}{{ pilot_certificate_form.pilot_certificate_number.errors }}<div class="form-text lh-sm">{{ pilot_certificate_form.pilot_certificate_number.help_text }}<br>Prefills Endorsements You Request for Yourself.</div></div>
+<button class="btn btn-primary" type="submit" disabled>{% if pilot_certificate_form.errors %}Save{% else %}Saved{% endif %}</button>
+</form></div></section></div>
 </div>
 <link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}">
 <script src="{% static 'js/endorsement_month.js' %}" defer></script>

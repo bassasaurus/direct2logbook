@@ -197,11 +197,20 @@ class SettingsView(LoginRequiredMixin, TemplateView):
             _, context['defaults_form'] = flight_defaults_form(self.request.user)
         from .forms import CfiFeaturesForm
         context.setdefault('cfi_features_form', CfiFeaturesForm(instance=Profile.objects.get(user=self.request.user)))
+        from .forms import PilotCertificateForm
+        context.setdefault('pilot_certificate_form', PilotCertificateForm(instance=self.request.user.profile))
         context.update(title='D-> | Settings', page_title='Settings',
                        parent_name='Home', parent_link=reverse('home'))
         return context
 
     def post(self, request, *args, **kwargs):
+        if request.POST.get('section') == 'pilot_certificate':
+            from .forms import PilotCertificateForm
+            form = PilotCertificateForm(request.POST, instance=request.user.profile)
+            if form.is_valid():
+                form.save()
+                return redirect('settings')
+            return self.render_to_response(self.get_context_data(pilot_certificate_form=form), status=400)
         if request.POST.get('section') == 'cfi_features':
             from .forms import CfiFeaturesForm
             form = CfiFeaturesForm(request.POST, instance=request.user.profile)

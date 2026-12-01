@@ -4,6 +4,7 @@ from django.contrib.auth.models import User, Group
 from django.utils import timezone
 from datetime import date
 from .reminder_integrity import reminder_conditions
+from .encrypted_fields import EncryptedCharField, EncryptedDateField, EncryptedBooleanField, EncryptedJSONField
 
 
 def user_directory_path(instance, filename):
@@ -33,7 +34,8 @@ class Profile(models.Model):
     instructor_kind = models.CharField(max_length=20, default='flight_instructor', choices=[('flight_instructor', 'Flight Instructor'), ('ground_instructor', 'Ground Instructor')])
     instructor_date_type = models.CharField(max_length=4, choices=[('RE', 'Recent Experience'), ('Exp.', 'Certificate Expiration')], default='RE')
     instructor_end_date = models.DateField(null=True, blank=True)
-    instructor_certificate_number = models.CharField(max_length=40, blank=True, default='')
+    instructor_certificate_number = EncryptedCharField(max_length=40, blank=True, default='')
+    pilot_certificate_number = EncryptedCharField(max_length=40, blank=True, default='')
     flight_instructor_certificate = models.BooleanField(default=False)
     instrument_instructor = models.BooleanField(default=False)
     multi_engine_instructor = models.BooleanField(default=False)
@@ -41,13 +43,13 @@ class Profile(models.Model):
     advanced_ground_instructor = models.BooleanField(default=False)
     flight_engineer = models.BooleanField(default=False)
 
-    medical_issue_date = models.DateField(default=date.today)
-    first_class = models.BooleanField(default=False)
-    second_class = models.BooleanField(default=False)
-    third_class = models.BooleanField(default=False)
-    over_40 = models.BooleanField(default=False)
-    web_reminder_preferences = models.JSONField(default=dict, blank=True, editable=False)
-    medical_warning_dismissed_for = models.DateField(null=True, blank=True, editable=False)
+    medical_issue_date = EncryptedDateField(default=date.today)
+    first_class = EncryptedBooleanField(default=False)
+    second_class = EncryptedBooleanField(default=False)
+    third_class = EncryptedBooleanField(default=False)
+    over_40 = EncryptedBooleanField(default=False)
+    web_reminder_preferences = EncryptedJSONField(default=dict, blank=True, editable=False)
+    medical_warning_dismissed_for = EncryptedDateField(null=True, blank=True, editable=False)
 
     free_access = models.BooleanField(default=False)
     # stripe api response fields

@@ -94,3 +94,13 @@ class SigningRedactionTests(SimpleTestCase):
         self.assertEqual(cleaned['request']['data'],'[redacted]')
         self.assertEqual(cleaned['extra']['strokes'],'[redacted]')
         self.assertIn('verification_code',event['request']['data'])  # no mutation
+
+    def test_saved_certificate_and_medical_fields_are_redacted_outside_signing_pages(self):
+        from logbook.monitoring import redact_signing_event
+        values={'instructor_certificate_number':'1234567CFI','pilot_certificate_number':'1234567',
+            'medical_issue_date':'2026-11-30','first_class':True,'second_class':False,'third_class':False,'over_40':True}
+        event={'request':{'url':'https://direct2logbook.com/accounts/settings/','data':values},'extra':values}
+        cleaned=redact_signing_event(event)
+        self.assertTrue(all(value=='[redacted]' for value in cleaned['request']['data'].values()))
+        self.assertTrue(all(value=='[redacted]' for value in cleaned['extra'].values()))
+        self.assertEqual(event['request']['data']['instructor_certificate_number'],'1234567CFI')
