@@ -710,6 +710,8 @@ section:has(.other-reminders:not([open])) + .reminders-bottom-divider { display:
 @media (max-width: 991.98px) {
   .home-overview .overview-heading-row { position: relative; min-height: 2rem; }
   .home-overview .overview-heading-row h5 { margin-bottom: 0; line-height: 1.25; }
+  .home-overview-column > section:has(.overview-toggle[aria-expanded="false"]) > .card-body { padding-block: .25rem !important; }
+  .home-overview-column > section:has(.overview-toggle[aria-expanded="false"]) .overview-heading-row { min-height: 1.75rem; margin-bottom: 0 !important; }
   .overview-heading-row h5 { flex: 1; }
   .overview-toggle { width: 100%; justify-content: space-between; }
   .home-overview .overview-toggle > svg { position: absolute; left: 50%; right: auto; top: 50%; margin-left: -9px; margin-top: -9px; }
