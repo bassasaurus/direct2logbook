@@ -57,6 +57,8 @@ class choices, age-category flag, medical dismissal date, and reminder preferenc
 use field-level authenticated encryption with the existing signature key ring.
 Python forms and authorized APIs still receive their normal values; database
 columns contain enc:v1: ciphertext (or NULL for an absent optional date).
+Deployment runs check_private_profile_fields after migration to verify raw
+storage and successful decryption before web/worker startup.
 Names and account email addresses are unchanged. These fields cannot be searched
 or filtered by their decrypted contents in database queries.
 

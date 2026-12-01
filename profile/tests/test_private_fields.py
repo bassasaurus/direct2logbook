@@ -105,6 +105,16 @@ class PrivateProfileTests(TestCase):
         self.assertEqual(existing['pilot_certificate'].value(),'9999999')
         self.assertContains(self.client.get(reverse('settings')), 'Stored as Encrypted Data.')
 
+    def test_deployment_verification_checks_raw_storage_and_actual_decryption(self):
+        from io import StringIO
+        from django.core.management import call_command, CommandError
+        output=StringIO(); call_command('check_private_profile_fields', stdout=output)
+        self.assertIn('Verified encrypted profile fields for 1 profile(s)',output.getvalue())
+        for value in ('plaintext', 'enc:v1:corrupted'):
+            with connection.cursor() as cursor:
+                cursor.execute('UPDATE profile_profile SET instructor_certificate_number=%s WHERE user_id=%s',[value,self.user.pk])
+            with self.assertRaises(CommandError): call_command('check_private_profile_fields', stdout=StringIO())
+
     def test_encryption_notes_are_attached_to_each_affected_field(self):
         from profile.forms import MedicalForm, CfiFeaturesForm, PilotCertificateForm
         for form, names in ((MedicalForm(instance=self.user.profile), ['medical_issue_date','first_class','second_class','third_class','over_40']),
