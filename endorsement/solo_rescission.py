@@ -34,8 +34,12 @@ def rescission_path(endorsement):
 
 
 def load_rescission(token):
-    data=signing.loads(token,salt=SALT,max_age=365*86400)
+    # The signed authorization, rather than a fixed link age, controls availability.
+    data=signing.loads(token,salt=SALT)
     item=Endorsement.objects.select_related('user').get(pk=data['id'],fingerprint=data['fingerprint'],kind__in=SOLO_AUTHORIZATIONS)
+    from .expiry import is_expired
+    if is_expired(item.signed_data):
+        raise signing.SignatureExpired('This solo authorization has expired.')
     return item
 
 
@@ -43,6 +47,9 @@ def load_rescission(token):
 def send_confirmation(endorsement, reason):
     get_user_model().objects.select_for_update().get(pk=endorsement.user_id)
     item=Endorsement.objects.select_for_update().get(pk=endorsement.pk,kind__in=SOLO_AUTHORIZATIONS)
+    from .expiry import is_expired
+    if is_expired(item.signed_data):
+        raise ValidationError('This solo authorization has expired.')
     if hasattr(item,'invalidation') or Endorsement.objects.filter(supersedes=item).exists():
         raise ValidationError('This authorization is already invalidated or replaced.')
     recent=item.rescission_challenges.filter(created_at__gt=timezone.now()-timedelta(days=1))
@@ -73,6 +80,9 @@ def confirm_rescission(challenge):
         return item.invalidation
     if row.expires_at<=timezone.now():raise ValidationError('This confirmation expired. Request a new email.')
     if item.kind not in SOLO_AUTHORIZATIONS:raise ValidationError('Only solo authorizations can be rescinded here.')
+    from .expiry import is_expired
+    if is_expired(item.signed_data):
+        raise ValidationError('This solo authorization has expired.')
     if hasattr(item,'invalidation') or Endorsement.objects.filter(supersedes=item).exists():
         raise ValidationError('This authorization is already invalidated or replaced.')
     event=EndorsementInvalidation.objects.create(endorsement=item,actor_id=None,source='instructor_void',reason=row.reason)
@@ -86,6 +96,7 @@ def confirm_rescission(challenge):
 
 def status(endorsement, payload=None):
     event=getattr(endorsement,'invalidation',None)
+    if event and endorsement.kind == 'LES':return 'previous'
     if event and event.source=='instructor_void':return 'rescinded'
     if event:return 'invalidated'
     data=(payload or endorsement.signed_data)['document']

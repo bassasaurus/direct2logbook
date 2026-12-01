@@ -9,7 +9,10 @@
       </header>
       {% if form.non_field_errors %}<div class="text-danger mb-3" role="alert">{{ form.non_field_errors }}</div>{% endif %}
       {% include 'flights/flight_form.html' %}
-      <div class="record-form-actions"><button class="btn btn-primary w-100" type="submit">Save</button></div>
+      <div class="record-form-actions"><div class="d-flex gap-2 w-100" role="group" aria-label="Save Flight">
+        <button class="btn btn-primary flex-fill" type="submit" name="after_save" value="detail">Save</button>
+        <button class="btn btn-primary flex-fill" type="submit" name="after_save" value="lesson">Enter Lesson Details</button>
+      </div></div>
     </form>
   </div>
 </div>

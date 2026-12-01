@@ -49,7 +49,7 @@ def deliver_endorsement(self, pk):
                                + '\nThis private review link expires in 7 days. Do not forward it.') if recipient == 'instructor' else ''
                 from .solo_rescission import SOLO_AUTHORIZATIONS, rescission_path
                 if recipient=='instructor' and endorsement.kind in SOLO_AUTHORIZATIONS:
-                    review_note += '\n\nManage or withdraw this solo authorization: ' + public_url(rescission_path(endorsement)) + '\nWithdrawal requires a fresh confirmation email to your original instructor address.'
+                    review_note += '\n\nManage or withdraw this solo authorization: ' + public_url(rescission_path(endorsement)) + '\nThe Rescind link remains available throughout this solo authorization. Withdrawal requires a fresh confirmation email to your original instructor address.'
                 message = EmailMessage(subject=endorsement_pdf_filename(endorsement)[:-4],
                     body='Your signed printable PDF is attached. ' + RESPONSIBILITY + review_note,
                     to=[payload['document'][recipient + '_email']],
@@ -60,7 +60,10 @@ def deliver_endorsement(self, pk):
                     actions.append(('Request Changes',public_url(review_path(endorsement=endorsement))))
                     if endorsement.kind in SOLO_AUTHORIZATIONS:
                         actions.append(('Rescind',public_url(rescission_path(endorsement))))
-                message.attach_alternative(action_email(['Your signed printable PDF is attached.',RESPONSIBILITY],actions),'text/html')
+                paragraphs = ['Your signed printable PDF is attached.', RESPONSIBILITY]
+                if recipient == 'instructor' and endorsement.kind in SOLO_AUTHORIZATIONS:
+                    paragraphs.append('The Rescind link remains available throughout this solo authorization. Withdrawal requires a fresh confirmation email to your original instructor address.')
+                message.attach_alternative(action_email(paragraphs,actions),'text/html')
                 message.attach(endorsement_pdf_filename(endorsement), pdf, 'application/pdf')
                 if message.send() != 1:
                     raise RuntimeError('Email service did not accept the message')
@@ -163,6 +166,11 @@ def deliver_correction_requests(pk=None):
                 message = EmailMessage(subject=record_title(data, 'Correction Requested'),
                     body=f"{data['instructor_name']} requested a correction:\n\n{row.reason}\n\nReview and prepare the corrected details: {url}\n\nA new instructor signature is required. Signed originals stay locked and retained.",
                     to=[data['pilot_email']], headers={'Message-ID':f'<endorsement-correction-{row.pk}@direct2logbook.com>'})
+                from .email_presentation import action_email
+                message.attach_alternative(action_email([
+                    f"{data['instructor_name']} requested a correction:", row.reason,
+                    'A new instructor signature is required. Signed originals stay locked and retained.',
+                ], [('Review Corrections', url)]), 'text/html')
                 if message.send() != 1:
                     raise RuntimeError('Email service did not accept the correction request')
                 row.notified_at = timezone.now()

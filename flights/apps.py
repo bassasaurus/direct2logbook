@@ -6,6 +6,7 @@ class FlightsConfig(AppConfig):
 
     def ready(self):
 
+        import flights.lesson_lock
         import profile.signal_profile
 
         import flights.signal_stat

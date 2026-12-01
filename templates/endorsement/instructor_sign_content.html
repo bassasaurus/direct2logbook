@@ -1,8 +1,10 @@
+{% load endorsement_display %}
 {% load static date_display %}
 <link rel="stylesheet" href="{% static 'css/instructor_signature.css' %}">
 <section class="card mb-3"><div class="card-body">
 {% if finished %}
-{% if invalidation %}
+{% if invalidation and is_lesson %}<h4>Previous Lesson Version</h4><p>This signed lesson is preserved in Lesson History.</p>
+{% elif invalidation %}
 <h4>Endorsement Invalidated</h4><p>The record owner marked this endorsement invalid: {{ invalidation.reason }}. The original signed record is retained.</p>
 {% else %}
 <h4>Endorsement Signed</h4><p>The signed endorsement is saved. {% if not is_lesson %}PDF copies will be emailed to you and the pilot. {% endif %} You can close this page.</p>
@@ -12,7 +14,7 @@
 {% else %}
 <h4>{{ endorsement_title }}</h4>
 <p class="small text-muted">{{ endorsement_designator }}</p>
-<p>{{ body }}</p>
+<p class="endorsement-body">{{ body|training_body:document.kind }}</p>
 <p>{{ document.instructor_name }}{% if document.instructor_certificate %} · Certificate / Authorization {{ document.instructor_certificate }}{% endif %}{% if show_signer_date and document.instructor_end_date %}<br>{{ document.instructor_date_type }} {{ document.instructor_end_date|display_date }}{% endif %}</p>
 {% if document.details.signer_organization %}<p>{{ document.details.signer_organization }}</p>{% endif %}
 {% if document.details.signer_position %}<p>{{ document.details.signer_position }}{% if document.details.designation_expiration %}<br>Designation Expiration {{ document.details.designation_expiration|display_date }}{% endif %}</p>{% endif %}

@@ -27,7 +27,10 @@ def import_csv_batch(self, user_pk, batch_id):
         return
     try:
         user = get_user_model().objects.get(pk=user_pk)
-        confirm_csv_import(SimpleNamespace(user=user), batch_id, expected_task_id=task_id)
+        from flights.local_dates import flight_date_timezone
+        batch = CSVImportBatch.objects.get(pk=batch_id, user_id=user_pk)
+        with flight_date_timezone(batch.source_metadata.get('validation_timezone', 'UTC')):
+            confirm_csv_import(SimpleNamespace(user=user), batch_id, expected_task_id=task_id)
     except RecordReviewRequired:
         # confirm_csv_import has exited its atomic block; all flight writes rolled back.
         reopen_record_review(user, batch_id, task_id=task_id)

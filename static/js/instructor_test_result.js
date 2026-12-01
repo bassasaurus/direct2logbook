@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
         lock.setAttribute('aria-pressed', String(locked));
         const label = locked ? 'Unlock Test Result' : 'Lock Test Result';
         lock.setAttribute('aria-label', label); lock.title = label;
-        lock.querySelector('i').className = locked ? 'ion-locked' : 'ion-unlocked';
+        lock.querySelector('i').className = locked ? 'site-lock-icon' : 'site-lock-icon is-unlocked';
         date._flatpickr?.set('clickOpens', !locked && !busy);
       };
       window.setupEndorsementCalendar?.(date);

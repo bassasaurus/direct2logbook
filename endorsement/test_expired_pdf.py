@@ -18,7 +18,7 @@ def sample_endorsement(expires='2026-11-01', body=None):
     payload = {'document':document,'body':body or 'I certify that Sample Pilot - TEST ONLY has received the required training to qualify for solo flying in a C172. SAMPLE ONLY - NOT A VALID ENDORSEMENT.',
                'strokes':[[[.1,.6],[.25,.2],[.4,.7],[.6,.3],[.8,.5]]], 'aspect_ratio':3,
                'signed_at':'2026-08-03T18:00:00+00:00'}
-    return SimpleNamespace(signed_data=payload,pk=None,flight_index=None,fingerprint='a'*64,is_sample=True)
+    return SimpleNamespace(signed_data=payload,kind=document['kind'],lesson_number=None,flight_number=None,pk=None,flight_index=None,fingerprint='a'*64,is_sample=True)
 
 
 class ExpiredEndorsementPDFTests(SimpleTestCase):

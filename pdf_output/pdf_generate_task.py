@@ -492,8 +492,8 @@ def _build_pdf(user):
     logbook_rows = []
     for f in flight_objects:
         date_str = display_date(f.date)
-        if getattr(f, 'pk', None) is not None:
-            date_str = Paragraph(f'<font size="8" color="#64748b">{f.pk}</font><br/>{escape(date_str)}', approach_style)
+        if getattr(f, 'logbook_number', None) is not None:
+            date_str = Paragraph(f'<font size="8" color="#64748b">{f.logbook_number}</font><br/>{escape(date_str)}', approach_style)
         approach_lines = [escape(f'{approach.approach_type or "Unspecified"} × {approach.number}')
                           for approach in f.approach_set.all()]
         appr = Paragraph('<br/>'.join(approach_lines), approach_style) if approach_lines else ''

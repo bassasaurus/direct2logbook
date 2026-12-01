@@ -102,3 +102,80 @@ class ExpandedCurrencyMiscTests(TestCase):
             rows = {row['instrument_category']: row for row in instrument_recency_categories(self.user)}
         self.assertEqual(rows['PL']['ipc_completed_date'], self.today)
         self.assertEqual(rows['AS']['ipc_completed_date'], self.today)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class CategoryEntrySummaryTests(TestCase):
+    """Exercise actual create forms, then every category-dependent report."""
+
+    def test_new_category_class_entries_populate_all_related_tables(self):
+        from django.utils import timezone
+        from flights.models import MapData, Total, Stat
+        from pdf_output import pdf_generate_task as pdf_module
+        user = with_part_91_default(get_user_model().objects.create_user('category-entry-summaries'))
+        user.profile.free_access = True
+        user.profile.save(update_fields=['free_access'])
+        self.client.force_login(user)
+        MapData.objects.create(icao='KIAH', iata='IAH', name='Houston', country='United States')
+        MapData.objects.create(icao='KMEM', iata='MEM', name='Memphis', country='United States')
+        today = timezone.localdate()
+        seen = set()
+        for index, (code, (category, klass)) in enumerate(SUMMARY_CLASSIFICATIONS.items(), 1):
+            with self.subTest(classification=code):
+                model = 'ENTRY'+code
+                aircraft_data = {'aircraft_type':model, 'aircraft_category':category,
+                    'aircraft_class':klass, 'weight_category':'small'}
+                if category != 'GL' and klass != 'BALLOON':
+                    aircraft_data['engine'] = 'electric' if category == 'PL' else 'piston'
+                response = self.client.post(reverse('aircraft_create'), aircraft_data)
+                self.assertEqual(response.status_code, 302, getattr(response, 'context_data', None))
+                aircraft = Aircraft.objects.get(user=user, aircraft_type=model)
+                response = self.client.post(reverse('tailnumber_create'), {'aircraft':aircraft.pk, 'registration':f'N{index:03d}XX'})
+                self.assertEqual(response.status_code, 302, getattr(response, 'context_data', None))
+                tail = TailNumber.objects.get(user=user, aircraft=aircraft)
+                instrument = category in ('A', 'PL') or klass in ('HELO', 'AIRSHIP')
+                response = self.client.post(reverse('flight_create'), {
+                    'date':today.isoformat(), 'aircraft_type':aircraft.pk, 'registration':tail.pk,
+                    'route':'IAH-MEM', 'duration':'1.5', 'operating_rule':'91', 'pilot_in_command':'on',
+                    'night':'0.5', 'landings_day':'1', 'landings_night':'3', 'night_full_stop_count':'3',
+                    'launch_method':'AEROTOW' if category == 'GL' else '',
+                    'instrument':'0.2' if instrument else '',
+                    'approach_set-TOTAL_FORMS':'1' if instrument else '0', 'approach_set-INITIAL_FORMS':'0',
+                    'approach_set-0-approach_type':'ILS', 'approach_set-0-number':'6',
+                    'holding_set-TOTAL_FORMS':'1' if instrument else '0', 'holding_set-INITIAL_FORMS':'0',
+                    'holding_set-0-hold':'on' if instrument else '',
+                })
+                self.assertEqual(response.status_code, 302, getattr(response, 'context_data', None))
+                seen.add(code)
+                page = self.client.get(reverse('home'))
+                self.assertEqual(page.status_code, 200)
+                context = page.context
+                totals = {row.total:row for row in context['totals']}
+                self.assertEqual(totals[code].total_time, Decimal('1.5'))
+                self.assertEqual(totals['All'].total_time, Decimal('1.5')*index)
+                self.assertTrue(seen.issubset(totals))
+                stats = {str(row.aircraft_type):row for row in context['stats']}
+                self.assertEqual(stats[model].total_time, Decimal('1.5'))
+                passenger = {row['label']:row for row in context['passenger_categories']}
+                self.assertEqual(set(passenger), seen)
+                self.assertTrue(passenger[code]['night']['current'])
+                self.assertTrue(passenger[code]['day']['current'])
+                classes = {row['code']:row for row in context['iacra_classes']}
+                self.assertEqual(classes[code]['total'], Decimal('1.5'))
+                self.assertEqual(classes[code]['pic'], Decimal('1.5'))
+                self.assertEqual(Regs.objects.get(user=user,reg_type='91').pilot_in_command, Decimal('1.5')*index)
+                self.assertEqual(Weight.objects.get(user=user,weight='Small').total, Decimal('1.5')*index)
+                self.assertContains(page, model)
+        self.assertEqual(set(row.total for row in Total.objects.filter(user=user)) & set(SUMMARY_CLASSIFICATIONS), seen)
+        self.assertEqual(Stat.objects.filter(user=user).count(), 10)
+        self.assertEqual({row['instrument_category'] for row in page.context['instrument_categories']}, {'A','R','PL','AS'})
+        self.assertEqual(next(row for row in page.context['iacra_launches'] if row['code']=='GL')['aerotow'], 1)
+        # Build the real PDF and inspect its source table cells, without sending email.
+        with patch.object(pdf_module, 'PageWidthTable', wraps=pdf_module.PageWidthTable) as tables:
+            result = pdf_module._build_pdf(user)
+        self.assertTrue(result.startswith(b'%PDF-'))
+        cells = [str(cell) for call in tables.call_args_list for row in call.args[0]._cellvalues for cell in row]
+        for code in seen:
+            self.assertIn(code, cells)
+        for code in seen:
+            self.assertIn('ENTRY'+code, cells)

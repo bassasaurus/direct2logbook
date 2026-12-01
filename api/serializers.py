@@ -131,11 +131,11 @@ class FlightSerializer(FriendlyValidationSerializer):
 
     class Meta:
         model = Flight
-        fields = ['id', 'user', 'date', 'aircraft_type', 'registration', 'route', 'duration', 'landings_day', 'landings_night',
+        fields = ['id', 'logbook_number', 'user', 'date', 'aircraft_type', 'registration', 'route', 'duration', 'landings_day', 'landings_night',
                     'night', 'instrument', 'cross_country', 'second_in_command', 'pilot_in_command', 'simulated_instrument', 
                     'instructor', 'simulator', 'device_type', 'device_id', 'atd_type', 'instrument_credit_eligible', 'launch_method', 'dual', 'remarks', 'solo', 'hold', 'app_markers', 'app_polylines','approaches', 'holding', 'revision', 'route_airport_choices', 'validate_airports', 'distance_nm',
                     'night_landings_full_stop', 'night_full_stop_count', 'intercepting_tracking', 'training_program', 'operating_rule', 'legacy_operating_rules']
-        read_only_fields = ['user', 'legacy_operating_rules']
+        read_only_fields = ['user', 'legacy_operating_rules', 'logbook_number']
         extra_kwargs = {'remarks': {'trim_whitespace': False}}
 
     duration = serializers.DecimalField(max_digits=3, decimal_places=1, required=True, allow_null=False,
@@ -247,6 +247,9 @@ class FlightSerializer(FriendlyValidationSerializer):
 
 
     def validate(self, attrs):
+        if self.instance and self.instance.has_signed_lesson:
+            from flights.lesson_lock import LOCK_MESSAGE
+            raise serializers.ValidationError({'non_field_errors': [LOCK_MESSAGE]})
         attrs = super().validate(attrs)
         owner = serializer_owner(self)
         sim = attrs.get('simulator', getattr(self.instance, 'simulator', False))
@@ -289,6 +292,11 @@ class FlightSerializer(FriendlyValidationSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        User.objects.select_for_update().get(pk=instance.user_id)
+        instance = Flight.objects.select_for_update().get(pk=instance.pk)
+        if instance.has_signed_lesson:
+            from flights.lesson_lock import LOCK_MESSAGE
+            raise serializers.ValidationError({'non_field_errors': [LOCK_MESSAGE]})
         # Recheck ownership under a lock before changing any flight data.
         updates = []
         for approach in self._validated_approaches:

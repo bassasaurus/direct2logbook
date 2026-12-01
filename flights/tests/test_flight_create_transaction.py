@@ -46,6 +46,21 @@ class FlightCreateTransactionTests(TransactionTestCase):
         self.assertTrue(flight.holding_set.get().hold)
         self.assertEqual(self.user.total_set.get(total='All').total_time, 1.5)
 
+    def test_save_and_enter_lesson_details_links_the_new_flight(self):
+        payload = self.payload()
+        payload['after_save'] = 'lesson'
+        response = self.client.post(self.url, payload)
+        flight = Flight.objects.get(user=self.user)
+        self.assertRedirects(response, reverse('endorsement_create', args=[flight.pk]), fetch_redirect_response=False)
+        self.assertEqual(flight.approach_set.count(), 2)
+
+    def test_enter_lesson_details_does_not_save_invalid_flight(self):
+        payload = self.payload()
+        payload.update(after_save='lesson', duration='0')
+        response = self.client.post(self.url, payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Flight.objects.exists())
+
     def test_invalid_inline_form_saves_nothing(self):
         payload = self.payload()
         payload['approach_set-1-number'] = '-1'

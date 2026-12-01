@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 const code = fs.readFileSync(path.join(__dirname, '../../../static/js/signoff_updates.js'), 'utf8');
 const flush = () => new Promise(resolve => setImmediate(resolve));
-function setup(responses = [], recordRefresh = false, recordFailures = 0, target = '[data-signoff-records]') {
+function setup(responses = [], recordRefresh = false, recordFailures = 0, target = '[data-signoff-records]', detail = false) {
   const timers = new Map(), events = {}, calls = [];
   let nextTimer = 1;
   const status = {textContent: 'Awaiting Instructor Signature', classList: {add(value) {status.color = value;}}};
@@ -15,13 +15,14 @@ function setup(responses = [], recordRefresh = false, recordFailures = 0, target
   }};
   const region = {dataset: {signoffUpdates: '/training/invitations/status/', signoffRecordsTarget:target}, querySelectorAll: () => [card]};
   const records = {replaceChildren(...nodes) {this.nodes=nodes;}};
-  const document = {hidden: false, querySelectorAll: () => [region], querySelector: selector => selector===target ? (recordRefresh ? records : null) : region, addEventListener(name, callback) {
+  const detailParts = Object.fromEntries(['.detail-record-actions', '[data-flight-index]', '[data-flight-lesson-action]'].map(selector => [selector, {replaceChildren(...nodes) {this.nodes = nodes;}}]));
+  const document = {hidden: false, querySelectorAll: () => [region], querySelector: selector => selector===target ? (recordRefresh ? records : null) : (detail && detailParts[selector] || region), addEventListener(name, callback) {
     if (name === 'DOMContentLoaded') callback(); else events[name] = callback;
   }};
   const navigator = {onLine: true};
   vm.runInNewContext(code, {document, navigator, URL, AbortController,
     DOMParser: class {parseFromString() {return {querySelector:()=>({childNodes:['signed row']})};}},
-    window: {location: {origin: 'https://example.test', href:'https://example.test/training/'}, addEventListener: (name, callback) => events[name] = callback},
+    window: {location: {origin: 'https://example.test', href:detail ? 'https://example.test/flights/logbook/detail/99/' : 'https://example.test/training/'}, addEventListener: (name, callback) => events[name] = callback},
     setTimeout(callback, delay) {const id = nextTimer++; timers.set(id, {callback, delay}); return id;},
     clearTimeout: id => timers.delete(id),
     fetch: async (url, options) => {
@@ -33,7 +34,7 @@ function setup(responses = [], recordRefresh = false, recordFailures = 0, target
     }});
   const fire = delay => {for (const [id, timer] of timers) if (timer.delay === delay) {timers.delete(id); timer.callback(); return;}
     throw new Error('No timer for ' + delay);};
-  return {status, actions, link, timers, events, calls, document, navigator, fire, records, card};
+  return {status, actions, link, timers, events, calls, document, navigator, fire, records, card, detailParts};
 }
 test('a pending invitation becomes Signed with its account-owned link without a reload', async () => {
   const state = setup([{state: 'pending'}, {state: 'signed', url: '/endorsements/42/'}],true);
@@ -89,4 +90,14 @@ test('CFI signing refreshes its own record region rather than the pilot list', a
   assert.equal(state.status.textContent,'Signed');
   assert.deepEqual(state.records.nodes,['signed row']);
   assert.equal(state.card.removed,true);
+});
+
+test('flight detail updates the lesson list, action lock, index lock and lock note without reloading', async () => {
+  const state = setup([{state:'signed',url:'/endorsements/42/'}],true,0,'#flight-lesson-records',true);
+  await flush();
+  assert.equal(state.calls[1].url,'https://example.test/flights/logbook/detail/99/');
+  assert.deepEqual(state.records.nodes,['signed row']);
+  for (const part of Object.values(state.detailParts)) assert.deepEqual(part.nodes,['signed row']);
+  assert.equal(state.card.removed,true);
+  assert.equal(state.timers.size,0);
 });

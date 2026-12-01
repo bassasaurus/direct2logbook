@@ -37,6 +37,12 @@ def flight_rule_errors(data, instance=None):
 
 def validate_flight(data, instance):
     errors = flight_rule_errors(data, instance)
+    from .local_dates import validate_flight_date
+    from django.core.exceptions import ValidationError
+    try:
+        validate_flight_date(data.get('date', getattr(instance, 'date', None)))
+    except ValidationError as error:
+        errors['date'] = error.messages[0]
     landing = effective_values(data, instance, ('night_full_stop_count', 'landings_night', 'night'))
     count = landing['night_full_stop_count']
     if data.get('night_landings_full_stop') and 'night_full_stop_count' not in data:

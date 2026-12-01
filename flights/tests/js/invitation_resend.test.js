@@ -5,8 +5,8 @@ function setup(ok=true,offline=false){
   const timers=new Map();let submit,seq=0;
   const feedback={hidden:true,animate(){return {finished:Promise.resolve(),cancel(){}};}};
   const button={disabled:false};
-  const form={action:'/training/invitations/1/resend/',querySelector:()=>button,closest:()=>({querySelector:()=>feedback}),addEventListener(name,fn){submit=fn;}};
-  vm.runInNewContext(code,{document:{addEventListener(name,fn){fn();},querySelectorAll:()=>[form]},window:{},FormData:class{},AbortController,
+  const form={action:'/training/invitations/1/resend/',querySelector:()=>button,closest:()=>({dataset:{signoffCard:"1"},querySelector:()=>feedback}),addEventListener(name,fn){submit=fn;}};
+  vm.runInNewContext(code,{CustomEvent:class {constructor(type,options){this.type=type;this.detail=options.detail;}},document:{dispatchEvent(){},addEventListener(name,fn){fn();},querySelectorAll:()=>[form]},window:{},FormData:class{},AbortController,
     setTimeout(fn,delay){timers.set(++seq,{fn,delay});return seq;},clearTimeout(id){timers.delete(id);},
     fetch:async()=>{if(offline)throw Error('offline');return {ok,json:async()=>({message:ok?'Invitation resent. Use the newest email link.':'Wait one minute.'})};}});
   return {feedback,button,timers,submit:()=>submit({preventDefault(){}})};

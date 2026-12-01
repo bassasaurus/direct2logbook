@@ -96,12 +96,17 @@ class HoldingInline(admin.TabularInline):
     model = Holding
 
 class FlightAdmin(admin.ModelAdmin):
+    readonly_fields = ('logbook_number',)
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and not (obj and obj.has_signed_lesson)
+
     inlines = [
         ApproachInline,
         HoldingInline,
     ]
 
-    list_display = ('pk', 'user', 'date', 'route', 'aircraft_type', 'registration', 'duration',
+    list_display = ('logbook_number', 'pk', 'user', 'date', 'route', 'aircraft_type', 'registration', 'duration',
     'landings_day', 'landings_night', 'night', 'instrument',
     'cross_country', 'second_in_command', 'pilot_in_command', 'simulated_instrument',
     'instructor', 'dual', 'simulator', 'solo', 'remarks', 'route_data', 'map_error',
@@ -235,3 +240,10 @@ admin.site.register(Regs, RegAdmin)
 admin.site.register(AircraftAttributeTotal)
 admin.site.register(Weight, WeightAdmin)
 admin.site.register(MapData, MapDataAdmin)
+
+
+from operations.admin_utils import ReadOnlyRecordAdmin
+
+@admin.register(LogbookSequence)
+class LogbookSequenceAdmin(ReadOnlyRecordAdmin):
+    list_display = ('user', 'last_flight_number', 'last_lesson_number')

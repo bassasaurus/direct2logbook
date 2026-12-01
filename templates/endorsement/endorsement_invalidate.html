@@ -1,11 +1,12 @@
-{% extends 'layouts/card_page.html' %}
+{% extends 'endorsement/card_page.html' %}
 {% block card_content %}
 <h4>{{ page_title }}</h4>
 <p>{{ endorsement.get_kind_display }}</p>
-<p>This marks the endorsement invalid and retains its signed record, signature hash, and audit trail. {% if endorsement.kind != 'LES' %}Previously emailed copies cannot be recalled. Both signatories will be notified.{% endif %} A corrected replacement requires a new instructor signature.</p>
-{% if create_replacement %}<p>After confirming, review the prefilled replacement and email the instructor to sign. The original becomes invalid immediately, even if you leave the replacement unfinished.</p>{% endif %}
+{% if correct_flight %}<p>The signed lesson will stay in Lesson History as a Previous Version. The flight will be unlocked so you can correct it, then prepare new Lesson Details for the instructor to sign.</p><p>The previous signature will not apply to the corrected flight. Leaving the correction unfinished keeps the earlier signed version in history.</p>{% else %}<p>This marks the endorsement invalid and retains its signed record, signature hash, and audit trail. {% if endorsement.kind != 'LES' %}Previously emailed copies cannot be recalled. Both signatories will be notified.{% endif %} A corrected replacement requires a new instructor signature.</p>
+{% if correct_flight %}<p>The signed lesson becomes invalid immediately and the flight is unlocked for editing. Save the flight changes, then review a replacement lesson and obtain a new instructor signature. Leaving either form unfinished does not restore the original signature.</p>{% elif create_replacement %}<p>After confirming, review the prefilled replacement and email the instructor to sign. The original becomes invalid immediately, even if you leave the replacement unfinished.</p>{% endif %}
+{% endif %}
 <form method="post" data-unsaved-changes>{% csrf_token %}
 {{ form.as_p }}
-<div class="d-flex gap-3 align-items-center"><button type="submit" class="btn {% if endorsement.is_test_endorsement %}btn-primary{% else %}btn-danger{% endif %}" data-validation-request>{{ page_title }}</button><a href="{% url 'endorsement_detail' endorsement.pk %}">Cancel</a></div>
+<div class="d-flex gap-3 align-items-center"><button type="submit" class="btn {% if endorsement.is_test_endorsement %}btn-primary{% else %}btn-danger{% endif %}" data-validation-request>{% if correct_flight %}Edit Flight{% elif endorsement.kind == 'LES' and create_replacement %}Invalidate Lesson and Continue{% else %}{{ page_title }}{% endif %}</button><a href="{% url 'endorsement_detail' endorsement.pk %}">Cancel</a></div>
 </form>
 {% endblock %}

@@ -1,9 +1,9 @@
-{% extends 'layouts/card_page.html' %}
+{% extends 'endorsement/card_page.html' %}
 {% load static widget_tweaks %}
 {% block card_content %}
 <div class="row g-4">{% if not flight %}<aside class="col-12 col-lg-4 col-xl-3">{% include 'endorsement/endorsement_catalog_nav.html' %}</aside>{% endif %}<div class="{% if flight %}col-12{% else %}col-12 col-lg-8 col-xl-9{% endif %}">
 <h4 id="endorsement-title" tabindex="-1">{{ endorsement_title }}</h4>
-{% if flight %}<p class="small text-muted">Flight {{ flight.pk }} · {{ flight.date }} · {{ flight.aircraft_type }} · {{ flight.route }}</p>{% endif %}
+{% if flight %}<p class="small text-muted">Flight {{ flight.logbook_number }} · {{ flight.date }} · {{ flight.aircraft_type }} · {{ flight.route }}</p>{% endif %}
 <form method="post" data-unsaved-changes data-endorsement data-catalog-preview="{% url 'endorsement_preview' %}" data-origin-flight="{{ flight.pk|default:'' }}">
 {% csrf_token %}{{ form.non_field_errors }}
 {{ form.supersedes }}{{ form.flight_index }}{{ form.flight_index.errors }}{{ form.submission_id }}{{ form.expected_body }}{{ form.signed_at }}{{ form.strokes }}{{ form.stroke_aspect_ratio }}
@@ -29,7 +29,7 @@
 </div>
 <p id="endorsement-authorization" aria-live="polite" hidden></p>
 {% if editing_invitation %}<p>Editing an unsigned request. Saving sends a new signing invitation and cancels the previous link.</p>{% endif %}
-{% if correcting %}<p>Replacing <a href="{% url 'endorsement_detail' correcting.pk %}">{{ correcting.reference_label }}</a>. The original is invalidated and preserved. This replacement requires a new instructor signature.</p><div class="mb-3">{% include 'endorsement/endorsement_field.html' with field=form.correction_reason %}</div>{% endif %}
+{% if correcting %}<p>Replacing <a href="{% url 'endorsement_detail' correcting.pk %}">{{ correcting.reference_label }}</a>. {% if correcting.kind == 'LES' %}The signed lesson stays current until its replacement is signed. Earlier versions remain in Lesson History.{% else %}The original is invalidated and preserved. This replacement requires a new instructor signature.{% endif %}</p><div class="mb-3">{% include 'endorsement/endorsement_field.html' with field=form.correction_reason %}</div>{% endif %}
 {% if can_sign_here %}<fieldset class="mb-3"><legend class="form-label fs-6">Signing Method</legend>
 <div class="d-flex flex-wrap gap-3">{% for option in form.signing_method %}<label class="form-check mb-0">{{ option.tag }} {{ option.choice_label }}</label>{% endfor %}</div>{{ form.signing_method.errors }}</fieldset>{% endif %}
 <p class="small text-muted" data-signing-method-note>The instructor receives a private link to review and sign on their own device. No account is required. The invitation expires in 24 hours.</p>
@@ -46,5 +46,5 @@
 <script src="{% static 'js/endorsement_month.js' %}?v=duration-no-spinner-2" defer></script>
 <script src="{% static 'js/endorsement_catalog.js' %}?v=duration-no-spinner-25" defer></script>
 
-<script src="{% static 'js/instructor_certificate.js' %}?v=feature-visibility-2" defer></script>
+<script src="{% static 'js/instructor_certificate.js' %}?v=uppercase-3" defer></script>
 {% endblock %}

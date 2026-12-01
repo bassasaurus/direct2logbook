@@ -39,7 +39,7 @@ def endorsement_pdf_filename(endorsement):
     from .solo_rescission import status
     state = status(endorsement)
     event = getattr(endorsement, 'invalidation', None)
-    label = 'VOID' if state == 'rescinded' else 'Invalidated' if event else 'EXPIRED' if state == 'expired' else 'Signed'
+    label = 'Previous Version' if state == 'previous' else 'VOID' if state == 'rescinded' else 'Invalidated' if event else 'EXPIRED' if state == 'expired' else 'Signed'
     return record_title(endorsement.signed_data['document'], label) + '.pdf'
 
 
@@ -70,7 +70,7 @@ def endorsement_pdf(endorsement):
     from .expiry import is_expired, signing_zone
     expired = is_expired(payload)
     invalidation = getattr(endorsement, 'invalidation', None)
-    document.watermark = 'VOID' if invalidation and invalidation.source == 'instructor_void' else 'INVALID' if invalidation else 'EXPIRED' if expired else None
+    document.watermark = None if endorsement.kind == 'LES' else 'VOID' if invalidation and invalidation.source == 'instructor_void' else 'INVALID' if invalidation else 'EXPIRED' if expired else None
     story = []
     def paragraph(text, style='BodyText'):
         story.append(Paragraph(escape(text), styles[style]))
@@ -79,15 +79,29 @@ def endorsement_pdf(endorsement):
     if getattr(endorsement, 'is_sample', False):
         paragraph('SAMPLE - NOT A VALID ENDORSEMENT', 'Heading2')
     from .models import Endorsement
-    if invalidation:
+    if endorsement.kind == 'LES' and invalidation:
+        paragraph('Previous Version - Original signed lesson preserved.', 'Normal')
+    elif invalidation:
         paragraph(('VOID - Rescinded by Instructor: ' if invalidation.source=='instructor_void' else 'INVALIDATED - ') + invalidation.reason, 'Heading2')
         paragraph(f'Marked invalid {display_date(invalidation.created_at.date())}. Original signed wording retained.', 'Normal')
     replacement = Endorsement.objects.filter(supersedes_id=endorsement.pk).values_list('pk', flat=True).first() if endorsement.pk else None
     if replacement:
-        paragraph(f'REPLACED by Endorsement {replacement}. Original signed wording retained.', 'Heading2')
+        paragraph(f'Replaced by Lesson {endorsement.replacement.lesson_number}.' if endorsement.kind == 'LES' else f'REPLACED by Endorsement {replacement}. Original signed wording retained.', 'Heading2')
     if getattr(endorsement, 'supersedes_id', None):
-        paragraph(f'Correction of Endorsement {endorsement.supersedes_id}. Original retained.', 'Normal')
-    paragraph(payload['body'])
+        paragraph(f'Replaces Lesson {endorsement.supersedes.lesson_number}.' if endorsement.kind == 'LES' else f'Correction of Endorsement {endorsement.supersedes_id}. Original retained.', 'Normal')
+    if data['kind'] == 'LES':
+        story.append(Spacer(1, 4))
+        story.append(HRFlowable(width='100%', color=colors.HexColor('#cbd5e1')))
+        story.append(Spacer(1, 6))
+        # Layout only: keep the immutable signed wording and its digest intact.
+        introduction, separator, details = payload['body'].partition(' Lesson details:')
+        paragraph(introduction)
+        if separator:
+            story.append(Spacer(1, 4))
+            paragraph('Lesson details:' + details)
+        story.append(Spacer(1, 4))
+    else:
+        paragraph(payload['body'])
     if expires:
         paragraph(('Authorization Expired ' if expired else 'Authorization Until ') + display_date(expires) + ' | Midnight (' + signing_zone(payload) + ')')
     paragraph(f"{presentation(data['kind'])['signer_section_label']}: {data['instructor_name']}" + (f" | Certificate / Authorization {data['instructor_certificate']}" if data.get('instructor_certificate') else ''))
@@ -112,11 +126,14 @@ def endorsement_pdf(endorsement):
     paragraph('Signed electronically ' + display_date(signed.date()) + signed.strftime(' %H:%M UTC'), 'Normal')
     story.append(Spacer(1, 8))
     story.append(HRFlowable(width='100%', color=colors.HexColor('#cbd5e1')))
+    if endorsement.lesson_number:
+        paragraph(f'Lesson {endorsement.lesson_number}', 'Normal')
     if endorsement.flight_index is not None:
-        paragraph(f"Logbook index: Flight {payload.get('flight_reference') or endorsement.flight_index} (correlation only)", 'Normal')
+        paragraph(f"Logbook index: Flight {endorsement.flight_number or payload.get('flight_reference') or endorsement.flight_index} (correlation only)", 'Normal')
     paragraph('SHA-256: ' + endorsement.fingerprint, 'Code')
     for index in data.get('supporting_records', {}):
         paragraph(f'Supporting logbook index: Flight {index} (correlation only)', 'Normal')
-    paragraph('Wording: ' + (data.get('reference') or ('FAA AC 61-65K A.69' if data['kind']=='BFR' else 'FAA AC 61-65K A.71')) + '. Retain this signed record; verify your records before use.', 'Normal')
+    if data['kind'] != 'LES':
+        paragraph('Wording: ' + (data.get('reference') or ('FAA AC 61-65K A.69' if data['kind']=='BFR' else 'FAA AC 61-65K A.71')) + '. Retain this signed record; verify your records before use.', 'Normal')
     document.build(story)
     return output.getvalue()

@@ -1,5 +1,18 @@
 /* Validate entered credentials without adding or removing a certificate suffix. */
 document.addEventListener('DOMContentLoaded', () => {
+  for (const input of document.querySelectorAll('[name="pilot_certificate"], [name="instructor_certificate"], [name="instructor_certificate_number"]')) {
+    input.setAttribute('autocapitalize', 'characters');
+    input.setAttribute('spellcheck', 'false');
+    const uppercase = () => {
+      const value = input.value.toUpperCase();
+      if (value === input.value) return;
+      const start = input.selectionStart, end = input.selectionEnd;
+      input.value = value;
+      if (typeof start === 'number' && typeof end === 'number') input.setSelectionRange?.(start, end);
+    };
+    input.addEventListener('input', uppercase);
+    uppercase();
+  }
   for (const input of document.querySelectorAll('[name="instructor_certificate_number"], form[data-endorsement] [name="instructor_certificate"]')) {
     const form = input.form;
     const settings = input.name === 'instructor_certificate_number';

@@ -74,7 +74,7 @@ def send_invitation(user, form, build_url, *, signing_method='email'):
             token_digest=token_digest(token), encrypted_data=encrypt_payload({'invitation': data}, user.pk),
             expires_at=now+timedelta(hours=24), last_sent_at=now if signing_method == 'email' else None,
             send_count=1 if signing_method == 'email' else 0)
-        if getattr(form, 'original', None):
+        if getattr(form, 'original', None) and form.original.kind != 'LES':
             from .custody import invalidate_signed_record
             invalidate_signed_record(user, form.original, form.cleaned_data['correction_reason'])
         from .models import EndorsementCorrectionRequest
@@ -88,7 +88,7 @@ def send_invitation(user, form, build_url, *, signing_method='email'):
             editing.save(update_fields=['revoked_at'])
             requests.filter(invitation=editing).update(resolved_at=now)
         if signing_method == 'email':
-            email_invitation(data, token, build_url)
+            email_invitation(data, token, build_url, flight=form.selected_flight)
         return row
 
 
@@ -132,7 +132,7 @@ def flight_snapshot(flight):
         'approaches': [list(row) for row in flight.approach_set.order_by('pk').values_list('approach_type', 'number')]}
 
 
-def email_invitation(data, token, build_url, *, resent=False):
+def email_invitation(data, token, build_url, *, resent=False, flight=None):
     path = reverse('endorsement_sign_invitation', args=[token])
     public_base = getattr(settings, 'ENDORSEMENT_PUBLIC_BASE_URL', '').rstrip('/')
     url = public_base + path if public_base else build_url(path)
@@ -141,19 +141,28 @@ def email_invitation(data, token, build_url, *, resent=False):
     correction_path = review_path(invitation_data=data, token=token)
     correction_url = public_base + correction_path if public_base else build_url(correction_path)
     from .email_presentation import action_email
-    html=action_email([f"{data['pilot_name']} has requested your {display_label(data['kind'])}.",
+    introduction = f"{data['pilot_name']} has requested your signature for {display_label(data['kind'])}."
+    if data['kind'] == 'LES':
+        from logbook.date_formats import display_date
+        lesson = f'lesson {flight.logbook_number}' if flight else 'lesson'
+        introduction = f"{data['pilot_name']} has requested your signature for {lesson} on {display_date(data['completed_date'])}."
+    html=action_email([introduction,
         'Review the details before signing. If anything needs correcting, request changes from the pilot.',
         'These private links expire in 24 hours. No account is required. Do not forward them.'],
         [('Sign Now',url),('Request Changes',correction_url)])
-    record = 'lesson record' if data['kind'] == 'LES' else 'endorsement'
     from .record_names import record_title
-    sent = send_mail(record_title(data, 'Awaiting Signature (Resent)' if resent else 'Awaiting Signature'),
-        f"{data['pilot_name']} has requested your {display_label(data['kind'])} {record}.\n\n"
+    plain = (introduction + '\n\n'
         f'Review and sign on your own device: {url}\n\n'
         f'If any details are incorrect, request a correction from the pilot: {correction_url}\n\n'
         'This private link expires in 24 hours. Do not forward it. No account is required. '
-        'Review all details and sign only if you performed the stated training/check and are authorized to certify it.',
-        settings.DEFAULT_FROM_EMAIL, [data['instructor_email']], fail_silently=False,html_message=html)
+        'Review all details and sign only if you performed the stated training/check and are authorized to certify it.')
+    if data['kind'] == 'LES':
+        plain = (introduction + '\n\n'
+            'Review the details before signing. If anything needs correcting, request changes from the pilot.\n\n'
+            'These private links expire in 24 hours. No account is required. Do not forward them.\n\n'
+            f'Sign Now: {url}\nRequest Changes: {correction_url}')
+    sent = send_mail(record_title(data, 'Awaiting Signature (Resent)' if resent else 'Awaiting Signature'),
+        plain, settings.DEFAULT_FROM_EMAIL, [data['instructor_email']], fail_silently=False,html_message=html)
     if sent != 1:
         raise ValidationError('Invitation could not be emailed. Please try again.')
 
@@ -176,7 +185,7 @@ def resend_invitation(user, invitation, build_url):
         raise ValidationError('Endorsement details changed. Create a new invitation.')
     data=decrypt_payload(row.encrypted_data,user.pk)['invitation']
     token=secrets.token_urlsafe(32)
-    email_invitation(data,token,build_url,resent=True)
+    email_invitation(data,token,build_url,resent=True,flight=review.selected_flight)
     row.token_digest=token_digest(token)
     row.last_sent_at=now
     row.send_count+=1

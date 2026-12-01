@@ -127,6 +127,12 @@ def parse_csv(content):
                         pass
                 if date is None:
                     raise CSVValidationError('Use Nov 30, 2026, YYYY-MM-DD, MM/DD/YYYY, or MM-DD-YYYY for dates.')
+                from flights.local_dates import validate_flight_date
+                from django.core.exceptions import ValidationError
+                try:
+                    validate_flight_date(date)
+                except ValidationError as error:
+                    raise CSVValidationError('Date: ' + error.messages[0]) from error
                 if not raw[4]:
                     raise CSVValidationError('Duration is required.')
                 simulator = number(raw[17]) > 0

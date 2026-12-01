@@ -1,3 +1,53 @@
+.lesson-history > summary { list-style: none; cursor: pointer; }
+.lesson-history > summary::-webkit-details-marker { display: none; }
+.lesson-history > summary::marker { content: ''; }
+.lesson-history[open] .lesson-history-chevron { transform: rotate(180deg); }
+.endorsement-body { white-space: pre-line; }
+/* Locally hosted Bootstrap filled locks use the current theme text color. */
+.site-lock-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask: url('../vendor/bootstrap-icons/lock-fill.svg') center / contain no-repeat;
+  mask: url('../vendor/bootstrap-icons/lock-fill.svg') center / contain no-repeat;
+  vertical-align: middle;
+}
+.site-lock-icon.is-unlocked {
+  -webkit-mask-image: url('../vendor/bootstrap-icons/unlock-fill.svg');
+  mask-image: url('../vendor/bootstrap-icons/unlock-fill.svg');
+}
+.lesson-lock { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; height: 1em; font-size: 1em; line-height: 1; color: var(--bs-body-color, #212529); vertical-align: middle; }
+.lesson-lock > i { display: inline-flex; line-height: 1; }
+.lesson-lock::before, .lesson-lock > i::before { display: block; line-height: 1; }
+[data-result-lock] { display: inline-flex; align-items: center; justify-content: center; }
+[data-result-lock] > i::before { display: block; line-height: 1; }
+/* Match card corners to the breadcrumb bar. */
+.app-layout .card { --bs-card-border-radius: .25rem; border-radius: .25rem !important; }
+
+/* Center website content at 90% with consistent breadcrumb and card edges. */
+.app-layout .site-page-width {
+  width: 90%;
+  max-width: none;
+  margin-inline: auto;
+  padding-inline: 0 !important;
+  flex: 0 0 auto;
+  --page-surface-outset: 0px;
+}
+.app-layout .site-page-width .page-breadcrumb {
+  margin-inline: 0;
+  padding-inline: 1rem;
+}
+@media (max-width: 575.98px) {
+  .app-layout .site-page-width .page-breadcrumb { padding-inline: .5rem; }
+}
+.app-layout > .footer > .container-fluid {
+  width: 90%;
+  margin-inline: auto;
+  padding-inline: 0 !important;
+}
+
 :root {
   --app-warning-text: #805600;
   --app-expiration-warning-text: #9a4700;
@@ -658,8 +708,10 @@ section:has(.other-reminders:not([open])) + .reminders-bottom-divider { display:
 }
 
 @media (max-width: 991.98px) {
-  .home-overview-column > section > h5 { width: 100%; }
-  .home-overview-column > section > h5, .overview-heading-row { position: relative; }
+  .home-overview .overview-heading-row { position: relative; min-height: 2rem; }
+  .home-overview .overview-heading-row h5 { margin-bottom: 0; line-height: 1.25; }
+  .home-overview-column > section:has(.overview-toggle[aria-expanded="false"]) > .card-body { padding-block: .25rem !important; }
+  .home-overview-column > section:has(.overview-toggle[aria-expanded="false"]) .overview-heading-row { min-height: 1.75rem; margin-bottom: 0 !important; }
   .overview-heading-row h5 { flex: 1; }
   .overview-toggle { width: 100%; justify-content: space-between; }
   .home-overview .overview-toggle > svg { position: absolute; left: 50%; right: auto; top: 50%; margin-left: -9px; margin-top: -9px; }
@@ -1005,3 +1057,15 @@ table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a,
   overflow-wrap: normal;
   text-align: left;
 }
+
+/* Home cards can be arranged with a mouse, touch, or a focused drag handle. */
+.home-overview .overview-heading-row h5 { flex: 1; }
+.overview-drag-handle { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 28px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: .25rem; color: var(--bs-secondary-color, #6c757d); background: transparent; cursor: grab; touch-action: none; user-select: none; }
+.overview-drag-handle:focus-visible { outline: 2px solid var(--bs-primary, #0d6efd); outline-offset: 2px; }
+.overview-dragging > section { outline: 2px dashed var(--bs-primary, #0d6efd); outline-offset: 2px; opacity: .75; }
+.overview-dragging .overview-drag-handle { cursor: grabbing; }
+
+.home-overview .overview-heading-row, .home-overview .overview-summary-heading { touch-action: none; }
+.home-overview > [data-overview-card] > section { cursor: grab; }
+.home-overview > [data-overview-card] a, .home-overview > [data-overview-card] button { cursor: pointer; }
+.home-overview > .overview-dragging > section { cursor: grabbing; box-shadow: 0 10px 30px rgba(0,0,0,.25); }

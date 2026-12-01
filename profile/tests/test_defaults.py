@@ -90,7 +90,7 @@ class DefaultsSettingsTests(TestCase):
         self.assertNotContains(page, 'id="training-cfi-tab"')
         self.assertEqual(page.context['active_training_tab'], 'endorsements')
         self.assertNotContains(self.client.get('/training/endorsements/add/?kind=A36'), 'type="checkbox" name="issuing_instructor"')
-        response = self.client.post('/accounts/settings/', {'section':'cfi_features', 'cfi_features_enabled':'on', 'instructor_certificate_number':'1234567CFI', 'user':self.other.pk})
+        response = self.client.post('/accounts/settings/', {'section':'cfi_features', 'cfi_features_enabled':'on','instructor_attestation':'on', 'instructor_certificate_number':'1234567CFI', 'user':self.other.pk})
         self.assertRedirects(response, '/accounts/settings/', fetch_redirect_response=False)
         self.user.profile.refresh_from_db(); self.other.profile.refresh_from_db()
         self.assertTrue(self.user.profile.cfi_features_enabled)
@@ -104,14 +104,14 @@ class DefaultsSettingsTests(TestCase):
     def test_instructor_certificate_format_and_ground_preference(self):
         from profile.forms import CfiFeaturesForm
         for value, expected in [('1234567CFI','1234567CFI'), (' 123456789 cfi ', '123456789CFI'), ('246744CFI','246744CFI')]:
-            form = CfiFeaturesForm({'cfi_features_enabled':'on','instructor_kind':'flight_instructor','instructor_certificate_number':value}, instance=self.user.profile)
+            form = CfiFeaturesForm({'cfi_features_enabled':'on','instructor_attestation':'on','instructor_kind':'flight_instructor','instructor_certificate_number':value}, instance=self.user.profile)
             self.assertTrue(form.is_valid(), form.errors)
             self.assertEqual(form.cleaned_data['instructor_certificate_number'], expected)
         for value in ['1234567', '1234567890', '123ABC', '123CFICFI', '123-4567', '１２３４５６７']:
-            form = CfiFeaturesForm({'cfi_features_enabled':'on','instructor_kind':'flight_instructor','instructor_certificate_number':value}, instance=self.user.profile)
+            form = CfiFeaturesForm({'cfi_features_enabled':'on','instructor_attestation':'on','instructor_kind':'flight_instructor','instructor_certificate_number':value}, instance=self.user.profile)
             self.assertFalse(form.is_valid(), value)
             self.assertIn('instructor_certificate_number', form.errors)
-        response = self.client.post('/accounts/settings/', {'section':'cfi_features','cfi_features_enabled':'on','instructor_kind':'ground_instructor','instructor_certificate_number':'1234567'})
+        response = self.client.post('/accounts/settings/', {'section':'cfi_features','cfi_features_enabled':'on','instructor_attestation':'on','instructor_kind':'ground_instructor','instructor_certificate_number':'1234567'})
         self.assertEqual(response.status_code, 302)
         self.user.profile.refresh_from_db()
         self.assertEqual(self.user.profile.instructor_certificate_number, '1234567')
@@ -119,10 +119,10 @@ class DefaultsSettingsTests(TestCase):
 
     def test_missing_cfi_suffix_stays_invalid_until_corrected(self):
         from profile.forms import CfiFeaturesForm
-        form = CfiFeaturesForm({'cfi_features_enabled':'on','instructor_kind':'flight_instructor','instructor_certificate_number':'1234567'}, instance=self.user.profile)
+        form = CfiFeaturesForm({'cfi_features_enabled':'on','instructor_attestation':'on','instructor_kind':'flight_instructor','instructor_certificate_number':'1234567'}, instance=self.user.profile)
         self.assertFalse(form.is_valid())
         self.assertEqual(form.errors['instructor_certificate_number'], ['Append CFI to Certificate Number'])
-        form = CfiFeaturesForm({'cfi_features_enabled':'on','instructor_kind':'flight_instructor','instructor_certificate_number':''}, instance=self.user.profile)
+        form = CfiFeaturesForm({'cfi_features_enabled':'on','instructor_attestation':'on','instructor_kind':'flight_instructor','instructor_certificate_number':''}, instance=self.user.profile)
         self.assertFalse(form.is_valid())
 
     def test_disabling_instructor_features_hides_details_and_preserves_presets(self):
@@ -136,3 +136,18 @@ class DefaultsSettingsTests(TestCase):
         self.assertFalse(profile.cfi_features_enabled)
         self.assertEqual(profile.instructor_certificate_number, '1234567CFI')
         self.assertContains(self.client.get('/accounts/settings/'), 'data-instructor-feature-fields hidden disabled')
+
+    def test_enabling_instructor_features_requires_attestation(self):
+        data = {'section':'cfi_features', 'cfi_features_enabled':'on', 'instructor_certificate_number':'1234567CFI'}
+        response = self.client.post('/accounts/settings/', data)
+        self.assertContains(response, 'Confirm the instructor attestation.', status_code=400)
+        self.user.profile.refresh_from_db()
+        self.assertFalse(self.user.profile.cfi_features_enabled)
+        data['instructor_attestation'] = 'on'
+        self.assertEqual(self.client.post('/accounts/settings/', data).status_code, 302)
+        self.user.profile.refresh_from_db()
+        self.assertTrue(self.user.profile.cfi_features_enabled)
+        data.pop('instructor_attestation')
+        self.assertEqual(self.client.post('/accounts/settings/', data).status_code, 302)
+        self.assertEqual(self.client.post('/accounts/settings/', {'section':'cfi_features'}).status_code, 302)
+        self.assertContains(self.client.get('/accounts/settings/'), 'I confirm that I hold the appropriate instructor certificate')

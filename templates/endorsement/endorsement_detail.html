@@ -1,14 +1,21 @@
-{% extends 'base.html' %}
+{% extends 'endorsement/base.html' %}
+{% load endorsement_display %}
 {% load date_display %}
 {% block content %}
+{% if endorsement.lesson_number %}<div class="small text-muted mb-2">Lesson {{ endorsement.lesson_number }}</div>{% endif %}
 <section class="card site-page-card mb-3 endorsement-document" aria-label="Signed Endorsement"><div class="card-body">
-{% if endorsement.invalidation and endorsement.invalidation.source != 'instructor_void' %}<span class="endorsement-watermark" aria-hidden="true">INVALID</span>{% endif %}
+{% if endorsement.kind != 'LES' and endorsement.invalidation and endorsement.invalidation.source != 'instructor_void' %}<span class="endorsement-watermark" aria-hidden="true">INVALID</span>{% endif %}
 <h4>{{ endorsement.get_kind_display }}</h4>
-{% if endorsement.invalidation %}<div class="alert alert-danger" role="status">{% if endorsement.invalidation.source == 'instructor_void' %}VOID - Rescinded by Signing Instructor {% elif endorsement.invalidation.source == 'flight_change' %}Invalidated After Flight Edit {% else %}Invalidated by Record Owner {% endif %}{{ endorsement.invalidation.created_at|date:'M j, Y H:i' }} UTC · {{ endorsement.invalidation.reason }}<br>Original signed record retained.</div>{% endif %}
+{% if endorsement.kind == 'LES' %}
+{% if endorsement.invalidation %}<p class="text-muted">Previous Version · Signed Lesson Preserved in Lesson History.</p>{% endif %}
+{% if endorsement.replacement %}<p>Replaced by <a href="{% url 'endorsement_detail' endorsement.replacement.pk %}">Lesson {{ endorsement.replacement.lesson_number }}</a>.</p>{% endif %}
+{% if endorsement.supersedes_id %}<p>Replaces <a href="{% url 'endorsement_detail' endorsement.supersedes_id %}">Lesson {{ endorsement.supersedes.lesson_number }}</a>.</p>{% endif %}
+{% else %}{% if endorsement.invalidation %}<div class="alert alert-danger" role="status">{% if endorsement.invalidation.source == 'instructor_void' %}VOID - Rescinded by Signing Instructor {% elif endorsement.invalidation.source == 'flight_change' %}Invalidated After Flight Edit {% else %}Invalidated by Record Owner {% endif %}{{ endorsement.invalidation.created_at|date:'M j, Y H:i' }} UTC · {{ endorsement.invalidation.reason }}<br>Original signed record retained.</div>{% endif %}
 {% if endorsement.replacement %}<p class="text-danger">Replaced by <a href="{% url 'endorsement_detail' endorsement.replacement.pk %}">Endorsement {{ endorsement.replacement.pk }}</a>. Original retained.</p>{% endif %}
 {% if endorsement.supersedes_id %}<p>Corrects <a href="{% url 'endorsement_detail' endorsement.supersedes_id %}">Endorsement {{ endorsement.supersedes_id }}</a>: {{ signed.signing_audit.correction_reason }}</p>{% endif %}
-{% if endorsement.flight_index %}<p class="small text-muted">Logbook index: {% if endorsement.flight_id %}<a href="{% url 'flight_detail' endorsement.flight_id %}">Flight {{ signed.flight_reference|default:endorsement.flight_index }}</a>{% else %}Flight {{ signed.flight_reference|default:endorsement.flight_index }} (entry removed){% endif %}</p>{% endif %}
-<p>{{ signed.body }}</p>
+{% endif %}
+{% if endorsement.flight_index %}<p class="small text-muted">Logbook index: {% if endorsement.flight_id %}<a href="{% url 'flight_detail' endorsement.flight_id %}">Flight {{ endorsement.flight_number|default:signed.flight_reference|default:endorsement.flight_index }}</a>{% else %}Flight {{ endorsement.flight_number|default:signed.flight_reference|default:endorsement.flight_index }} (entry removed){% endif %}</p>{% endif %}
+<p class="endorsement-body">{{ signed.body|training_body:endorsement.kind }}</p>
 {% if signed.document.authorization_expires %}<p>{% if endorsement_status == 'expired' %}Expired{% else %}Authorization Until{% endif %} {{ signed.document.authorization_expires|display_date }} · Midnight ({{ expiry_timezone }})</p>{% endif %}
 {% for index,record in signed.document.supporting_records.items %}<p class="small text-muted">Supporting flight {{ index }} · {{ record.date|display_date }} · {{ record.route }}</p>{% endfor %}
 <p>{{ signed.document.instructor_name }} · Certificate {{ signed.document.instructor_certificate }}{% if show_signer_date and signed.document.instructor_end_date %}<br>{{ signed.document.instructor_date_type }} {{ signed.document.instructor_end_date|display_date }}{% endif %}</p>
@@ -18,15 +25,24 @@
 <p>Signed electronically {{ signed_at|date:'M j, Y H:i' }} UTC</p>
 {% if endorsement_status != 'expired' %}<p class="d-print-none"><a href="{% url 'endorsement_pdf' endorsement.pk %}">Download / Print PDF</a></p>{% endif %}
 </div></section>
+{% if endorsement.kind == 'LES' %}
+<section class="card site-page-card mb-3 d-print-none"><div class="card-body">
+<p class="small text-muted">Signed Lesson Details Are Read-Only. A replacement needs a new instructor signature.</p>
+{% if not endorsement.replacement %}<div class="d-flex flex-wrap gap-3 mb-3"><a href="{% url 'endorsement_correct' endorsement.pk %}">Replace Lesson Details</a>{% if endorsement.flight_id %}<a href="{% url 'lesson_correct_flight' endorsement.pk %}">Correct Flight</a>{% endif %}</div>{% endif %}
+<details><summary>Signature Details</summary><p class="small mt-2">Signed electronically {{ signed_at|date:'M j, Y H:i' }} UTC</p><p><a href="{% url 'endorsement_audit' endorsement.pk %}">Download Signing Audit</a></p><p class="small text-muted text-break mb-0">Signature Hash: {{ endorsement.fingerprint }}</p></details>
+</div></section>
+{% else %}
 <section class="card site-page-card mb-3 d-print-none" aria-labelledby="endorsement-copies-heading"><div class="card-body">
 <h5 id="endorsement-copies-heading">{% if endorsement.kind == 'LES' %}Signature Record{% else %}Copies{% endif %}</h5>
 {% if signed.signing_audit %}<p class="small">{% if signed.signing_audit.method == 'authenticated_instructor_account' %}Instructor Account Authenticated{% else %}Instructor Email Verified{% endif %} {{ signed.signing_audit.verified_at }}<br>Received {{ signed.signing_audit.server_received_at }}</p>{% else %}<p class="small text-muted">Historic signature: email verification was not recorded.</p>{% endif %}
-<p class="small text-muted"><i class="ion-ios-locked-outline me-1" aria-hidden="true"></i>Signed Record Locked. Corrections require a separate replacement and a new instructor signature.</p>
-<p><a href="{% url 'endorsement_audit' endorsement.pk %}">Download Signing Audit</a></p>{% if not endorsement.replacement %}<p><a href="{% url 'endorsement_correct' endorsement.pk %}">{% if endorsement.is_test_endorsement %}Correct / Replace{% elif endorsement.invalidation %}Create Replacement{% else %}Invalidate and Create Replacement{% endif %}</a></p>{% endif %}
-{% if not endorsement.invalidation and not endorsement.is_test_endorsement %}<p><a href="{% url 'endorsement_invalidate' endorsement.pk %}">Invalidate Endorsement</a></p>{% endif %}
+<p class="small text-muted d-flex align-items-center"><i class="lesson-lock site-lock-icon me-1" aria-hidden="true"></i>Signed Record Locked. Corrections require a separate replacement and a new instructor signature.</p>
+<p><a href="{% url 'endorsement_audit' endorsement.pk %}">Download Signing Audit</a></p>{% if not endorsement.replacement %}<p><a href="{% url 'endorsement_correct' endorsement.pk %}">{% if endorsement.kind == 'LES' %}Correct Lesson Details{% elif endorsement.is_test_endorsement %}Correct / Replace{% elif endorsement.invalidation %}Create Replacement{% else %}Invalidate and Create Replacement{% endif %}</a></p>{% endif %}
+{% if endorsement.kind == 'LES' and endorsement.flight_id and not endorsement.replacement %}<p><a href="{% url 'lesson_correct_flight' endorsement.pk %}">Correct Flight</a></p>{% endif %}
+{% if not endorsement.invalidation and not endorsement.is_test_endorsement and endorsement.kind != 'LES' %}<p><a href="{% url 'endorsement_invalidate' endorsement.pk %}">Invalidate Endorsement</a></p>{% endif %}
 {% if endorsement.kind != 'LES' %}{% for delivery in endorsement.deliveries.all %}<p class="mb-1">{{ delivery.get_recipient_display }}: {% if delivery.sent_at %}Email sent {{ delivery.sent_at|date:'M j, Y H:i' }} UTC{% elif delivery.failed %}Delivery needs retry{% else %}Delivery pending{% endif %}</p>{% endfor %}
 <form method="post" action="{% url 'endorsement_resend' endorsement.pk %}" class="mt-2">{% csrf_token %}<button class="btn btn-link p-0">Retry Email Delivery</button></form>{% endif %}
 <p class="small text-muted mt-3">{{ responsibility }}</p>
 <p class="small text-muted text-break mb-0">Signature Hash: {{ endorsement.fingerprint }}</p>
 </div></section>
+{% endif %}
 {% endblock %}

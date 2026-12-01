@@ -93,6 +93,9 @@ class DefaultsForm(forms.Form):
 
 
 class CfiFeaturesForm(forms.ModelForm):
+    instructor_attestation = forms.BooleanField(required=False,
+        label='I confirm that I hold the appropriate instructor certificate and will sign only records I am authorized to certify.',
+        widget=forms.CheckboxInput(attrs={'class':'form-check-input'}))
     from endorsement.month_fields import MonthEndDateField
     instructor_end_date = MonthEndDateField(required=False, label='Expiration / Recent Experience Month')
     class Meta:
@@ -100,10 +103,12 @@ class CfiFeaturesForm(forms.ModelForm):
         fields = ('cfi_features_enabled', 'instructor_kind', 'instructor_certificate_number', 'instructor_date_type', 'instructor_end_date')
         labels = {'cfi_features_enabled': 'Enable Instructor Features', 'instructor_certificate_number':'Certificate Number', 'instructor_kind':'Instructor Type'}
         widgets = {'instructor_date_type':forms.Select(attrs={'class':'form-select'}), 'instructor_kind':forms.Select(attrs={'class':'form-select'}), 'cfi_features_enabled': forms.CheckboxInput(attrs={'class':'form-check-input'}),
-                   'instructor_certificate_number': forms.TextInput(attrs={'class':'form-control', 'placeholder':'Certificate Number', 'autocomplete':'off'})}
+                   'instructor_certificate_number': forms.TextInput(attrs={'class':'form-control', 'placeholder':'Certificate Number', 'autocomplete':'off', 'autocapitalize':'characters', 'spellcheck':'false'})}
 
 
     def __init__(self, *args, **kwargs):
+        self.require_attestation = kwargs.pop('require_attestation', True)
+        self.was_enabled = bool(kwargs.get('instance') and kwargs['instance'].cfi_features_enabled)
         self.preserve_disabled_settings = kwargs.pop('preserve_disabled_settings', True)
         if args and args[0] is not None and 'instructor_kind' not in args[0]:
             data = args[0].copy()
@@ -116,6 +121,10 @@ class CfiFeaturesForm(forms.ModelForm):
             data = args[0].copy(); data['instructor_end_date'] = kwargs['instance'].instructor_end_date
             args = (data, *args[1:])
         super().__init__(*args, **kwargs)
+        if self.was_enabled or not self.require_attestation:
+            self.fields.pop('instructor_attestation')
+        else:
+            self.fields['instructor_attestation'].widget.attrs['required'] = True
         self.fields['instructor_end_date'].widget.attrs.update({'class':'form-control','placeholder':'Month/Year'})
         if self.preserve_disabled_settings and self.is_bound and not self.fields['cfi_features_enabled'].widget.value_from_datadict(
                 self.data, self.files, self.add_prefix('cfi_features_enabled')):
@@ -136,6 +145,8 @@ class CfiFeaturesForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        if self.require_attestation and not self.was_enabled and data.get('cfi_features_enabled') and not data.get('instructor_attestation'):
+            self.add_error('instructor_attestation', 'Confirm the instructor attestation.')
         if data.get('cfi_features_enabled') and not data.get('instructor_certificate_number') and 'instructor_certificate_number' not in self.errors:
             self.add_error('instructor_certificate_number', 'Enter Certificate Number.')
         return data

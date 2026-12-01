@@ -287,7 +287,7 @@ class FlightList(LoginRequiredMixin, ProfileNotActiveMixin, ListView):
         self.jump_error = ''
         index = request.GET.get('flight_index', '').strip()
         if index:
-            target = self.get_queryset().filter(pk=int(index)).first() if index.isascii() and index.isdigit() and len(index) <= 18 else None
+            target = self.get_queryset().filter(logbook_number=int(index)).first() if index.isascii() and index.isdigit() and len(index) <= 18 else None
             if target:
                 return redirect('flight_detail', pk=target.pk)
             self.jump_error = 'No flights found.'
@@ -442,6 +442,8 @@ class FlightCreate(LoginRequiredMixin, ProfileNotActiveMixin, UserOwnedFormViewM
         approach_form.save()
         holding_form.instance = self.object
         holding_form.save()
+        if self.request.POST.get('after_save') == 'lesson':
+            return HttpResponseRedirect(reverse('endorsement_create', args=[self.object.pk]))
         return HttpResponseRedirect(self.get_success_url())
 
     def form_invalid(self, form, approach_form, holding_form):
@@ -470,6 +472,41 @@ class FlightUpdate(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, Us
     form_class = FlightForm
     template_name = 'flights/flight_update_form.html'
 
+    def get(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        self.get_lesson_correction()
+        if self.object.has_signed_lesson:
+            from flights.lesson_lock import LOCK_MESSAGE
+            messages.info(request, LOCK_MESSAGE)
+            return HttpResponseRedirect(self.object.get_absolute_url())
+        return super().get(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        self.get_lesson_correction()
+        if self.object.has_signed_lesson:
+            from flights.lesson_lock import LOCK_MESSAGE
+            from django.http import HttpResponseForbidden
+            return HttpResponseForbidden(LOCK_MESSAGE)
+        return super().post(request, *args, **kwargs)
+
+
+    def get_lesson_correction(self):
+        key = self.request.GET.get('lesson_correction')
+        if not key:
+            return None
+        from django.shortcuts import get_object_or_404
+        from endorsement.models import Endorsement
+        return get_object_or_404(Endorsement, pk=key if key.isdecimal() else None,
+            user=self.request.user, flight=self.object, kind='LES',
+            invalidation__isnull=False, replacement__isnull=True)
+
+    def get_success_url(self):
+        original = self.get_lesson_correction()
+        if original:
+            return reverse('endorsement_correct', args=[original.pk])
+        return super().get_success_url()
+
     def get_context_data(self, **kwargs):
         context = super(FlightUpdate, self).get_context_data(**kwargs)
         HoldingFormSet = inlineformset_factory(
@@ -492,6 +529,7 @@ class FlightUpdate(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, Us
         context['airport_confirmation_form'] = AirportConfirmationForm(flight=self.get_object(), review=self.request.GET.get('airports') == 'review')
         context['signed_lesson_warning'] = self.object.endorsements.filter(
             kind='LES', invalidation__isnull=True, replacement__isnull=True).exists()
+        context['lesson_correction'] = self.get_lesson_correction()
         context['title'] = "D-> | Update Flight"
         context['parent_name'] = 'Logbook'
         context['parent_link'] = reverse('flight_list')
@@ -559,7 +597,11 @@ class FlightDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, De
         from django.utils import timezone
         context['pending_invitations'] = EndorsementInvitation.objects.filter(
             user=user, flight=self.object, consumed_at__isnull=True,
-            revoked_at__isnull=True, expires_at__gt=timezone.now()).order_by('-created_at')
+            revoked_at__isnull=True).order_by('-created_at')
+        context['lesson_signature_pending'] = context['pending_invitations'].filter(expires_at__gt=timezone.now()).exists()
+        context['lesson_history'] = self.object.endorsements.filter(kind='LES').exclude(
+            pk=context['signed_lesson'].pk if context['signed_lesson'] else None
+        ).select_related('invalidation', 'replacement').order_by('-created_at', '-pk')
         context['title'] = "D-> | Flight Detail"
         context['page_title'] = "Detail"
         context['home_link'] = reverse('home')
