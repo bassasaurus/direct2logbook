@@ -2,20 +2,20 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const code = fs.readFileSync(path.join(__dirname, '../../../static/js/home_card_order.js'), 'utf8');
 function setup(saved, unavailable = false) {
   const stored = new Map(saved ? [['d2l.home-card-order.17', saved]] : []), status = {}, handles = new Map();
-  const area = {dataset:{overviewOrder:'17'}, children:[], appendChild(card) {
+  const area = {addEventListener(){}, dataset:{overviewOrder:'17'}, children:[], appendChild(card) {
     this.children = this.children.filter(item => item !== card); this.children.push(card);
   }};
   ['recent','regulatory','milestones','summaries'].forEach((name,index) => {
     const listeners = {}, handle = {listeners, addEventListener:(event,fn)=>listeners[event]=fn,
-      getAttribute:()=>`Move ${name}`, setPointerCapture(){}, hasPointerCapture:()=>false, focus(){}};
-    const card = {dataset:{overviewCard:name}, querySelector:()=>handle, classList:{add(){},remove(){}},
+      closest:selector=>selector.includes('[data-overview-drag]')||selector==='button'?handle:null, getAttribute:()=>`Move ${name}`, setPointerCapture(){}, hasPointerCapture:()=>false, focus(){}};
+    const card = {style:{cssText:''}, firstElementChild:{style:{cssText:''},getBoundingClientRect:()=>({x:0,y:index*40,width:350,height:40})}, addEventListener:(event,fn)=>listeners[event]=fn,dataset:{overviewCard:name}, querySelector:()=>handle, classList:{add(){},remove(){}},
       getBoundingClientRect:()=>({x:0,y:index*40,width:350,height:40})};
     handles.set(name,handle);area.children.push(card);
   });
   vm.runInNewContext(code, {document:{addEventListener:(event,fn)=>fn(),querySelectorAll:()=>[area],querySelector:()=>status},
     window:{scrollX:0,scrollY:0,innerHeight:800,scrollBy(){}},
     localStorage:{getItem:key=>{if(unavailable)throw Error('Unavailable');return stored.get(key)??null;},setItem:(key,value)=>{if(unavailable)throw Error('Unavailable');stored.set(key,value);}}});
-  const fire = (name,event,values) => handles.get(name).listeners[event]({preventDefault(){},...values});
+  const fire = (name,event,values) => handles.get(name).listeners[event]({preventDefault(){},target:handles.get(name),...values});
   return {order:()=>area.children.map(card=>card.dataset.overviewCard),stored,status,fire};
 }
 test('keyboard moves the full summary card and restores the account-specific order', () => {

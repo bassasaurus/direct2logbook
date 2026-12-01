@@ -1064,3 +1064,8 @@ table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a,
 .overview-drag-handle:focus-visible { outline: 2px solid var(--bs-primary, #0d6efd); outline-offset: 2px; }
 .overview-dragging > section { outline: 2px dashed var(--bs-primary, #0d6efd); outline-offset: 2px; opacity: .75; }
 .overview-dragging .overview-drag-handle { cursor: grabbing; }
+
+.home-overview .overview-heading-row, .home-overview .overview-summary-heading { touch-action: none; }
+.home-overview > [data-overview-card] > section { cursor: grab; }
+.home-overview > [data-overview-card] a, .home-overview > [data-overview-card] button { cursor: pointer; }
+.home-overview > .overview-dragging > section { cursor: grabbing; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
