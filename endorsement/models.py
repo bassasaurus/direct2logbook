@@ -1,5 +1,5 @@
 import uuid
-from django.db import models
+from django.db import models, transaction, router
 from django.contrib.auth.models import User
 from .encryption import encrypt_payload, decrypt_payload
 from .catalog import CHOICES
@@ -10,6 +10,8 @@ class Endorsement(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     flight = models.ForeignKey('flights.Flight', on_delete=models.SET_NULL, null=True, blank=True, related_name='endorsements')
     flight_index = models.PositiveBigIntegerField(null=True, blank=True)
+    lesson_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
+    flight_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
     submission_id = models.UUIDField()
     kind = models.CharField(max_length=3, choices=CHOICES)
     completed_date = models.DateField()
@@ -22,7 +24,9 @@ class Endorsement(models.Model):
 
     class Meta:
         ordering = ['-completed_date', '-pk']
-        constraints = [models.UniqueConstraint(fields=['user', 'submission_id'], name='endorsement_user_submission_unique'),
+        constraints = [models.UniqueConstraint(fields=['user', 'lesson_number'], name='lesson_user_number_unique'),
+                       models.CheckConstraint(condition=(models.Q(kind='LES', lesson_number__gte=1, lesson_number__isnull=False) | (~models.Q(kind='LES') & models.Q(lesson_number__isnull=True))), name='lesson_number_required'),
+                       models.UniqueConstraint(fields=['user', 'submission_id'], name='endorsement_user_submission_unique'),
                        models.CheckConstraint(condition=models.Q(kind__in=[key for key, _ in CHOICES]), name='endorsement_kind_valid'),
                        models.CheckConstraint(condition=models.Q(flight__isnull=True) | models.Q(flight_index__isnull=False, flight_index=models.F('flight_id')), name='endorsement_flight_index_matches')]
 
@@ -46,7 +50,14 @@ class Endorsement(models.Model):
         if self.pk:
             from django.core.exceptions import ValidationError
             raise ValidationError('Signed endorsements cannot be edited. Create a new endorsement instead.')
-        super().save(*args, **kwargs)
+        using = kwargs.get('using') or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=using):
+            if self.kind == 'LES':
+                from flights.indexes import reserve_numbers
+                self.lesson_number = next(iter(reserve_numbers(self.user_id, lessons=True, using=using)))
+            if self.flight_id:
+                self.flight_number = self.flight.logbook_number
+            super().save(*args, **kwargs)
 
     @property
     def signed_data(self):

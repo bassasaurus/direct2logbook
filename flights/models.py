@@ -1,5 +1,5 @@
 
-from django.db import models
+from django.db import models, transaction, router
 from django.contrib.postgres.indexes import GinIndex
 from django.db.models.fields.json import KeyTransform
 from flights.airport_identifiers import ROUTABLE_CODE_KINDS, validate_identifiers
@@ -15,6 +15,7 @@ from flights.duration import MAX_FLIGHT_DURATION, DURATION_LIMIT_MESSAGE, MIN_FL
 from flights.aircraft_classification import CATEGORY_CHOICES, CLASS_CHOICES
 from flights.launch_methods import LAUNCH_CHOICES
 from flights.remarks import validate_remarks
+from flights.local_dates import validate_flight_date
 
 
 BOOL_CHOICES = ((True, 'Yes'), (False, 'No', None, ''))
@@ -322,29 +323,49 @@ class Aircraft(models.Model):
         )
 
 
+class LogbookSequence(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True)
+    last_flight_number = models.PositiveBigIntegerField(default=0)
+    last_lesson_number = models.PositiveBigIntegerField(default=0)
+
+
 class FlightQuerySet(models.QuerySet):
     def bulk_create(self, objs, *args, **kwargs):
+        with transaction.atomic(using=self.db):
+            return self._bulk_create_numbered(list(objs), *args, **kwargs)
+
+    def _bulk_create_numbered(self, objs, *args, **kwargs):
         # Batch writers use the same account defaults as manual/API creation.
         from profile.models import Profile
         objs = list(objs)
         owners = {obj.user_id for obj in objs if not obj.simulator and not obj.operating_rule and obj.legacy_operating_rules is None}
         defaults = dict(Profile.objects.using(self.db).filter(user_id__in=owners).values_list('user_id', 'default_operating_rule')) if owners else {}
         for obj in objs:
+            validate_flight_date(obj.date)
             if obj.simulator:
                 obj.operating_rule, obj.legacy_operating_rules = '', None
             elif not obj.operating_rule and obj.legacy_operating_rules is None:
                 obj.operating_rule = defaults.get(obj.user_id, '')
+        from .indexes import reserve_numbers
+        from collections import defaultdict
+        groups = defaultdict(list)
+        for obj in objs:
+            groups[obj.user_id].append(obj)
+        for owner in sorted(groups):
+            for obj, number in zip(groups[owner], reserve_numbers(owner, len(groups[owner]), using=self.db)):
+                obj.logbook_number = number
         return super().bulk_create(objs, *args, **kwargs)
 
 
 class Flight(models.Model):
+    logbook_number = models.PositiveBigIntegerField(editable=False)
     objects = FlightQuerySet.as_manager()
     from flights.operating_rules import FLIGHT_RULE_CHOICES
     operating_rule = models.CharField(max_length=3, choices=FLIGHT_RULE_CHOICES, blank=True, default='')
     # A migration-only snapshot keeps historical ambiguous/unclassified totals intact.
     legacy_operating_rules = models.JSONField(null=True, blank=True, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE)
-    date = models.DateField(db_index=True)
+    date = models.DateField(db_index=True, validators=[validate_flight_date])
     aircraft_type = models.ForeignKey(
         'Aircraft', default=None, on_delete=models.CASCADE)
     registration = models.ForeignKey(
@@ -430,6 +451,8 @@ class Flight(models.Model):
             models.Index(fields=['route', 'date', 'duration']),
         ]
         constraints = [
+            models.UniqueConstraint(fields=['user', 'logbook_number'], name='flight_user_number_unique'),
+            models.CheckConstraint(condition=models.Q(logbook_number__gte=1), name='flight_number_positive'),
             models.CheckConstraint(condition=(
                 (models.Q(simulator=True, simulator__isnull=False) & (
                     models.Q(legacy_device_metadata=True, device_type='', device_id='', atd_type='', instrument_credit_eligible=False)
@@ -467,6 +490,31 @@ class Flight(models.Model):
         ]
 
     def save(self, *args, **kwargs):
+        using = kwargs.get('using') or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=using):
+            if self._state.adding or self.pk is None:
+                from .indexes import reserve_numbers
+                self.logbook_number = next(iter(reserve_numbers(self.user_id, using=using)))
+            return self._save_record(*args, **kwargs)
+
+    @property
+    def has_signed_lesson(self):
+        if hasattr(self, '_signed_lesson'):
+            return self._signed_lesson
+        return self.endorsements.filter(kind='LES', invalidation__isnull=True, replacement__isnull=True).exists()
+
+    @has_signed_lesson.setter
+    def has_signed_lesson(self, value):
+        # The list view supplies an Exists annotation without per-row queries.
+        self._signed_lesson = value
+
+    def _save_record(self, *args, **kwargs):
+        if kwargs.get('update_fields') is None or 'date' in kwargs['update_fields']:
+            from django.core.exceptions import ValidationError
+            try:
+                validate_flight_date(self.date)
+            except ValidationError as error:
+                raise ValidationError({'date': error.messages}) from error
         if self.legacy_device_metadata and (not self.simulator or self.device_type or self.device_id or self.atd_type or self.instrument_credit_eligible):
             self.legacy_device_metadata = False
             if kwargs.get('update_fields') is not None:

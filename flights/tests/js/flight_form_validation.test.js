@@ -141,3 +141,11 @@ test('historical operating-rule exemption allows blanks only, never unsupported 
     assert.equal(flightEntryErrors({...valid,operating_rule,legacy_operating_rule:true},simulatorEntryErrors).operating_rule,'Required');
   assert.equal(flightEntryErrors({...valid,operating_rule:'',legacy_operating_rule:false},simulatorEntryErrors).operating_rule,'Required');
 });
+
+test('flight dates cannot exceed the browser local calendar date', () => {
+  const today = new Date(2026, 11, 1, 23, 59);
+  for (const date of ['Dec 1, 2026', '2026-12-01', '12/1/2026'])
+    assert.equal(flightEntryErrors({...valid,date},simulatorEntryErrors,today).date,undefined);
+  for (const date of ['Dec 2, 2026', '2026-12-02', '12/2/2026'])
+    assert.equal(flightEntryErrors({...valid,date},simulatorEntryErrors,today).date,'Flight date cannot be in the future.');
+});

@@ -1,6 +1,5 @@
-{% extends 'layouts/card_page.html' %}
+{% extends 'endorsement/card_page.html' %}
 {% load date_display static %}
-{% block page_container_class %}container-fluid px-3 px-lg-4{% endblock %}
 {% block card_content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
 {% if catalog_groups %}
@@ -24,6 +23,7 @@
 <div id="endorsement-records" data-signoff-records data-endorsement-status-url="{% url 'endorsement_status' %}">{% include 'endorsement/endorsement_records.html' %}</div>
 {% if catalog_groups %}</div></div></div>
 <div class="tab-pane fade{% if active_training_tab == 'lessons' %} show active{% endif %}" id="training-lessons" role="tabpanel" aria-labelledby="training-lessons-tab" tabindex="0">
+{% include 'endorsement/signoff_pending_cards.html' with pending_invitations=lesson_pending records_target='#lesson-records' %}
 <div id="lesson-records" data-signoff-records data-endorsement-status-url="{% url 'endorsement_status' %}">
 {% include 'endorsement/endorsement_records.html' with endorsements=lessons page_obj=lesson_page is_paginated=lessons_paginated is_lessons=True %}
 </div></div>
@@ -47,13 +47,13 @@
 </div></div>
 {% endif %}<div class="tab-pane fade{% if active_training_tab == 'certificates' %} show active{% endif %}" id="training-certificates" role="tabpanel" aria-labelledby="training-certificates-tab" tabindex="0"><p class="mb-0">Coming Soon</p></div>
 </div>{% endif %}
-<script src="{% static 'js/invitation_resend.js' %}?v=inline-3" defer></script>
-<script src="{% static 'js/signoff_updates.js' %}?v=cfi-regions-5" defer></script>
+<script src="{% static 'js/invitation_resend.js' %}?v=lesson-resend-4" defer></script>
+<script src="{% static 'js/signoff_updates.js' %}?v=lesson-resend-6" defer></script>
 <link rel="stylesheet" href="{% static 'vendor/flatpickr/flatpickr.min.css' %}">
 <link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=month-grid-1">
 <script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
 <script src="{% static 'js/endorsement_calendar.js' %}?v=past-training-2" defer></script>
-<script src="{% static 'js/instructor_test_result.js' %}?v=inline-locks-1" defer></script>
+<script src="{% static 'js/instructor_test_result.js' %}?v=sharp-lock-2" defer></script>
 <script src="{% static 'js/training_tabs.js' %}" defer></script>
 <script src="{% static 'js/endorsement_status.js' %}?v=lessons-2" defer></script>
 {% endblock %}

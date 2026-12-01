@@ -16,6 +16,10 @@ document.addEventListener('DOMContentLoaded',()=>{
         const result=await response.json();
         feedback.textContent=result.message;feedback.className='small mb-0 text-end w-100 '+(response.ok?'text-success':'text-danger');
         feedback.hidden=false;
+        if(response.ok) {
+          const card = form.closest('[data-signoff-card]');
+          document.dispatchEvent(new CustomEvent('signoff-invitation-resent', {detail: {id: Number(card.dataset.signoffCard)}}));
+        }
         if(response.ok)timer=setTimeout(()=>{
           if(feedback.animate && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
             animation=feedback.animate([{opacity:1},{opacity:0}],{duration:200});

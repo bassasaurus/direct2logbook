@@ -12,6 +12,7 @@ from .validation import CSVPreviewExpired, CSVValidationError
 from .records import validate_record_snapshot, RecordReviewRequired
 from .rows import validate_import_requirements
 from .overlaps import validate_overlap_review
+from flights.local_dates import current_zone
 
 logger = logging.getLogger('django.csv_app')
 
@@ -49,7 +50,8 @@ def queue_csv_import(user, batch_id):
                 pk=batch.pk, user=user, status=CSVImportBatch.Status.PREVIEW,
                 completed=False, created_at__gt=now - CSV_PREVIEW_MAX_AGE,
             ).update(status=CSVImportBatch.Status.QUEUED, task_id=task_id,
-                     submitted_at=now, updated_at=now, error_message='')
+                     submitted_at=now, updated_at=now, error_message='',
+                     source_metadata={**batch.source_metadata, 'validation_timezone': current_zone()})
     except IntegrityError:
         previous = submitted_copy(user, batch.source_digest, exclude=batch.pk)
         if previous is not None:

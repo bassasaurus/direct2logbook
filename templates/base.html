@@ -4,6 +4,7 @@
 
 <head>
   <meta charset="utf-8">
+  <script src="{% static 'js/user_timezone.js' %}?v=1"></script>
   <script src="{% static 'js/appearance.js' %}?v=20261130-settings-7"></script>
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
@@ -25,7 +26,7 @@
   <!-- google icons -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
   <!-- custom css -->
-  <link rel="stylesheet" type="text/css" href="{% static 'css/custom.css' %}?v=iacra-bullseye-9" />
+  <link rel="stylesheet" type="text/css" href="{% static 'css/custom.css' %}?v=lesson-history-8" />
   <!-- animate.css -->
   <link rel="stylesheet" type="text/css" href="{% static 'css/animate.css' %}" />
   <!-- sweetalert2 -->
@@ -44,7 +45,7 @@
   {% if user.is_authenticated %}
   {% include 'blocks/navbar.html' %}
   <div class="app-main" style="margin-top: 115px;">
-    <div class="{% block page_container_class %}container{% endblock %}">
+    <div class="site-page-width {% block page_container_class %}container{% endblock %}">
       <div style="margin-top: 25px">
         {% for message in messages %}
           {% if message.level == DEFAULT_MESSAGE_LEVELS.ERROR %}
@@ -68,7 +69,7 @@
   {% include 'blocks/navbar.html' %}
   <div class="app-main" style="margin-top:130px;">
     <div class="row mx-0 justify-content-center align-items-center">
-      <div class="{% block account_container_class %}col-12 col-lg-6{% endblock %}">
+      <div class="site-page-width {% block account_container_class %}col-12 col-lg-6{% endblock %}">
         {% block account_content %}
         {% endblock %}
       </div>

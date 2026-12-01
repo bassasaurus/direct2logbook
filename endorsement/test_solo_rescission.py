@@ -33,7 +33,7 @@ class SoloRescissionTests(SigningFixtures):
         self.assertFalse(EndorsementInvalidation.objects.exists())
         confirmation_page = Client().get(path)
         self.assertEqual(confirmation_page.status_code,200)
-        self.assertContains(confirmation_page, 'col-12 col-md-10 col-lg-8 px-0 px-md-3')
+        self.assertContains(confirmation_page, 'site-page-width')
         self.assertEqual(Client().post(path,{}).status_code,200)
         self.assertFalse(EndorsementInvalidation.objects.exists())
         with patch('endorsement.tasks.queue_invalidation_warnings') as queue,self.captureOnCommitCallbacks(execute=True):
@@ -64,7 +64,7 @@ class SoloRescissionTests(SigningFixtures):
         item = self.solo()
         response = Client().get(rescission_path(item))
         self.assertContains(response, '>Notify Student</button>')
-        self.assertContains(response, 'col-12 col-md-10 col-lg-8 px-0 px-md-3')
+        self.assertContains(response, 'site-page-width')
         self.assertNotContains(response, 'Email Instructor to Confirm')
         self.confirmation(item)
         self.assertFalse(EndorsementInvalidation.objects.filter(endorsement=item).exists())
@@ -84,6 +84,31 @@ class SoloRescissionTests(SigningFixtures):
         EndorsementLifecycle.objects.filter(endorsement=item).update(expires_at=timezone.now()-timedelta(seconds=1))
         states = self.client.get(reverse('endorsement_status'), {'id':item.pk}).json()
         self.assertEqual(states['endorsements'], [{'id':item.pk, 'state':'expired'}])
+
+    def test_rescission_link_has_no_arbitrary_one_year_cutoff(self):
+        from django.core import signing
+        from .solo_rescission import SALT, load_rescission
+        item = self.solo()
+        with patch('django.core.signing.time.time', return_value=(timezone.now()-timedelta(days=400)).timestamp()):
+            token = signing.dumps({'id':item.pk, 'fingerprint':item.fingerprint}, salt=SALT)
+        self.assertEqual(load_rescission(token).pk, item.pk)
+
+    def test_authorization_expiry_ends_both_request_and_confirmation(self):
+        from .solo_rescission import send_confirmation, confirm_rescission
+        from django.core.exceptions import ValidationError
+        item = self.solo()
+        link = rescission_path(item)
+        self.confirmation(item)
+        challenge = item.rescission_challenges.get()
+        with patch('endorsement.expiry.timezone.localdate', return_value=item.lifecycle.expires_on):
+            self.assertEqual(Client().get(link).status_code, 200)
+        with patch('endorsement.expiry.timezone.localdate', return_value=item.lifecycle.expires_on+timedelta(days=1)):
+            self.assertEqual(Client().get(link).status_code, 404)
+            with self.assertRaisesMessage(ValidationError, 'authorization has expired'):
+                send_confirmation(item, 'Test request')
+            with self.assertRaisesMessage(ValidationError, 'authorization has expired'):
+                confirm_rescission(challenge)
+        self.assertFalse(EndorsementInvalidation.objects.exists())
 
     def test_non_solo_knowledge_and_check_records_cannot_be_rescinded(self):
         item,_=self.sign('BFR')
@@ -146,6 +171,8 @@ class SoloRescissionTests(SigningFixtures):
         instructor=next(m for m in mail.outbox if m.to==['instructor@example.test'])
         html=instructor.alternatives[0][0]
         self.assertIn('>Rescind</a>',html)
+        self.assertIn('The Rescind link remains available throughout this solo authorization.', html)
+        self.assertIn('The Rescind link remains available throughout this solo authorization.', next(m.body for m in mail.outbox if m.to == ['instructor@example.test']))
         self.assertIn('>Request Changes</a>',html)
         self.assertNotIn('>Sign Now</a>',html)
 

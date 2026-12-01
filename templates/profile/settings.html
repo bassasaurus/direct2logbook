@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block content %}
-{% include 'profile/defaults_card.html' %}
+<div class="row row-cols-1 row-cols-lg-2 g-3 align-items-start">
+<div class="col">
 <section class="card record-form-card profile-section mx-auto mb-3" aria-labelledby="appearance-heading">
   <div class="card-body">
     <h5 id="appearance-heading">Appearance</h5>
@@ -30,12 +31,16 @@
         <div class="mb-3"><label class="form-label" for="{{ cfi_features_form.instructor_date_type.id_for_label }}">Instructor Date</label>{{ cfi_features_form.instructor_date_type }}{{ cfi_features_form.instructor_date_type.errors }}</div>
         <div class="mb-3"><label class="form-label" for="{{ cfi_features_form.instructor_end_date.id_for_label }}">Month / Year</label>{{ cfi_features_form.instructor_end_date }}{{ cfi_features_form.instructor_end_date.errors }}</div>
       </div>
+      {% if cfi_features_form.instructor_attestation %}<div class="form-check mb-3">{{ cfi_features_form.instructor_attestation }}<label class="form-check-label" for="{{ cfi_features_form.instructor_attestation.id_for_label }}">{{ cfi_features_form.instructor_attestation.label }}</label>{{ cfi_features_form.instructor_attestation.errors }}</div>{% endif %}
       </fieldset>
       <button class="btn btn-primary" type="submit" disabled>{% if cfi_features_form.errors %}Save{% else %}Saved{% endif %}</button>
     </form>
   </div>
 </section>
+</div>
+<div class="col">{% include 'profile/defaults_card.html' %}</div>
+</div>
 <link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}">
 <script src="{% static 'js/endorsement_month.js' %}" defer></script>
-<script src="{% static 'js/instructor_certificate.js' %}?v=feature-visibility-2" defer></script>
+<script src="{% static 'js/instructor_certificate.js' %}?v=uppercase-3" defer></script>
 {% endblock %}

@@ -33,15 +33,15 @@ function setup({saved=true, outcome=saved?'passed':'pending', testDate=saved?'No
 test('saved results start locked; explicit unlock and save relock without dropping disabled-field values',async()=>{
   const state=setup();
   assert.equal(state.fields.disabled,true);assert.equal(state.save.disabled,true);assert.equal(state.save.hidden,true);
-  assert.equal(state.icon.className,'ion-locked');
+  assert.equal(state.icon.className,'site-lock-icon');
   state.lock.click();
-  assert.equal(state.fields.disabled,false);assert.equal(state.icon.className,'ion-unlocked');assert.equal(state.save.hidden,false);
+  assert.equal(state.fields.disabled,false);assert.equal(state.icon.className,'site-lock-icon is-unlocked');assert.equal(state.save.hidden,false);
   state.date.value='';state.select('passed');assert.equal(state.save.disabled,true);
   state.date.value='Nov 29, 2026';state.form.dataset.dirty='true';
   await state.submit();
   assert.deepEqual(state.calls,[{outcome:'passed',test_date:'Nov 29, 2026'}]);
   assert.equal(state.options.filter(o=>o.checked).length,1);
-  assert.equal(state.fields.disabled,true);assert.equal(state.icon.className,'ion-locked');assert.equal(state.save.hidden,true);
+  assert.equal(state.fields.disabled,true);assert.equal(state.icon.className,'site-lock-icon');assert.equal(state.save.hidden,true);
   assert.equal(state.lock.disabled,false);assert.equal(state.form.dataset.dirty,undefined);
   assert.equal(state.retention.textContent,'Nov 30, 2029');
   assert.equal(state.feedback.textContent,'Saved.');

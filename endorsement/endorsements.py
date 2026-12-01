@@ -150,6 +150,8 @@ class EndorsementForm(forms.Form):
                 if not isinstance(field.widget, (forms.Select, forms.CheckboxInput)):
                     field.widget.attrs['placeholder'] = field.label
                 field.widget.attrs['class'] = 'form-check-input' if isinstance(field.widget, forms.CheckboxInput) else 'form-select' if isinstance(field.widget, forms.Select) else 'form-control'
+        for name in ('pilot_certificate', 'instructor_certificate'):
+            self.fields[name].widget.attrs.update(autocapitalize='characters', spellcheck='false')
         for field in self.fields.values():
             if isinstance(field, forms.DateField) and not isinstance(field, MonthEndDateField):
                 field.widget.is_endorsement_date = True
@@ -157,7 +159,10 @@ class EndorsementForm(forms.Form):
         self.fields['completed_date'].widget.attrs.update(required=True, placeholder='Select Date', **{'data-date-not-future':'true'})
         self.fields['instructor_end_date'].widget.attrs['placeholder'] = 'Month/Year'
         if self.initial.get('supersedes') or self.data.get('supersedes'):
-            self.fields['correction_reason'].widget.attrs['required'] = True
+            if (self.data.get('kind') or self.initial.get('kind')) == 'LES':
+                self.fields['correction_reason'].label = 'Changes (Optional)'
+            else:
+                self.fields['correction_reason'].widget.attrs['required'] = True
         if not self.is_bound:
             import uuid
             self.initial.update(submission_id=uuid.uuid4(), stroke_aspect_ratio=3)
@@ -213,6 +218,9 @@ class EndorsementForm(forms.Form):
 
     def clean(self):
         data = super().clean()
+        for name in ('pilot_certificate', 'instructor_certificate'):
+            if data.get(name):
+                data[name] = data[name].upper()
         if data.get('issuing_instructor') and (not self.user or
                 data.get('instructor_email', '').casefold() != self.user.email.casefold()):
             self.add_error('instructor_email', 'Use your account email when you are the issuing instructor.')
@@ -323,7 +331,7 @@ class EndorsementForm(forms.Form):
                 self.add_error('instructor_email', 'Use the original instructor email for a correction.')
             elif Endorsement.objects.filter(supersedes=self.original).exists():
                 self.add_error('supersedes', 'This endorsement already has a correction.')
-            if not data.get('correction_reason'):
+            if data.get('kind') != 'LES' and not data.get('correction_reason'):
                 self.add_error('correction_reason', 'Describe the correction.')
         elif data.get('correction_reason'):
             self.add_error('correction_reason', 'Choose the endorsement being corrected.')
@@ -406,7 +414,7 @@ def _sign_endorsement(user, flight, form, *, invitation=None, signing_actor=None
     if flight is not None and flight.user_id != user.pk:
         raise ValidationError('Flight does not belong to this account.')
     index = flight.pk if flight else None
-    payload = {'flight_reference': str(flight.pk) if flight else None, 'document': form.document(), 'body': form.cleaned_data['expected_body'],
+    payload = {'flight_reference': str(flight.logbook_number) if flight else None, 'document': form.document(), 'body': form.cleaned_data['expected_body'],
                'strokes': form.cleaned_data['strokes'], 'aspect_ratio': form.cleaned_data['stroke_aspect_ratio'],
                'flight_index': index, 'signed_at': form.cleaned_data['signed_at'].isoformat()}
     fingerprint = digest(payload)
@@ -458,7 +466,7 @@ def _sign_endorsement(user, flight, form, *, invitation=None, signing_actor=None
         if Endorsement.objects.filter(supersedes=original).exists():
             raise ValidationError('This endorsement already has a correction.')
         from .custody import invalidate_signed_record
-        invalidate_signed_record(user, original, form.cleaned_data['correction_reason'])
+        invalidate_signed_record(user, original, form.cleaned_data['correction_reason'] or 'Replaced by a newly signed lesson version.')
     endorsement = Endorsement.objects.create(user=user, flight=flight, flight_index=index, supersedes=original,
         issuing_instructor=bool(form.cleaned_data.get('issuing_instructor')),
         submission_id=form.cleaned_data['submission_id'], kind=payload['document']['kind'], completed_date=form.cleaned_data['completed_date'],

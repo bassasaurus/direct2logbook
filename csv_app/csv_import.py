@@ -141,7 +141,9 @@ def confirm_csv_import(request, batch_id, expected_task_id=None):
         if expected_task_id is not None:
             raise OverlapReviewRequired('Your logbook changed after review. No entries were imported. Upload the file again to review possible duplicates.') from None
         raise
-    count = csv_import(request, batch.content)
+    from flights.local_dates import flight_date_timezone, current_zone
+    with flight_date_timezone(batch.source_metadata.get('validation_timezone', current_zone())):
+        count = csv_import(request, batch.content)
     batch.row_count = count
     batch.completed = True
     batch.completed_at = timezone.now()

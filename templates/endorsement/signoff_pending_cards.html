@@ -4,6 +4,7 @@
 {% for invitation in pending_invitations %}
 <div class="card mb-3" data-signoff-card="{{ invitation.pk }}"><div class="card-body">
 <h6 class="mb-2">{{ invitation.endorsement_title }}</h6>
+{% if invitation.flight_id %}<p class="small text-muted mb-2"><a href="{% url 'flight_detail' invitation.flight_id %}">Flight {{ invitation.flight.logbook_number }}</a> · {{ invitation.flight.date|date:'M j, Y' }}</p>{% endif %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
 <span data-signoff-status role="status" aria-live="polite">Awaiting Instructor Signature · {% if invitation.account_signing %}Created{% else %}Sent{% endif %} {{ invitation.created_at|date:'M j, Y' }}</span>
 <a data-signoff-open hidden>View Signed Endorsement</a>

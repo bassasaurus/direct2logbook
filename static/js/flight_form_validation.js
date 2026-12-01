@@ -1,8 +1,14 @@
 (function (root) {
   'use strict';
-  function flightEntryErrors(values, simulatorErrors) {
+  function flightEntryErrors(values, simulatorErrors, now = new Date()) {
     values = Object.assign({}, values);
     const errors = {};
+    if (values.date) {
+      const text = String(values.date).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$2/$3/$1');
+      const entered = new Date(text);
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (Number.isFinite(entered.getTime()) && entered > today) errors.date = 'Flight date cannot be in the future.';
+    }
     ['landings_day', 'landings_night', 'night_full_stop_count'].forEach(function (name) {
       if (values[name] === '' || values[name] == null) return;
       const count = Number(values[name]);

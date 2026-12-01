@@ -29,9 +29,10 @@ def preview_response(user, data, flight=None):
     valid = form.is_valid()
     from .draft_preview import draft_preview
     draft = draft_preview(form)
+    from .templatetags.endorsement_display import training_body
     return {'valid':valid, 'errors':form.errors.get_json_data(),
             'body':form.cleaned_data['expected_body'] if valid else '',
-            'preview_body':form.cleaned_data['expected_body'] if valid else draft['body'],
+            'preview_body':training_body(form.cleaned_data['expected_body'] if valid else draft['body'], form.data.get('kind') or form.initial.get('kind')),
             'preview_credentials':draft['credentials'],
             'authorization_preview':form.authorization_preview(),
             'document':form.document() if valid else None}, form

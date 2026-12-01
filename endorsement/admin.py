@@ -10,7 +10,7 @@ from .models import EndorsementLifecycle, EndorsementRescissionChallenge, Endors
 
 @admin.register(Endorsement)
 class EndorsementAdmin(ReadOnlyRecordAdmin):
-    list_display = ('id', 'user', 'kind', 'completed_date', 'issuing_instructor', 'flight_index', 'created_at')
+    list_display = ('id', 'lesson_number', 'flight_number', 'user', 'kind', 'completed_date', 'issuing_instructor', 'flight_index', 'created_at')
     list_filter = ('kind', 'completed_date', 'issuing_instructor')
     search_fields = ('user__username', 'user__email', 'fingerprint')
 

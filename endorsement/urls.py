@@ -4,7 +4,7 @@ from .endorsement_views import instructor_solo_rescission, instructor_solo_resci
 
 from .endorsement_views import endorsement_list, create_endorsement, endorsement_detail, download_endorsement, resend_endorsement, endorsement_audit, revoke_invitation, sign_invitation, preview_endorsement, resend_signing_invitation, invalidate_endorsement, invitation_status, endorsement_status
 
-from .endorsement_views import instructor_test_result, sign_here
+from .endorsement_views import instructor_test_result, sign_here, correct_lesson_flight
 
 urlpatterns = [
     path('training/invitations/<int:pk>/sign/', sign_here, name='endorsement_sign_here'),
@@ -23,6 +23,7 @@ urlpatterns = [
     path('training/invitations/<int:edit_invitation_id>/edit/', create_endorsement, name='endorsement_invitation_edit'),
     path('training/invitations/<int:pk>/cancel/', revoke_invitation, name='endorsement_invitation_cancel'),
     path('endorsements/<int:pk>/audit/', endorsement_audit, name='endorsement_audit'),
+    path('training/lessons/<int:pk>/correct-flight/', correct_lesson_flight, name='lesson_correct_flight'),
     path('training/', endorsement_list, name='training'),
     path('training/endorsements/add/', create_endorsement, name='endorsement_new'),
     path('endorsements/', endorsement_list, name='endorsement_list'),

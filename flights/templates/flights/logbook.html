@@ -29,9 +29,9 @@
                 {% if flight.has_errors %}
                 text-danger logbook-row-error{% endif %}">
                 <td class="ps-2 pe-4 text-start">
-                  <div class="small text-muted" aria-label="Flight Index {{ flight.pk }}">{{ flight.pk }}{% if flight.has_signed_lesson %}{% include 'endorsement/lesson_lock.html' %}{% endif %}</div>
+                  <div class="small text-muted d-flex align-items-center" aria-label="Flight Index {{ flight.logbook_number }}">{{ flight.logbook_number }}{% if flight.has_signed_lesson %}{% include 'endorsement/lesson_lock.html' %}{% endif %}</div>
                   <a class="logbook-detail-link" href="{% url 'flight_detail' flight.pk %}">{{flight.date|date:"M j, Y"}}</a>
-                  {% if flight.has_errors %}
+                  {% if flight.has_errors and not flight.has_signed_lesson %}
                     <a href="{% url 'flight_update' flight.pk %}" class="btn btn-sm btn-outline-danger">Update</a>
                   {% endif %}
                 </td>

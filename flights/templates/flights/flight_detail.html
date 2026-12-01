@@ -14,15 +14,14 @@
       <a href="{% url 'flight_detail' next_flight.pk %}" class="text-primary d-inline-flex align-items-center gap-1">
         Next<span class="material-icons fs-6" aria-hidden="true">chevron_right</span>
       </a>
-      <a class="ms-auto" href="{% url 'endorsement_create' flight.pk %}">Add Lesson Details</a>
+      <span class="ms-auto" data-flight-lesson-action>{% if signed_lesson %}<a href="{% url 'endorsement_detail' signed_lesson.pk %}">View Lesson Details</a>{% else %}<a href="{% url 'endorsement_create' flight.pk %}">Add Lesson Details</a>{% endif %}</span>
     </div>
   </div>
 </div>
 <hr>
 <div class="row">
   <div class="col-12">
-    <div class="small text-muted">Flight Index {{ flight.pk }}{% if signed_lesson %}{% include 'endorsement/lesson_lock.html' %}{% endif %}</div>
-    {% if signed_lesson %}<p class="small mb-2"><a href="{% url 'endorsement_detail' signed_lesson.pk %}">Signed Lesson Details</a> · Editing this flight invalidates the signature.</p>{% endif %}
+    <div class="small text-muted d-flex align-items-center" data-flight-index>Flight Index {{ flight.logbook_number }}{% if signed_lesson %}{% include 'endorsement/lesson_lock.html' %}{% endif %}</div>
     <h4>{{ flight.date|date:"M j, Y"}} {{ flight.aircraft_type }} | {% if flight.simulator %}{{ flight.device_type|default:"Sim" }} {{ flight.device_id }}{% else %}{{ flight.registration }}{% endif %} | {{ flight.duration }}</h4>
     {% if not flight.simulator %}<p>Operating Rule: {% if flight.operating_rule %}{{ flight.get_operating_rule_display }}{% elif flight.legacy_operating_rules %}Historical: {% for rule in flight.legacy_operating_rules %}Part {{ rule }}{% if not forloop.last %} / {% endif %}{% endfor %}{% else %}Not Recorded{% endif %}</p>{% endif %}
     {% if flight.simulator %}<p>Aircraft Represented: {{ flight.aircraft_type }} · Simulator time (excluded from aircraft flight totals){% if flight.training_program %} · {{ flight.get_training_program_display }}{% endif %}</p>{% endif %}
@@ -65,12 +64,24 @@
 </div>
 
 
-<section class="card mt-3"><div class="card-body"><h5>Lesson Details</h5>
-{% include 'endorsement/signoff_pending_cards.html' %}
-<div data-signoff-records>
-{% for item in flight.endorsements.all %}<p class="mb-1"><a href="{% url 'endorsement_detail' item.pk %}">{{ item.get_kind_display }} — {{ item.completed_date|date:'M j, Y' }}</a>{% if item.invalidation %}<span class="text-danger"> · Invalidated</span>{% endif %}{% if item.replacement %}<span class="text-muted"> · Replaced</span>{% endif %}</p>{% empty %}<p class="text-muted mb-0">No endorsements recorded.</p>{% endfor %}
+{% include 'endorsement/signoff_pending_cards.html' with records_target='#flight-lesson-records' %}
+<div id="flight-lesson-records" data-signoff-records>
+{% if lesson_history %}
+<details class="card lesson-history mt-3">
+  <summary class="card-body py-2 d-flex align-items-center justify-content-between">
+    <span>Lesson History <span class="small text-muted">({{ lesson_history|length }})</span></span>
+    <span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span>
+  </summary>
+  <div class="card-body pt-0">
+  {% for item in lesson_history %}
+    <p class="mb-1"><a href="{% url 'endorsement_detail' item.pk %}">Lesson {{ item.lesson_number }} · {{ item.completed_date|date:'M j, Y' }}</a><span class="small text-muted"> · Previous Version</span></p>
+  {% endfor %}
+  </div>
+</details>
+{% endif %}
 </div>
-</div></section>
 {% include 'tablefixer.html' %}
+<script src="{% static 'js/invitation_resend.js' %}?v=lesson-resend-4" defer></script>
+<script src="{% static 'js/signoff_updates.js' %}?v=lesson-history-10" defer></script>
 
 {% endblock %}
