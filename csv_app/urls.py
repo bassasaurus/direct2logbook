@@ -1,6 +1,21 @@
 from django.urls import path
 
-from csv_app.views import *
+from csv_app.views import (
+    csv_download_view,
+    csv_template_view,
+    csv_inspect_view,
+    csv_workbook_view,
+    csv_rows_view,
+    csv_records_view,
+    csv_create_record_view,
+    csv_mapping_view,
+    csv_overlaps_view,
+    csv_preview_view,
+    csv_date_order_view,
+    csv_upload_view,
+    csv_import_status,
+    csv_aircraft_lookup_view,
+)
 
 urlpatterns = [
     path('csv/inspect/<uuid:batch_id>/worksheet/', csv_workbook_view, name='csv_workbook'),
