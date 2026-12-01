@@ -1,3 +1,4 @@
+from flights.instrument_categories import INSTRUMENT_CATEGORY_CHOICES
 from django.db import models
 from django.contrib.auth.models import User, Group
 from django.utils import timezone
@@ -143,7 +144,7 @@ class Reminder(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     title = models.CharField(max_length=80)
     kind = models.CharField(max_length=24, choices=Kind.choices)
-    ipc_category = models.CharField(max_length=1, choices=(('A', 'Airplane'), ('R', 'Helicopter')), blank=True, default='')
+    ipc_category = models.CharField(max_length=2, choices=INSTRUMENT_CATEGORY_CHOICES, blank=True, default='')
     ipc_completed_date = models.DateField(blank=True, null=True)
     instructor_period_start = models.DateField(blank=True, null=True)
     last_qualifying_date = models.DateField(blank=True, null=True)

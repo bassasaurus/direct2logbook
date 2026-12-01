@@ -23,7 +23,7 @@ class RecordValidationParityTests(APITestCase):
         cls.flight = Flight.objects.create(
             user=cls.user, aircraft_type=cls.aircraft, registration=cls.tailnumber,
             date=date(2026, 1, 1), duration='1.0', route='KJFK',
-            simulator=True, cross_country=True,
+            simulator=True, cross_country=False, legacy_device_metadata=True,
         )
         MapData.objects.create(icao='KJFK', iata='JFK', name='John F Kennedy', country='United States')
 
@@ -50,6 +50,45 @@ class RecordValidationParityTests(APITestCase):
                 self.assertEqual(response.status_code, 400, response.data)
                 self.assertIn(field, response.data)
 
+    def test_cfi_alone_is_a_valid_role_in_form_and_api(self):
+        form = FlightForm(data={**self.web_flight_data, 'instructor': True}, user=self.user)
+        self.assertTrue(form.is_valid(), form.errors)
+        response = self.client.post('/api/flights/',
+            {**self.api_flight_data, 'instructor': True}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        flight = Flight.objects.get(pk=response.data['id'])
+        self.assertTrue(flight.instructor)
+        self.assertFalse(flight.pilot_in_command)
+        self.assertFalse(flight.second_in_command)
+
+    def test_api_rejects_clearing_last_role_but_accepts_switch_to_cfi(self):
+        response = self.client.post('/api/flights/',
+            {**self.api_flight_data, 'pilot_in_command': True}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        url = f"/api/flights/{response.data['id']}/"
+        response = self.client.patch(url, {'pilot_in_command': False}, format='json')
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn('pilot_in_command', response.data)
+        response = self.client.patch(url,
+            {'pilot_in_command': False, 'instructor': True}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        response = self.client.patch(url, {'instructor': False}, format='json')
+        self.assertEqual(response.status_code, 400, response.data)
+
+    def test_imported_pic_sic_combination_survives_unrelated_edits(self):
+        # Imported combinations remain reviewable; do not add a global ban.
+        response = self.client.post('/api/flights/',
+            {**self.api_flight_data, 'pilot_in_command': True, 'second_in_command': True}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        flight = Flight.objects.get(pk=response.data['id'])
+        form = FlightForm(data={**self.web_flight_data, 'pilot_in_command': True,
+            'second_in_command': True, 'remarks': 'Reviewed imported entry'}, instance=flight, user=self.user)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        flight.refresh_from_db()
+        self.assertTrue(flight.pilot_in_command)
+        self.assertTrue(flight.second_in_command)
+
     def test_night_time_and_night_landings_do_not_block_each_other(self):
         for values in ({'landings_night': 1}, {'night': 0.5}):
             with self.subTest(values=values):
@@ -64,7 +103,7 @@ class RecordValidationParityTests(APITestCase):
 
     def test_legacy_flight_allows_unrelated_edits_but_checks_landing_changes(self):
         form = FlightForm(
-            data={**self.web_flight_data, 'simulator': True, 'cross_country': True, 'remarks': 'Edited',
+            data={**self.web_flight_data, 'simulator': True, 'cross_country': False, 'remarks': 'Edited',
                   'device_type': 'FFS', 'device_id': 'LEGACY-SIM'},
             instance=self.flight, user=self.user,
         )
@@ -78,7 +117,7 @@ class RecordValidationParityTests(APITestCase):
         self.assertIn('landings_day', response.data)
         self.flight.refresh_from_db()
         self.assertEqual(self.flight.landings_day, 1)
-        self.assertTrue(self.flight.cross_country)
+        self.assertFalse(self.flight.cross_country)
 
     def test_new_aircraft_requires_classification_engine_and_weight(self):
         response = self.client.post('/api/aircraft/', {'aircraft_type': 'H125'}, format='json')

@@ -4,8 +4,7 @@ from decimal import Decimal
 from django.db.models import Q
 
 
-ERROR_FIELDS = ('map_error', 'duplicate_error', 'aircraft_type_error',
-                'registration_error', 'crew_error')
+ERROR_FIELDS = ('map_error', 'duplicate_error')
 
 
 def flight_error_filter():

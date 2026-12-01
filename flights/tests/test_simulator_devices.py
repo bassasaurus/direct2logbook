@@ -34,6 +34,11 @@ class SimulatorDeviceTests(TestCase):
                       registration=self.tail, route='IAH-LAX', duration=Decimal('2.0'),
                       pilot_in_command=True)
         values.update(kwargs)
+        if values.get('simulator'):
+            if values.get('device_type'):
+                values['registration'] = None
+            else:
+                values['legacy_device_metadata'] = True  # Historical unclassified fixture.
         return Flight.objects.create(**values)
 
     def payload(self, **kwargs):
@@ -100,7 +105,7 @@ class SimulatorDeviceTests(TestCase):
         self.assertEqual(Total.objects.get(user=self.user, total='All').simulator, 0)
 
     def test_simulator_only_aircraft_retains_stat_with_zero_flight_time(self):
-        self.flight(simulator=True, device_type='ATD', device_id='A1', registration=None, route='')
+        self.flight(simulator=True, device_type='ATD', atd_type='AATD', device_id='A1', registration=None, route='')
         stat = Stat.objects.get(user=self.user, aircraft_type='B737')
         self.assertEqual(stat.total_time, 0)
         self.assertEqual(stat.simulator, Decimal('2.0'))
@@ -129,7 +134,7 @@ class SimulatorDeviceTests(TestCase):
         self.assertEqual(result.registration, self.tail)
         self.assertEqual(result.device_type, '')
         baseline = flight_revision(result)
-        Flight.objects.filter(pk=result.pk).update(device_id='NEW')
+        Flight.objects.filter(pk=result.pk).update(device_type='FFS', device_id='NEW', registration=None, legacy_device_metadata=False)
         result.refresh_from_db()
         self.assertNotEqual(flight_revision(result), baseline)
         self.assertEqual(len(before), 64)

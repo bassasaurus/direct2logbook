@@ -452,7 +452,7 @@ class NativeAdapterWizardTests(TestCase):
         response=self.map(batch,table)
         # Ambiguous required roles cannot be silently ignored.
         self.assertTrue(response.context['row_choice'])
-        self.assertContains(response, 'Select PIC, SIC, Solo, or Dual')
+        self.assertContains(response, 'Select PIC, SIC, Solo, Dual Received, or CFI')
 
     def test_two_digit_years_need_confirmation_before_expansion(self):
         batch,table,_=self.upload(source(MFB,[['11/20/20','N12345','C172','1.5','1.5','0','1.5','0','1','0','0','IAH-CLL','']]))

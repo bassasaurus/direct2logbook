@@ -26,6 +26,7 @@ class PassengerCurrencyTests(TestCase):
     def flight(self, *, days=0, aircraft=None, **values):
         aircraft = aircraft or self.aircraft
         tail = self.tail if aircraft.pk == self.aircraft.pk else TailNumber.objects.create(user=self.user, aircraft=aircraft, registration=f'N{aircraft.pk}X', is_91=True)
+        if values.get('simulator'): values['legacy_device_metadata'] = True
         return Flight.objects.bulk_create([Flight(user=self.user, aircraft_type=aircraft, registration=tail,
             date=self.today-timedelta(days=days), route='IAH-IAH', duration='1.0', **values)])[0]
 

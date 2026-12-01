@@ -5,6 +5,7 @@
   var data = JSON.parse(dataNode.textContent);
   var layers = Object.create(null);
   var routeLabels = Object.create(null);
+  var labelLegs = Object.create(null);
   var activeLabels = null;
   var mapHover = null;
   var routeIds = Object.keys(data.routes);
@@ -104,9 +105,11 @@
       options.interactive = !singleRoute;
       var legs = [];
       var labels = [];
+      labelLegs[id] = [];
       for (var i = 1; i < points.length; i += 1) {
         var line = L.geodesic([[points[i - 1], points[i]]], options);
         legs.push(line);
+        labelLegs[id].push({line: line, start: points[i - 1], end: points[i]});
         labels.push(legLabel(line, points[i - 1], points[i]));
       }
       layer = L.featureGroup(legs);
@@ -159,5 +162,18 @@
     link.addEventListener('focus', function () { focused = id; updateHighlight(); });
     link.addEventListener('blur', function () { focused = null; updateHighlight(); });
   });
+  if (typeof setupDistanceUnits === 'function') {
+    setupDistanceUnits(document.getElementById('distance-unit-form'), function () {
+      if (activeLabels) mymap.removeLayer(activeLabels);
+      activeLabels = null;
+      Object.keys(labelLegs).forEach(function (id) {
+        routeLabels[id] = L.layerGroup(labelLegs[id].map(function (leg) {
+          return legLabel(leg.line, leg.start, leg.end);
+        }));
+      });
+      if (singleRoute) showLabels(routeIds[0]);
+      updateHighlight();
+    });
+  }
   updateMileage(null);
 }());

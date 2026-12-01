@@ -25,7 +25,7 @@
   <!-- google icons -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
   <!-- custom css -->
-  <link rel="stylesheet" type="text/css" href="{% static 'css/custom.css' %}?v=aircraft-tailnumber-columns-8" />
+  <link rel="stylesheet" type="text/css" href="{% static 'css/custom.css' %}?v=iacra-bullseye-9" />
   <!-- animate.css -->
   <link rel="stylesheet" type="text/css" href="{% static 'css/animate.css' %}" />
   <!-- sweetalert2 -->
@@ -37,7 +37,7 @@
   <script type="text/javascript" src="https://unpkg.com/ionicons@4.4.8/dist/ionicons.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/signature_pad@5.0.4/dist/signature_pad.umd.min.js"></script>
 
-  <link rel="stylesheet" href="{% static 'css/appearance.css' %}?v=20261127-index-2">
+  <link rel="stylesheet" href="{% static 'css/appearance.css' %}?v=20261130-table-surface-3">
 </head>
 
 <body class="app-layout">
@@ -68,7 +68,7 @@
   {% include 'blocks/navbar.html' %}
   <div class="app-main" style="margin-top:130px;">
     <div class="row mx-0 justify-content-center align-items-center">
-      <div class="{% block account_container_class %}col-6{% endblock %}">
+      <div class="{% block account_container_class %}col-12 col-lg-6{% endblock %}">
         {% block account_content %}
         {% endblock %}
       </div>
@@ -87,7 +87,7 @@
   <script src="{% static 'js/form_feedback.js' %}?v=create-delete-fade" defer></script>
   <script src="{% static 'js/form_validity.js' %}?v=settings-save-state-3" defer></script>
   <script src="{% static 'js/title_case.js' %}?v=1" data-rules="{% static 'js/title_case_rules.json' %}" defer></script>
-  <script src="{% static 'js/table_interactions.js' %}?v=5" defer></script>
+  <script src="{% static 'js/table_interactions.js' %}?v=6" defer></script>
 </body>
 
 </html>

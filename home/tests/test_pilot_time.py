@@ -29,7 +29,7 @@ class ExpandedPilotTimeTests(TestCase):
 
     def flight(self, name, **kwargs):
         return Flight.objects.bulk_create([Flight(user=self.user, aircraft_type=self.aircraft[name],
-            registration=self.tails[name], date=date(2026, 11, 24), route='SEA-PDX', duration='1.2',
+            registration=None if kwargs.get('simulator') else self.tails[name], date=date(2026, 11, 24), route='SEA-PDX', duration='1.2',
             **kwargs)])[0]
 
     def test_every_category_populates_hours_role_night_and_xc_without_simulator_time(self):
@@ -135,7 +135,7 @@ class ExpandedPilotTimeTests(TestCase):
         aircraft = Aircraft.objects.create(user=self.other, aircraft_type='SECRET', aircraft_category='GL')
         tail = TailNumber.objects.create(user=self.other, aircraft=aircraft, registration='NSECRET')
         Flight.objects.bulk_create([Flight(user=self.other, aircraft_type=aircraft, registration=tail,
-            date=date.today(), route='SEA-PDX', duration='90.0', launch_method='AEROTOW')])
+            date=date.today(), route='SEA-PDX', duration='50.0', launch_method='AEROTOW')])
         self.flight('GL1', launch_method='GROUND')
         before = list(Flight.objects.order_by('pk').values())
         with CaptureQueriesContext(connection) as queries:

@@ -47,8 +47,8 @@ class CSVSummaryBatchTests(TestCase):
         for flight in Flight.objects.filter(user=self.user):
             self.assertTrue(flight.route_data)
             self.assertTrue(flight.app_markers)
-            self.assertFalse(flight.aircraft_type_error)
-            self.assertFalse(flight.registration_error)
+            self.assertEqual(flight.registration.aircraft_id, flight.aircraft_type_id)
+            self.assertEqual(flight.aircraft_type.user_id, flight.user_id)
             self.assertEqual(flight.approach_set.get().number, 2)
 
     def test_summary_write_count_does_not_grow_with_import_rows(self):

@@ -38,6 +38,7 @@ class FlightOperatingRuleTests(TestCase):
                           route='IAH-MEM', duration=Decimal('2.0'), pilot_in_command=True)
 
     def flight(self, **extra):
+        if extra.get('simulator'): extra['legacy_device_metadata'] = True
         return Flight.objects.create(user=self.user, **{**self.attrs, **extra})
 
     def payload(self, **extra):
@@ -75,6 +76,18 @@ class FlightOperatingRuleTests(TestCase):
             self.assertIn('operating_rule', response.data)
         self.assertFalse(Flight.objects.filter(user=self.user).exists())
 
+    def test_legacy_snapshot_cannot_allow_invalid_explicit_rule(self):
+        flight = self.flight()
+        Flight.objects.filter(pk=flight.pk).update(operating_rule='', legacy_operating_rules=[])
+        flight.refresh_from_db()
+        for code in ('92', '91/135'):
+            response = self.api.patch(f'/api/flights/{flight.pk}/', {'operating_rule':code}, format='json')
+            self.assertEqual(response.status_code, 400, response.data)
+            self.assertIn('operating_rule', response.data)
+        response = self.api.patch(f'/api/flights/{flight.pk}/', {'remarks':'Historical update'}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['operating_rule'], '')
+
     def test_api_omitted_update_keeps_recorded_rule(self):
         flight = self.flight(operating_rule='137')
         response = self.api.patch(f'/api/flights/{flight.pk}/', {'remarks':'Updated'}, format='json')
@@ -100,7 +113,7 @@ class FlightOperatingRuleTests(TestCase):
         self.assertEqual(Regs.objects.get(user=self.user, reg_type='121').pilot_in_command, 0)
 
     def test_bulk_writes_apply_account_default_and_clear_sim_rule(self):
-        rows = [Flight(user=self.user, **self.attrs), Flight(user=self.user, **self.attrs, simulator=True)]
+        rows = [Flight(user=self.user, **self.attrs), Flight(user=self.user, **self.attrs, simulator=True, legacy_device_metadata=True)]
         Flight.objects.bulk_create(rows)
         self.assertEqual([row.operating_rule for row in Flight.objects.filter(pk__in=[r.pk for r in rows]).order_by('pk')], ['121',''])
 

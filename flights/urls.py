@@ -27,12 +27,12 @@ urlpatterns = [
          name='tailnumber-autocomplete'),
 
     # Archive views
-    path('by_date/', FlightArchive.as_view(), name='flight_by_date'),
-    path('by_date/<int:year>/',
+    path('routes/', FlightArchive.as_view(), name='flight_routes'),
+    path('routes/<int:year>/',
          FlightArchiveYear.as_view(), name='flight_by_year'),
-    path('by_date/<int:year>/<str:month>/',
+    path('routes/<int:year>/<str:month>/',
          FlightArchiveMonth.as_view(), name='flight_by_month'),
-    path('by_date/<int:year>/<str:month>/<int:day>/',
+    path('routes/<int:year>/<str:month>/<int:day>/',
          FlightArchiveDay.as_view(), name='flight_by_day'),
 
 

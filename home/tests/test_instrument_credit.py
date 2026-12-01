@@ -38,11 +38,19 @@ class InstrumentDeviceCreditTests(TestCase):
         self.assertEqual(result['device_credit'], Decimal('20.0'))
 
     def test_logged_time_is_not_credited_without_approved_instruction_confirmation(self):
-        self.session('FFS', 4, instrument_credit_eligible=False)
-        self.session('AATD', 3, dual=False)
-        self.session('BATD', 2, device_id='')
-        self.session('', 5)
-        result = instrument_airplane_device_credit(self.user)
+        # Defensive reads are exercised without inserting records the DB now rejects.
+        def row(kind, hours, **changes):
+            return dict(device_type='ATD' if kind in ('BATD','AATD') else kind,
+                atd_type=kind if kind in ('BATD','AATD') else '', device_id='Trainer42',
+                instrument_credit_eligible=True, dual=True, duration=Decimal(hours),
+                simulated_instrument=Decimal(hours), **changes)
+        rows = [row('FFS',4),row('AATD',3),row('BATD',2),row('',5)]
+        rows[0]['instrument_credit_eligible']=False
+        rows[1]['dual']=False
+        rows[2]['device_id']=''
+        with patch('home.instrument_credit.Flight.objects.filter') as sessions:
+            sessions.return_value.values.return_value = rows
+            result = instrument_airplane_device_credit(self.user)
         self.assertEqual(result['device_credit'], Decimal('0.0'))
         self.assertEqual(result['unclassified_instrument'], Decimal('5.0'))
         self.assertEqual(result['rows'][0]['logged'], Decimal('4.0'))
@@ -70,8 +78,12 @@ class InstrumentDeviceCreditTests(TestCase):
         self.assertEqual(response.data['instrument_device_credit'], instrument_airplane_device_credit(self.user))
 
     def test_credit_never_exceeds_logged_duration_even_for_malformed_legacy_values(self):
-        self.session('FFS', 2, simulated_instrument=Decimal('8.0'))
-        self.assertEqual(instrument_airplane_device_credit(self.user)['device_credit'], Decimal('2.0'))
+        # Exercise defensive calculation without inserting a now-forbidden row.
+        with patch('home.instrument_credit.Flight.objects.filter') as sessions:
+            sessions.return_value.values.return_value = [dict(device_type='FFS', atd_type='',
+                device_id='Trainer42', instrument_credit_eligible=True, dual=True,
+                duration=Decimal('2.0'), simulated_instrument=Decimal('8.0'))]
+            self.assertEqual(instrument_airplane_device_credit(self.user)['device_credit'], Decimal('2.0'))
 
     def test_api_rejects_credit_claim_without_subtype_or_instrument_instruction(self):
         from api.serializers import FlightSerializer

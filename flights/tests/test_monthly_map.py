@@ -61,10 +61,10 @@ class MonthlyMapOwnershipTests(TestCase):
     def test_simulators_are_excluded_from_every_route_archive(self):
         real = self.flight(self.user, date(2025, 1, 15))
         sim = self.flight(self.user, date(2025, 1, 15))
-        Flight.objects.filter(pk=sim.pk).update(simulator=True, operating_rule='')
+        Flight.objects.filter(pk=sim.pk).update(simulator=True, operating_rule='', legacy_device_metadata=True)
         sim_only = self.flight(self.user, date(2024, 2, 10))
-        Flight.objects.filter(pk=sim_only.pk).update(simulator=True, operating_rule='')
-        for url in [reverse('flight_by_date'), reverse('flight_by_year', args=[2025]),
+        Flight.objects.filter(pk=sim_only.pk).update(simulator=True, operating_rule='', legacy_device_metadata=True)
+        for url in [reverse('flight_routes'), reverse('flight_by_year', args=[2025]),
                     reverse('flight_by_month', args=[2025, 'jan']),
                     reverse('flight_by_day', args=[2025, 'jan', 15])]:
             with self.subTest(url=url):
@@ -84,7 +84,7 @@ class MonthlyMapOwnershipTests(TestCase):
         unresolved = self.flight(self.user, date(2025, 1, 15))
         unresolved.route = 'UNKNOWN-KBBB'
         unresolved.save()
-        for url, count in [(reverse('flight_by_date'), 4),
+        for url, count in [(reverse('flight_routes'), 4),
                            (reverse('flight_by_year', args=[2025]), 3),
                            (reverse('flight_by_month', args=[2025, 'jan']), 2),
                            (reverse('flight_by_day', args=[2025, 'jan', 15]), 1)]:
@@ -130,7 +130,7 @@ class MonthlyMapOwnershipTests(TestCase):
         current = self.flight(self.user, date(2025, 1, 15))
         older = self.flight(self.user, date(2024, 2, 15))
         self.flight(self.other, date(2025, 1, 15))
-        response = self.client.get(reverse('flight_by_date'))
+        response = self.client.get(reverse('flight_routes'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['flight_map']['groups'], {
             '2025': [str(current.pk)], '2024': [str(older.pk)],

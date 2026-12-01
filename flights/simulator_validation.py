@@ -17,7 +17,7 @@ def validate_simulator_entry(values, *, require_device=True, aircraft_category=N
     if credit and aircraft_category != 'A':
         return {'instrument_credit_eligible': 'Airplane device required.'}
     if credit and not values.get('dual'):
-        return {'dual': 'Dual required.'}
+        return {'dual': 'Dual Received required.'}
     duration = values.get('duration') or 0
     instrument = values.get('simulated_instrument') or 0
     if duration <= 0:

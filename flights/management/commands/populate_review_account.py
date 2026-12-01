@@ -98,8 +98,8 @@ class Command(BaseCommand):
             sensitive = {
                 "user", "aircraft_type", "registration", "remarks",
                 "route_airport_choices", "route_data", "map_error",
-                "duplicate_error", "aircraft_type_error", "registration_error",
-                "crew_error", "app_markers", "app_polylines",
+                "duplicate_error",
+                "app_markers", "app_polylines",
             }
             for index, original in enumerate(reversed(source_flights), 1):
                 data = copy_fields(original, sensitive)
@@ -112,9 +112,6 @@ class Command(BaseCommand):
                     route_data=None,
                     map_error=None,
                     duplicate_error=None,
-                    aircraft_type_error=None,
-                    registration_error=None,
-                    crew_error=None,
                     app_markers=[],
                     app_polylines=[],
                 )

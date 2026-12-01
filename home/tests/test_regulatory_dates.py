@@ -26,7 +26,8 @@ class RegulatoryDateTests(TestCase):
     def approaches(self, completed, number, hold=True):
         flight = Flight.objects.create(user=self.user, aircraft_type=self.aircraft, registration=self.tail,
                                       date=completed, route='IAH-DEN', duration=1, instrument='0.2', hold=hold)
-        Approach.objects.create(flight_object=flight, approach_type='ILS', number=number)
+        if number:
+            Approach.objects.create(flight_object=flight, approach_type='ILS', number=number)
 
     def test_january_and_june_approaches_drop_at_august_rollover_and_reminder_matches(self):
         self.approaches(date(2026, 1, 5), 2)
@@ -282,7 +283,8 @@ class RegulatoryDateTests(TestCase):
         tail = TailNumber.objects.create(user=self.user, aircraft=aircraft, registration=f'N{aircraft.pk}')
         flight = Flight.objects.create(user=self.user, aircraft_type=aircraft, registration=tail,
                                        date=completed, route='IAH-DEN', duration=1, instrument='0.2', hold=hold)
-        Approach.objects.create(flight_object=flight, approach_type='ILS', number=count)
+        if count:
+            Approach.objects.create(flight_object=flight, approach_type='ILS', number=count)
         return flight
 
     def test_airplane_and_helicopter_approaches_and_holds_do_not_mix(self):

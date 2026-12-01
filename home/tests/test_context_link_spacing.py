@@ -65,7 +65,7 @@ class ContextLinkSpacingTests(SimpleTestCase):
 
     def test_visible_action_rows_use_one_card_instead_of_a_divider(self):
         for name in ('home', 'flight_list', 'flight_detail', 'aircraft_detail',
-                     'tailnumber_detail', 'aircraft_list', 'remarks', 'flight_by_date'):
+                     'tailnumber_detail', 'aircraft_list', 'remarks', 'flight_routes'):
             with self.subTest(name=name):
                 html = self.render(name)
                 self.assertEqual(html.count('aria-label="Page actions"'), 1)

@@ -1,0 +1,26 @@
+import hashlib
+from datetime import timedelta
+from django.utils import timezone
+from django.utils.crypto import constant_time_compare
+from rest_framework.authentication import TokenAuthentication
+from rest_framework.exceptions import AuthenticationFailed
+from api.models import DeviceSession
+
+
+class DeviceTokenAuthentication(TokenAuthentication):
+    def authenticate_credentials(self, key):
+        if not key.startswith('d2l_'):
+            return super().authenticate_credentials(key)
+        digest = hashlib.sha256(key.encode()).hexdigest()
+        now = timezone.now()
+        record = DeviceSession.objects.select_related('user').filter(token_digest=digest).first()
+        if not record or record.revoked_at or record.expires_at <= now or not record.user.is_active:
+            raise AuthenticationFailed('Session expired. Sign in again.')
+        if not constant_time_compare(record.auth_hash, record.user.get_session_auth_hash()):
+            DeviceSession.objects.filter(pk=record.pk).update(revoked_at=now)
+            raise AuthenticationFailed('Session expired. Sign in again.')
+        if record.last_seen_at < now - timedelta(minutes=5):
+            updated = DeviceSession.objects.filter(pk=record.pk, revoked_at__isnull=True, expires_at__gt=now).update(last_seen_at=now)
+            if not updated:
+                raise AuthenticationFailed('Session expired. Sign in again.')
+        return record.user, record

@@ -19,7 +19,7 @@
       {% if user.is_authenticated %}
         <li class="nav-item"><a class="nav-link" href="{% url 'flight_create' %}">New Flight</a></li>
         <li class="nav-item"><a class="nav-link" href="{% url 'flight_list' %}">Logbook</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'flight_by_date' %}">Routes</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'flight_routes' %}">Routes</a></li>
         <li class="nav-item"><a class="nav-link" href="{% url 'aircraft_list' %}">Aircraft</a></li>
         <li class="nav-item"><a class="nav-link" href="{% url 'training' %}">Training</a></li>
         <li class="nav-item"><a class="nav-link" href="{% url 'profile' %}">Profile</a></li>
@@ -35,7 +35,10 @@
       </li>
       <li class="nav-item">
         {% if user.is_authenticated %}
-          <a class="nav-link nav-link--rounded" href="{% url 'account_logout' %}">Logout</a>
+          <form method="post" action="{% url 'account_logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn nav-link nav-link--rounded">Logout</button>
+          </form>
         {% else %}
           <a class="nav-link nav-link--rounded" href="{% url 'account_login' %}">Login</a>
         {% endif %}

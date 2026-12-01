@@ -1,3 +1,4 @@
+from flights.instrument_categories import INSTRUMENT_CATEGORY_CHOICES, INSTRUMENT_CLASSIFICATIONS, instrument_category_for_aircraft
 from logbook.date_formats import display_date
 from flights.models import Flight
 from django.db.models import Sum, Q
@@ -125,25 +126,20 @@ def medical_duration(user):
     return (expiry_date, this_month, expiring, expired, current)
 
 
-INSTRUMENT_CATEGORIES = {'A': 'Airplane', 'R': 'Helicopter'}
+INSTRUMENT_CATEGORIES = dict(INSTRUMENT_CATEGORY_CHOICES)
 
 
 def default_instrument_category(user):
     from django.utils import timezone
     latest = Flight.objects.filter(user=user, date__lte=timezone.localdate()).select_related('aircraft_type').order_by('-date', '-pk').first()
     if latest:
-        aircraft = latest.aircraft_type
-        if aircraft.aircraft_category == 'A':
-            return 'A'
-        if aircraft.aircraft_category == 'R' and aircraft.aircraft_class == 'HELO':
-            return 'R'
-        return ''
+        return instrument_category_for_aircraft(latest.aircraft_type)
     from profile.models import Reminder
     return Reminder.objects.filter(user=user, kind='ipc').order_by('-ipc_completed_date', '-pk').values_list('ipc_category', flat=True).first() or ''
 
 
 def instrument_recency_categories(user):
-    return [snapshot for category in ('A', 'R', '')
+    return [snapshot for category in (*INSTRUMENT_CATEGORIES, '')
             if (snapshot := instrument_recency(user, category=category))['instrument_applicable']]
 
 
@@ -158,12 +154,16 @@ def instrument_recency(user, *, ipc=None, category=None):
     past = Flight.objects.filter(user=user, date__lte=today)
     if category is None:
         category = ipc.ipc_category if ipc else default_instrument_category(user)
-    if category == 'A':
-        category_filter = Q(aircraft_type__aircraft_category='A')
-    elif category == 'R':
-        category_filter = Q(aircraft_type__aircraft_category='R', aircraft_type__aircraft_class='HELO')
-    else:
-        category_filter = ~Q(aircraft_type__aircraft_category='A') & ~Q(aircraft_type__aircraft_category='R', aircraft_type__aircraft_class='HELO')
+    supported = Q()
+    for scope, (aircraft_category, aircraft_class) in INSTRUMENT_CLASSIFICATIONS.items():
+        condition = Q(aircraft_type__aircraft_category=aircraft_category)
+        if aircraft_class is not None:
+            condition &= Q(aircraft_type__aircraft_class=aircraft_class)
+        supported |= condition
+        if scope == category:
+            category_filter = condition
+    if category not in INSTRUMENT_CLASSIFICATIONS:
+        category_filter = ~supported
     past = past.filter(category_filter)
     flights = past.filter(date__gte=window_start)
     quantity = flights.filter(approach__number__gt=0).aggregate(quantity=Sum('approach__number'))['quantity'] or 0
@@ -182,7 +182,7 @@ def instrument_recency(user, *, ipc=None, category=None):
             sixth_date = row['date']
             break
     approach_until = calendar_month_due_date(sixth_date or latest_approach, 6)
-    last_hold = past.filter(hold=True).order_by('-date', '-pk').values_list('date', flat=True).first()
+    last_hold = past.filter(Q(hold=True) | Q(holding__hold=True)).order_by('-date', '-pk').values_list('date', flat=True).first()
     hold_date = last_hold if last_hold and last_hold >= window_start else None
     logged_until = min(approach_until, calendar_month_due_date(last_hold, 6)) if sixth_date and last_hold else None
     if ipc is None:

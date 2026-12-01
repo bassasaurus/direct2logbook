@@ -3263,7 +3263,7 @@
         "label": "Lesson Details",
         "type": "textarea",
         "required": true,
-        "max_length": 4000
+        "max_length": 2000
       }
     ],
     "solo": false,

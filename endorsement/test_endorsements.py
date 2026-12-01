@@ -244,6 +244,8 @@ class EndorsementTests(TestCase):
         for device,label in [('FFS','full flight simulator'),('FTD','flight training device')]:
             self.flight.simulator=True
             self.flight.device_type=device
+            self.flight.device_id='IPC-SIM'
+            self.flight.registration=None
             self.flight.save()
             item,_=self.sign('IPC')
             self.assertIn('C172 '+label,item.signed_data['body'])

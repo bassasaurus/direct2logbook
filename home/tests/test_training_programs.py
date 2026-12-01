@@ -23,6 +23,14 @@ class TrainingProgramTests(TestCase):
         values = dict(user=self.user, aircraft_type=self.aircraft, registration=self.tail, date=date(2026, 11, 1),
                       route='IAH-IAH', duration=hours, simulator=True, device_type=device, device_id='SIM-1', training_program=program)
         values.update(extra)
+        if values.get('simulator'):
+            if values.get('device_type'):
+                values['registration'] = None
+                if values['device_type'] == 'ATD': values['atd_type'] = 'AATD'
+            else:
+                values.update(device_id='', legacy_device_metadata=True)
+        else:
+            values.update(device_type='', device_id='')
         return Flight.objects.bulk_create([Flight(**values)])[0]
 
     def test_totals_match_records_exclude_other_users_future_and_aircraft(self):

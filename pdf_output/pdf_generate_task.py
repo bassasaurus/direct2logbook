@@ -497,7 +497,7 @@ def _build_pdf(user):
         approach_lines = [escape(f'{approach.approach_type or "Unspecified"} × {approach.number}')
                           for approach in f.approach_set.all()]
         appr = Paragraph('<br/>'.join(approach_lines), approach_style) if approach_lines else ''
-        hold = 'Yes' if any(h.hold for h in f.holding_set.all()) else '-'
+        hold = 'Yes' if getattr(f, 'hold', False) or any(h.hold for h in f.holding_set.all()) else '-'
 
         def dec_or_zero(val):
             # For numeric fields: if not null/empty, wrap in Decimal(str(val)), else Decimal("0.0")

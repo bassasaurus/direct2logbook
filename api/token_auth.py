@@ -51,4 +51,10 @@ class LimitedTokenAuthView(ObtainAuthToken):
         stale = list(LoginAttemptWindow.objects.filter(started_at__lt=now - timedelta(days=1))
                      .values_list('pk', flat=True)[:100])
         LoginAttemptWindow.objects.filter(pk__in=stale, started_at__lt=now - timedelta(days=1)).delete()
+        if isinstance(request.data, Mapping) and 'device' in request.data:
+            from api.device_sessions import issue_device_session
+            from rest_framework.response import Response
+            serializer = self.serializer_class(data=request.data, context={'request': request})
+            serializer.is_valid(raise_exception=True)
+            return Response(issue_device_session(serializer.validated_data['user'], request.data['device']))
         return super().post(request, *args, **kwargs)

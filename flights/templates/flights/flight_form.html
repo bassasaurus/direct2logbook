@@ -61,7 +61,7 @@
       <label class="form-check-label" for="id_instrument_credit_eligible">Eligible Instrument–Airplane training</label>
       {{ form.instrument_credit_eligible.errors }}
     </div>
-    <small class="text-muted">Select only for approved instrument training with an authorized instructor. Enter the instrument portion in Simulated Instrument and select Dual.</small>
+    <small class="text-muted">Select only for approved instrument training with an authorized instructor. Enter the instrument portion in Simulated Instrument and select Dual Received.</small>
   </fieldset>
 </div>
 <input type="hidden" name="operating_rule_present" value="1">
@@ -69,7 +69,8 @@
 <div class="mb-3 col-12 col-md-6">
   <label class="form-label" for="id_duration">Duration</label>
   {{ form.duration.errors }}
-  {{ form.duration |attr:"placeholder:##.#" |attr:"aria-describedby:duration-help" |add_class:"form-control" }}
+  {{ form.duration |attr:"placeholder:##.#" |attr:"aria-describedby:duration-help duration-review" |add_class:"form-control" }}
+  <small id="duration-review" class="form-text text-muted" role="status" aria-live="polite" hidden></small>
   <small id="duration-help" class="form-text text-muted">Hours to one decimal place, for example 1.5.</small>
 </div>
 <div class="mb-3 col-12 col-lg-6">
@@ -95,7 +96,7 @@
 </div>
 <div class="form-check">
  {{ form.dual|attr:"id:dual"|add_class:"form-check-input" }}
- <label class="form-check-label" for="dual">Dual</label>{{ form.dual.errors }}
+ <label class="form-check-label" for="dual">Dual Received</label>{{ form.dual.errors }}
 </div>
 <div class="form-check">
  {{ form.instructor|attr:"id:cfi"|add_class:"form-check-input" }}
@@ -155,7 +156,7 @@
   <tbody>
   {% for approach in approaches %}
     <tr class="formset_row">
-      <td>{{ approach.id }}{{ approach.non_field_errors }}{{ approach.approach_type.errors }}{{ approach.approach_type|add_class:"form-control"|attr:"aria-label:Approach type" }}</td>
+      <td>{{ approach.id }}{{ approach.non_field_errors }}{{ approach.approach_type.errors }}{% if approach.instance.pk and not approach.instance.approach_type %}{{ approach.approach_type|attr:"data-historical-untyped:true"|add_class:"form-control"|attr:"aria-label:Approach type" }}{% else %}{{ approach.approach_type|add_class:"form-control"|attr:"aria-label:Approach type" }}{% endif %}</td>
       <td>{{ approach.number.errors }}{{ approach.number|add_class:"form-control approach-number"|attr:"placeholder:#"|attr:"aria-label:Number of approaches" }}</td>
       <td>{% if approach.instance.pk %}{{ approach.DELETE }}{% endif %}</td>
     </tr>
@@ -200,7 +201,8 @@ $(function () {
 
 <script src="{% static 'js/simulator_validation.js' %}?v=staged-1"></script>
 
-<script src="{% static 'js/flight_form_validation.js' %}?v=flight-operating-rules-1" defer></script>
+<script src="{% static 'js/flight_form_validation.js' %}?v=instrument-bounds-2" defer></script>
+<script src="{% static 'js/flight_relations.js' %}" defer></script>
 {% if not form.instance.pk %}<script src="{% static 'js/flight_aircraft_defaults.js' %}" defer></script>{% endif %}
 <script src="{% static 'js/glider_launch.js' %}" defer></script>
 

@@ -1,82 +1,17 @@
 <script type="text/javascript">
-// exclusive checkbox selection
-$("#pic").change(function() {
-    var checked = $(this).is(':checked');
-    $("#sic").prop('checked',false);
-    if(checked) {
-        $(this).prop('checked',true);
-    }
-});
-$("#sic").change(function() {
-    var checked = $(this).is(':checked');
-    $("#pic").prop('checked',false);
-    if(checked) {
-        $(this).prop('checked',true);
-    }
-});
-$("#solo").change(function() {
-    var checked = $(this).is(':checked');
-    if (checked) $("#pic").prop('checked',true);
-    if(checked) {
-        $(this).prop('checked',true);
-    }
-    $("#sic").prop('checked',false);
-    if(checked) {
-        $(this).prop('checked',true);
-    }
-});
-$("#dual").change(function() {
-    var checked = $(this).is(':checked');
-    $("#solo").prop('checked',false);
-    if(checked) {
-        $(this).prop('checked',true);
-    }
-    $("#sic").prop('checked',false);
-    if(checked) {
-        $(this).prop('checked',true);
-    }
-});
-$("#solo").change(function() {
-    var checked = $(this).is(':checked');
-    $("#dual").prop('checked',false);
-    if(checked) {
-        $(this).prop('checked',true);
-    }
-});
-$("#cfi").change(function() {
-    var checked = $(this).is(':checked');
-    $("#dual").prop('checked',false);
-    if(checked) {
-        $(this).prop('checked',true);
-    }
-});
-$("#dual").change(function() {
-    var checked = $(this).is(':checked');
-    $("#cfi").prop('checked',false);
-    if(checked) {
-        $(this).prop('checked',true);
-    }
-});
-$("#solo").change(function() {
-    var checked = $(this).is(':checked');
-    $("#cfi").prop('checked',false);
-    if(checked) {
-        $(this).prop('checked',true);
-    }
-});
-$("#cfi").change(function() {
-    var checked = $(this).is(':checked');
-    $("#solo").prop('checked',false);
-    if(checked) {
-        $(this).prop('checked',true);
-    }
-});
-$("#sic").change(function() {
-    var checked = $(this).is(':checked');
-    $("#solo").prop('checked',false);
-    if(checked) {
-        $(this).prop('checked',true);
-    }
+// Match mobile flightRoles.mjs, including deselection behavior.
+const roleClears = {
+    pic: ['sic'],
+    sic: ['pic', 'solo'],
+    solo: ['sic', 'dual', 'cfi'],
+    dual: ['solo', 'sic', 'cfi'],
+    cfi: ['dual', 'solo'],
+};
+Object.keys(roleClears).forEach(function (role) {
+    $('#' + role).change(function () {
+        roleClears[role].forEach(function (other) { $('#' + other).prop('checked', false); });
+        if (role === 'solo' && $(this).is(':checked')) $('#pic').prop('checked', true);
+    });
 });
 function updateDeviceFields() {
     const sim = $('#id_simulator').is(':checked');
@@ -99,18 +34,20 @@ function updateDeviceFields() {
     const deviceReady = sim && classified && Boolean(String($('#id_device_id').val() || '').trim());
     $('#id_device_id').prop('required', sim && classified);
     $('#dual').prop('required', credit && deviceReady);
-    $('label[for="dual"]').text(credit ? 'Dual' : 'Dual');
+    $('label[for="dual"]').text('Dual Received');
     $('label[for="id_simulated_instrument"]').text(credit ? 'Simulated Instrument' : 'Simulated Instrument');
     $('#id_simulated_instrument').attr('placeholder', '##.#');
     $('#id_simulated_instrument').prop('required', credit && deviceReady && $('#dual').is(':checked') && Number($('#id_duration').val()) > 0);
     const values = {simulator: sim, device_type: $('#id_device_type').val(), atd_type: $('#id_atd_type').val(),
       device_id: $('#id_device_id').val(), instrument_credit_eligible: credit, dual: $('#dual').is(':checked'),
       duration: $('#id_duration').val(), simulated_instrument: $('#id_simulated_instrument').val()};
+    const aircraftData = document.getElementById('launch-aircraft-metadata');
+    if (aircraftData) values.aircraft_category = (JSON.parse(aircraftData.textContent)[$('#id_aircraft_type').val()] || {}).category;
     const errors = window.simulatorEntryErrors(values);
     $('#sim-stage-help').text(Object.values(errors).find(message => message !== 'Required') || '').prop('hidden', !Object.keys(errors).length);
 
 }
-$('#id_simulator, #id_cross_country, #id_device_type, #id_atd_type, #id_instrument_credit_eligible, #dual, #pic, #sic, #solo, #cfi').on('change.device', updateDeviceFields);
+$('#id_aircraft_type, #id_simulator, #id_cross_country, #id_device_type, #id_atd_type, #id_instrument_credit_eligible, #dual, #pic, #sic, #solo, #cfi').on('change.device', updateDeviceFields);
 $('#id_device_id, #id_duration, #id_simulated_instrument').on('input change', updateDeviceFields);
 updateDeviceFields();
 function updateNightTimeWarning() {

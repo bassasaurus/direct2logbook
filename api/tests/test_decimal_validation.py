@@ -19,11 +19,11 @@ class FlightDurationValidationTests(SimpleTestCase):
 
         self.assertIn("duration", fields)
 
-    def test_duration_accepts_zero_and_positive_values_but_rejects_negative(self):
+    def test_duration_requires_positive_values_up_to_sixty(self):
         field = FlightSerializer().fields["duration"]
 
-        self.assertEqual(field.run_validation("0.0"), Decimal("0.0"))
         self.assertEqual(field.run_validation("0.1"), Decimal("0.1"))
-        with self.assertRaises(ValidationError) as error:
-            field.run_validation("-0.1")
-        self.assertEqual(error.exception.detail[0].code, "min_value")
+        self.assertEqual(field.run_validation("60.0"), Decimal("60.0"))
+        for value in ("0.0", "-0.1", None, "", "60.1"):
+            with self.subTest(value=value), self.assertRaises(ValidationError):
+                field.run_validation(value)

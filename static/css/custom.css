@@ -713,7 +713,7 @@ section:has(.other-reminders:not([open])) + .reminders-bottom-divider { display:
 
 @media screen {
   [data-bs-theme="dark"] .iacra-grid tbody td.iacra-shaded { background-color: #56616f !important; }
-  [data-bs-theme="dark"] .iacra-grid tbody th { background-color: #0f131a !important; }
+  [data-bs-theme="dark"] .iacra-grid tbody th { background-color: var(--app-surface-bg, #191f29) !important; }
 }
 
 /* Inline flight validation follows the mobile form's field feedback. */
@@ -790,7 +790,7 @@ section:has(.other-reminders:not([open])) + .reminders-bottom-divider { display:
   :is(table.table, table#logbook) .table-cell-hover:not(.iacra-shaded) {
     box-shadow: inset 0 0 0 1px #555, inset 0 0 0 9999px var(--table-row-tint);
   }
-  [data-table-tracking="cell"] table.table .table-cell-hover {
+  [data-table-tracking="cell"] table.table:not([data-table-tracking="full"]) .table-cell-hover {
     box-shadow: inset 0 0 0 1px #555;
   }
 }

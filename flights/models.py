@@ -10,7 +10,8 @@ from django.contrib.auth.models import User
 
 from picklefield.fields import PickledObjectField
 
-from django.core.validators import MinValueValidator, RegexValidator
+from django.core.validators import MinValueValidator, MaxValueValidator, RegexValidator
+from flights.duration import MAX_FLIGHT_DURATION, DURATION_LIMIT_MESSAGE, MIN_FLIGHT_DURATION, DURATION_MIN_MESSAGE
 from flights.aircraft_classification import CATEGORY_CHOICES, CLASS_CHOICES
 from flights.launch_methods import LAUNCH_CHOICES
 from flights.remarks import validate_remarks
@@ -351,7 +352,7 @@ class Flight(models.Model):
     route = models.CharField(max_length=50, blank=True)
     launch_method = models.CharField(max_length=8, blank=True, default='', choices=LAUNCH_CHOICES)
     duration = models.DecimalField(
-        decimal_places=1, max_digits=3, null=True, validators=[positive_validator])
+        decimal_places=1, max_digits=3, validators=[MinValueValidator(MIN_FLIGHT_DURATION, DURATION_MIN_MESSAGE), MaxValueValidator(MAX_FLIGHT_DURATION, DURATION_LIMIT_MESSAGE)])
     landings_day = models.PositiveIntegerField(
         null=True, blank=True, verbose_name="Day Ldg")
     landings_night = models.PositiveIntegerField(
@@ -385,6 +386,7 @@ class Flight(models.Model):
     device_id = models.CharField(max_length=100, blank=True, default='', verbose_name='Device ID')
     atd_type = models.CharField(max_length=4, blank=True, default='', choices=[('BATD', 'BATD'), ('AATD', 'AATD')])
     instrument_credit_eligible = models.BooleanField(default=False)
+    legacy_device_metadata = models.BooleanField(default=False, editable=False)
     solo = models.BooleanField(default=False, blank=True)
     hold = models.BooleanField(
         default=False, blank=True, verbose_name="Hold")
@@ -395,16 +397,13 @@ class Flight(models.Model):
     route_data = PickledObjectField(null=True, blank=True)
     map_error = models.CharField(max_length=100, null=True, blank=True)
     duplicate_error = models.CharField(max_length=100, null=True, blank=True)
-    aircraft_type_error = models.CharField(
-        max_length=100, null=True, blank=True)
-    registration_error = models.CharField(
-        max_length=100, null=True, blank=True)
-    crew_error = models.CharField(max_length=100, null=True, blank=True)
     app_markers = models.JSONField(default=str, blank=True)
     app_polylines = models.JSONField(default=str, blank=True)
 
     def clean(self):
         super().clean()
+        if self.legacy_device_metadata and (not self.simulator or self.device_type or self.device_id or self.atd_type or self.instrument_credit_eligible):
+            self.legacy_device_metadata = False
         from django.core.exceptions import ValidationError
         from flights.launch_methods import validate_launch_method
         errors = validate_launch_method({}, self)
@@ -416,6 +415,12 @@ class Flight(models.Model):
         prepare_flight_rule(values, self, self.user if self.user_id else None)
         self.operating_rule = values.get('operating_rule', self.operating_rule)
         errors.update(flight_rule_errors(values, self))
+        from flights.simulator_validation import validate_simulator_entry
+        device = {name: getattr(self, name) for name in ('simulator', 'device_type', 'device_id',
+            'atd_type', 'instrument_credit_eligible', 'dual', 'duration', 'simulated_instrument')}
+        errors.update(validate_simulator_entry(device,
+            require_device=not self.legacy_device_metadata or bool(self.device_type or self.device_id or self.atd_type),
+            aircraft_category=self.aircraft_type.aircraft_category if self.aircraft_type_id else None))
         if errors:
             raise ValidationError(errors)
 
@@ -425,6 +430,25 @@ class Flight(models.Model):
             models.Index(fields=['route', 'date', 'duration']),
         ]
         constraints = [
+            models.CheckConstraint(condition=(
+                (models.Q(simulator=True, simulator__isnull=False) & (
+                    models.Q(legacy_device_metadata=True, device_type='', device_id='', atd_type='', instrument_credit_eligible=False)
+                    | (models.Q(legacy_device_metadata=False, device_type__in=['FFS','FTD','ATD'], registration__isnull=True)
+                       & ~models.Q(device_id__regex=r'^\s*$')
+                       & (models.Q(device_type='ATD', atd_type__in=['BATD','AATD'])
+                          | models.Q(device_type__in=['FFS','FTD'], atd_type='')))))
+                | (~models.Q(simulator=True, simulator__isnull=False) & models.Q(
+                    legacy_device_metadata=False, device_type='', device_id='', atd_type='', instrument_credit_eligible=False))),
+                name='flight_device_metadata_complete'),
+            models.CheckConstraint(condition=(models.Q(instrument_credit_eligible=False) | models.Q(
+                simulator=True, simulator__isnull=False, dual=True, simulated_instrument__isnull=False,
+                simulated_instrument__gt=0, legacy_device_metadata=False)), name='flight_device_credit_complete'),
+            models.CheckConstraint(condition=~models.Q(simulator=True, simulator__isnull=False) | models.Q(cross_country=False),
+                name='flight_device_no_xc'),
+            models.CheckConstraint(condition=(models.Q(simulator=True, simulator__isnull=False) | models.Q(instrument__isnull=True) | models.Q(simulated_instrument__isnull=True) | models.Q(duration__gte=models.F('instrument') + models.F('simulated_instrument'))), name='flight_aircraft_instrument_total_valid'),
+            models.CheckConstraint(condition=models.Q(instrument__isnull=True) | models.Q(instrument__lte=models.F('duration')), name='flight_actual_instrument_within_duration'),
+            models.CheckConstraint(condition=models.Q(simulated_instrument__isnull=True) | models.Q(simulated_instrument__lte=models.F('duration')), name='flight_sim_instrument_within_duration'),
+            models.CheckConstraint(condition=models.Q(duration__isnull=False, duration__gte=MIN_FLIGHT_DURATION, duration__lte=MAX_FLIGHT_DURATION), name='flight_duration_valid'),
             models.CheckConstraint(condition=models.Q(operating_rule__in=['', '91', '121', '125', '135', '137']), name='flight_operating_rule_valid'),
             models.CheckConstraint(condition=(models.Q(simulator=True, simulator__isnull=False, operating_rule='') | (~models.Q(simulator=True, simulator__isnull=False) & (~models.Q(operating_rule='') | models.Q(legacy_operating_rules__isnull=False)))), name='flight_operating_rule_required'),
             models.CheckConstraint(condition=models.Q(night_full_stop_count__isnull=True) | models.Q(night_full_stop_count=0) | (models.Q(landings_night__isnull=False, night__isnull=False, night__gt=0, night_full_stop_count__lte=models.F('landings_night'))), name='flight_night_full_stops_valid'),
@@ -443,6 +467,10 @@ class Flight(models.Model):
         ]
 
     def save(self, *args, **kwargs):
+        if self.legacy_device_metadata and (not self.simulator or self.device_type or self.device_id or self.atd_type or self.instrument_credit_eligible):
+            self.legacy_device_metadata = False
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = set(kwargs['update_fields']) | {'legacy_device_metadata'}
         from flights.operating_rules import prepare_flight_rule
         previous_rule, previous_legacy = self.operating_rule, self.legacy_operating_rules
         values = {'simulator': self.simulator}
@@ -548,11 +576,15 @@ class Approach(models.Model):
     approach_type = models.CharField(
         max_length=15, choices=APPR_CHOICES, verbose_name="Approach Type")
     number = models.PositiveIntegerField(
-        null=True, blank=True, verbose_name="Number")
+        null=True, blank=True, validators=[MinValueValidator(1, "Use a positive whole number.")], verbose_name="Number")
 
     class Meta:
         verbose_name_plural = "Approaches"
         ordering = ['approach_type']
+        constraints = [models.CheckConstraint(
+            condition=models.Q(number__isnull=True) | models.Q(number__gte=1),
+            name='approach_count_positive_or_unknown')]
+
 
     def __str__(self):
         return str(self.approach_type)

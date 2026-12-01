@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 from flights.aircraft_classification import CLASSES_BY_CATEGORY, class_required
 from flights.aircraft_characteristics import ENGINE_FIELDS, WAKE_FIELDS, engine_required
 
-FLIGHT_ROLES = ('pilot_in_command', 'second_in_command', 'solo', 'dual')
+FLIGHT_ROLES = ('pilot_in_command', 'second_in_command', 'solo', 'dual', 'instructor')
 AIRCRAFT_SELECTIONS = {
     'engine': ENGINE_FIELDS,
     'weight_category': WAKE_FIELDS,
@@ -49,13 +49,37 @@ def validate_flight(data, instance):
         if count > 0 and not (landing['night'] or 0) > 0:
             errors['night'] = 'Night time required for Full Stops.'
     hours = effective_values(data, instance, ('night', 'duration'))
+    if hours['duration'] in (None, ''):
+        errors['duration'] = 'Required'
     try:
         night = Decimal(str(hours['night'] or 0))
         duration = Decimal(str(hours['duration']))
+        from flights.duration import MAX_FLIGHT_DURATION, DURATION_LIMIT_MESSAGE, MIN_FLIGHT_DURATION, DURATION_MIN_MESSAGE
+        if duration.is_finite() and duration < MIN_FLIGHT_DURATION:
+            errors['duration'] = DURATION_MIN_MESSAGE
+        if duration.is_finite() and duration > MAX_FLIGHT_DURATION:
+            errors['duration'] = DURATION_LIMIT_MESSAGE
         if night.is_finite() and duration.is_finite() and duration >= 0 and night > duration:
             errors['night'] = 'Night cannot exceed Duration.'
     except (InvalidOperation, TypeError, ValueError):
         pass  # Numeric/required field validators provide the relevant error.
+    instrument_hours = effective_values(data, instance, ('instrument', 'simulated_instrument', 'duration'))
+    for field in ('instrument', 'simulated_instrument'):
+        try:
+            total = Decimal(str(instrument_hours['duration']))
+            logged = Decimal(str(instrument_hours[field] or 0))
+            if total.is_finite() and logged.is_finite() and total > 0 and logged > total:
+                errors[field] = 'Cannot exceed duration.'
+        except (InvalidOperation, TypeError, ValueError):
+            pass  # Field validators handle missing or malformed numbers.
+    combined = effective_values(data, instance, ('instrument', 'simulated_instrument', 'duration', 'simulator'))
+    if not combined['simulator'] and not any(field in errors for field in ('instrument', 'simulated_instrument')):
+        try:
+            total, actual, simulated = (Decimal(str(combined[name] or 0)) for name in ('duration', 'instrument', 'simulated_instrument'))
+            if all(value.is_finite() for value in (total, actual, simulated)) and total > 0 and actual >= 0 and simulated >= 0 and actual + simulated > total:
+                errors['instrument'] = errors['simulated_instrument'] = 'Combined instrument time cannot exceed Duration.'
+        except (InvalidOperation, TypeError, ValueError):
+            pass
     from flights.launch_methods import validate_launch_method
     errors.update(validate_launch_method(data, instance))
     links = effective_values(data, instance, ('aircraft_type', 'registration'))
@@ -81,7 +105,8 @@ def validate_flight(data, instance):
         errors['atd_type'] = 'Requires ATD.'
     metadata = {name: device[name] or '' for name in ('device_type', 'device_id', 'atd_type')}
     previous = {name: getattr(instance, name, '') or '' for name in metadata}
-    require_device = any(name in data for name in metadata) or metadata != previous
+    require_device = instance is None or instance._state.adding
+    require_device = require_device or any(name in data for name in metadata) or metadata != previous
     require_device = require_device or (instance and not instance._state.adding and not instance.simulator)
     from flights.simulator_validation import validate_simulator_entry
     simulator_errors = validate_simulator_entry(device, require_device=require_device,
@@ -89,7 +114,7 @@ def validate_flight(data, instance):
     errors.update(simulator_errors)
     roles = effective_values(data, instance, FLIGHT_ROLES)
     if not simulator_errors and fields_changed(roles, instance, bool) and not any(roles.values()):
-        errors['pilot_in_command'] = 'Select PIC, SIC, Solo, or Dual.'
+        errors['pilot_in_command'] = 'Select PIC, SIC, Solo, Dual Received, or CFI.'
 
     solo_landings = effective_values(data, instance, ('solo', 'landings_day', 'landings_night'))
     if (fields_changed(solo_landings, instance, lambda value: value or 0)

@@ -3,6 +3,23 @@
   function flightEntryErrors(values, simulatorErrors) {
     values = Object.assign({}, values);
     const errors = {};
+    ['landings_day', 'landings_night', 'night_full_stop_count'].forEach(function (name) {
+      if (values[name] === '' || values[name] == null) return;
+      const count = Number(values[name]);
+      if (!Number.isInteger(count) || count < 0) errors[name] = 'Use a whole number of zero or more.';
+      else if (count > 2147483647) errors[name] = 'Count is too large.';
+    });
+    Object.keys(values).filter(name => /^approach_set-\d+-number$/.test(name)).forEach(function(name) {
+      const prefix = name.slice(0, -6);
+      if (values[prefix + 'DELETE']) return;
+      const kind = values[prefix + 'approach_type'];
+      const value = values[name];
+      const filled = value != null && String(value).trim() !== '';
+      if (kind && !filled) errors[name] = 'Enter approach count.';
+      if (filled && (!Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 2147483647))
+        errors[name] = 'Use a positive whole number.';
+      if (filled && !kind && !values[prefix + 'historical_untyped']) errors[prefix + 'approach_type'] = 'Choose approach type.';
+    });
     const remarks = String(values.remarks || '');
     const separators = [];
     if (remarks.includes(',')) separators.push('Remove commas to prevent export corruption.');
@@ -16,32 +33,47 @@
     }
     if (String(values.duration == null ? '' : values.duration).trim() && Number.isFinite(Number(values.duration)) && Number(values.duration) >= 0 && Number.isFinite(Number(values.night)) && Number(values.night) > Number(values.duration))
       errors.night = 'Night cannot exceed Duration.';
+    ['instrument', 'simulated_instrument'].forEach(function (name) {
+      if (Number(values.duration) > 0 && Number(values[name]) > Number(values.duration))
+        errors[name] = 'Cannot exceed duration.';
+    });
+    if (!values.simulator && Number(values.duration) > 0 && !errors.instrument && !errors.simulated_instrument
+        && Math.round(Number(values.instrument || 0) * 10) + Math.round(Number(values.simulated_instrument || 0) * 10) > Math.round(Number(values.duration) * 10)) {
+      errors.instrument = errors.simulated_instrument = 'Combined instrument time cannot exceed Duration.';
+    }
     ['date', 'aircraft_type', 'duration'].forEach(function (name) {
       if (!String(values[name] == null ? '' : values[name]).trim()) errors[name] = 'Required';
     });
     if (!values.simulator) {
-      if (Object.prototype.hasOwnProperty.call(values, 'operating_rule') && !values.legacy_operating_rule && !['91','121','125','135','137'].includes(values.operating_rule)) errors.operating_rule = 'Required';
+      if (Object.prototype.hasOwnProperty.call(values, 'operating_rule') && !['91','121','125','135','137'].includes(values.operating_rule) && !(values.legacy_operating_rule && !values.operating_rule)) errors.operating_rule = 'Required';
       ['registration', 'route'].forEach(function (name) {
         if (!String(values[name] || '').trim()) errors[name] = 'Required';
       });
     } else Object.assign(errors, simulatorErrors(values));
-    if (!['pilot_in_command', 'second_in_command', 'solo', 'dual'].some(function (name) { return values[name]; }))
+    if (!['pilot_in_command', 'second_in_command', 'solo', 'dual', 'instructor'].some(function (name) { return values[name]; }))
       errors.flight_role = 'Required';
     if (values.solo && !(Number(values.landings_day) > 0 || Number(values.landings_night) > 0))
       errors.landings_day = 'Day or Night landings required.';
-    if (String(values.duration || '').trim() && !(Number(values.duration) > 0)) errors.duration = 'Must be greater than 0.';
+    if (String(values.duration || '').trim() && !(Number(values.duration) > 0)) errors.duration = 'Duration Must Be Greater Than Zero.';
+    if (Number(values.duration) > 60) errors.duration = 'Duration Cannot Exceed 60.0 Hours.';
     return errors;
   }
+  function flightEntryWarnings(values) {
+    return Number(values.duration) > 30 && Number(values.duration) <= 60
+      ? {duration: 'Duration Exceeds 30 Hours. Please Verify.'} : {};
+  }
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = {flightEntryErrors};
+    module.exports = {flightEntryErrors, flightEntryWarnings};
     return;
   }
   root.document.querySelectorAll('form[data-flight-validation]').forEach(function (form) {
-    const fields = Array.from(form.querySelectorAll('input[name], select[name], textarea[name]'))
-      .filter(function (field) { return !['hidden', 'submit', 'button'].includes(field.type); });
+    const fields = [];
     const feedback = new Map();
     const serverErrors = new Map();
-    fields.forEach(function (field) {
+    function registerFields() {
+      form.querySelectorAll('input[name], select[name], textarea[name]').forEach(function(field) {
+      if (['hidden', 'submit', 'button'].includes(field.type) || fields.includes(field)) return;
+      fields.push(field);
       const original = root.document.getElementById('id_' + field.name + '_error');
       if (original) { serverErrors.set(field.name, original.textContent.trim()); original.remove(); }
       const message = root.document.createElement('div');
@@ -55,7 +87,9 @@
       described.push(message.id);
       field.setAttribute('aria-describedby', described.join(' '));
       feedback.set(field, message);
-    });
+      });
+    }
+    registerFields();
     const remarks = fields.find(function (field) { return field.name === 'remarks'; });
     let remarksPreview = form.querySelector('[aria-label="Remarks character preview"]');
     if (remarks && !remarksPreview) {
@@ -77,15 +111,23 @@
     function values() {
       const result = {};
       fields.forEach(function (field) { result[field.name] = field.type === 'checkbox' ? field.checked : field.value; });
+      fields.filter(field => field.dataset.historicalUntyped === 'true').forEach(field => {
+        result[field.name.replace(/approach_type$/, 'historical_untyped')] = true;
+      });
       const rules = form.querySelectorAll('input[name="operating_rule"]:checked');
       result.operating_rule = rules.length === 1 ? rules[0].value : '';
       result.legacy_operating_rule = form.querySelector('[data-legacy-rule="true"]') !== null;
+      const metadata = root.document.getElementById('launch-aircraft-metadata');
+      if (metadata) result.aircraft_category = (JSON.parse(metadata.textContent)[result.aircraft_type] || {}).category;
       return result;
     }
     function update(event) {
+      registerFields();
       if (event && event.target && event.target.name) {
         serverErrors.delete(event.target.name);
-        if (event.target.name === 'duration') serverErrors.delete('night');
+        if (event.target.name === 'duration') ['night', 'instrument', 'simulated_instrument'].forEach(function (name) { serverErrors.delete(name); });
+        if (['instrument', 'simulated_instrument', 'simulator'].includes(event.target.name))
+          ['instrument', 'simulated_instrument'].forEach(function (name) { serverErrors.delete(name); });
         if (['simulator', 'device_type', 'atd_type'].includes(event.target.name))
           ['device_type', 'device_id', 'atd_type'].forEach(function (name) { serverErrors.delete(name); });
         if (event.target.name === 'aircraft_type' || event.target.name === 'instrument_credit_eligible')
@@ -95,6 +137,11 @@
       }
       const current = values();
       const errors = flightEntryErrors(current, root.simulatorEntryErrors);
+      const durationNotice = form.querySelector('#duration-review');
+      if (durationNotice) {
+        durationNotice.textContent = flightEntryWarnings(current).duration || '';
+        durationNotice.hidden = !durationNotice.textContent;
+      }
       if (remarksPreview) {
         remarksPreview.replaceChildren();
         remarksPreview.hidden = !errors.remarks;

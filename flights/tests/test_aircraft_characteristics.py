@@ -61,7 +61,7 @@ class AircraftCharacteristicsTests(TestCase):
         Flight.objects.create(user=self.user, aircraft_type=aircraft, registration=tail,
             route='SEA-PDX', date=date.today(), duration='1.7', pilot_in_command=True)
         Flight.objects.create(user=self.user, aircraft_type=aircraft,
-            date=date.today(), duration='2.1', simulator=True, pilot_in_command=True)
+            date=date.today(), duration='2.1', simulator=True, pilot_in_command=True, legacy_device_metadata=True)
         Imported.objects.create(user=self.user, aircraft_type=aircraft, total_time='10.0', pilot_in_command='10.0')
         self.assertEqual(Power.objects.get(user=self.user, role='PIC').electric, Decimal('11.7'))
         self.assertEqual(Power.objects.get(user=self.user, role='Total').electric, Decimal('11.7'))

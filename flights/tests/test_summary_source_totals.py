@@ -56,8 +56,8 @@ class SummarySourceTotalsTests(TestCase):
                     user=self.user, aircraft_type=aircraft, registration=tail,
                     date=self.today - timedelta(days=age), duration='0.3', route='IAH-LAX',
                     pilot_in_command=offset % 2 == 0, second_in_command=offset % 2 == 1,
-                    cross_country=offset % 3 == 0, instructor=offset % 4 == 0,
-                    dual=offset % 4 == 1, solo=offset % 4 == 2, simulator=offset % 4 == 3,
+                    cross_country=offset % 3 == 0 and offset % 4 != 3, instructor=offset % 4 == 0,
+                    dual=offset % 4 == 1, solo=offset % 4 == 2, simulator=offset % 4 == 3, legacy_device_metadata=offset % 4 == 3,
                     night='0.1' if offset % 2 else None, instrument='0.2',
                     simulated_instrument='0.1', landings_day=1, landings_night=offset % 2)
         # Foreign-owner data must never leak into any of these summaries.

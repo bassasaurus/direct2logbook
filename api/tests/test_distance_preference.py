@@ -37,9 +37,9 @@ class DistancePreferenceTests(TestCase):
         session = browser.session
         session[CSRF_SESSION_KEY] = 'a' * 32
         session.save()
-        response = browser.post(self.url, {'unit': 'km', 'next': '/flights/by_date/'}, HTTP_X_CSRFTOKEN='a' * 32)
+        response = browser.post(self.url, {'unit': 'km', 'next': '/flights/routes/'}, HTTP_X_CSRFTOKEN='a' * 32)
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response['Location'], '/flights/by_date/')
+        self.assertEqual(response['Location'], '/flights/routes/')
         response = browser.post(self.url, {'unit': 'mi', 'next': 'https://evil.example/'}, HTTP_X_CSRFTOKEN='a' * 32)
         self.assertEqual(response['Location'], reverse('home'))
         self.assertEqual(self.mobile.get(self.url).json(), {'unit': 'mi'})

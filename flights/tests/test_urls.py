@@ -30,7 +30,7 @@ class TestFlightsURLs(SimpleTestCase):
         self.assertEqual(resolve(url).func.view_class, TailNumberAutocomplete)
 
     def test_flight_archive_index_url_resolves(self):
-        url = reverse('flight_by_date')
+        url = reverse('flight_routes')
         self.assertEqual(resolve(url).func.view_class, FlightArchive)
 
     def test_flight_archive_year_url_resolves(self):

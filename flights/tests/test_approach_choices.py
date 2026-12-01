@@ -1,11 +1,11 @@
-from django.test import SimpleTestCase
+from django.test import TestCase
 from api.serializers import ApproachSerializer, FlightApproachWriteSerializer
 from flights.approach_choices import APPROACH_CHOICES, LEGACY_APPROACH_CHOICES
 from flights.forms import ApproachForm
 from flights.models import Approach
 
 
-class AIMApproachChoiceTests(SimpleTestCase):
+class AIMApproachChoiceTests(TestCase):
     def test_new_forms_offer_specific_minima_and_keep_ils_categories(self):
         choices = dict(ApproachForm().fields['approach_type'].choices)
         for code in ('ILS', 'CATII', 'CATIII', 'GLS', 'PAR', 'ASR',

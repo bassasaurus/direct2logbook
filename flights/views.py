@@ -192,7 +192,7 @@ class FlightArchiveYear(LoginRequiredMixin, ProfileNotActiveMixin, YearArchiveVi
         context['title'] = "D-> | Flights by Year"
         context['home_link'] = reverse('home')
         context['parent_name'] = 'Routes'
-        context['parent_link'] = reverse('flight_by_date')
+        context['parent_link'] = reverse('flight_routes')
         context['page_title'] = "Flights by Year"
         context['years'] = Flight.objects.filter(
             user=user).exclude(simulator=True).dates('date', 'year')
@@ -223,7 +223,7 @@ class FlightArchiveMonth(LoginRequiredMixin, ProfileNotActiveMixin, MonthArchive
         context['title'] = "D-> | Flights by Month"
         context['home_link'] = reverse('home')
         context['parent_name'] = 'Routes'
-        context['parent_link'] = reverse('flight_by_date')
+        context['parent_link'] = reverse('flight_routes')
         context['page_title'] = "Flights by Month"
         context['years'] = Flight.objects.filter(
             user=user).exclude(simulator=True).dates('date', 'year')
@@ -431,13 +431,12 @@ class FlightCreate(LoginRequiredMixin, ProfileNotActiveMixin, UserOwnedFormViewM
         else:
             return self.form_invalid(form, approach_form, holding_form)
 
+    @transaction.atomic
     def form_valid(self, form, approach_form, holding_form):
-        """
-        Called if all forms are valid. Creates a Recipe instance along with
-        associated Ingredients and Instructions and then redirects to a
-        success page.
-        """
+        """Save the flight and both inline formsets as one unit."""
         form.instance.user = self.request.user
+        from flights.holding import apply_holding_formset
+        apply_holding_formset(form.instance, holding_form)
         self.object = form.save()
         approach_form.instance = self.object
         approach_form.save()
@@ -473,8 +472,6 @@ class FlightUpdate(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, Us
 
     def get_context_data(self, **kwargs):
         context = super(FlightUpdate, self).get_context_data(**kwargs)
-        ApproachFormSet = inlineformset_factory(Flight, Approach, fields=(
-            'approach_type', 'number'), max_num=4, extra=1)
         HoldingFormSet = inlineformset_factory(
             Flight, Holding, fields=('hold',), max_num=1, extra=1)
 
@@ -489,7 +486,8 @@ class FlightUpdate(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, Us
         else:
             # Create a formset with the data from model object and add it to context
             context['approaches'] = ApproachFormSet(instance=self.get_object())
-            context['holding'] = HoldingFormSet(instance=self.get_object())
+            context['holding'] = HoldingFormSet(instance=self.get_object(),
+                initial=[{'hold': bool(self.object.hold)}] if not self.object.holding_set.exists() else None)
 
         context['airport_confirmation_form'] = AirportConfirmationForm(flight=self.get_object(), review=self.request.GET.get('airports') == 'review')
         context['signed_lesson_warning'] = self.object.endorsements.filter(
@@ -511,6 +509,8 @@ class FlightUpdate(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, Us
         active_lessons = list(self.object.endorsements.filter(
             kind='LES', invalidation__isnull=True, replacement__isnull=True).values_list('pk', flat=True))
         with transaction.atomic():
+            from flights.holding import apply_holding_formset
+            apply_holding_formset(form.instance, holding)
             self.object = form.save()
             approaches.instance = self.object
             approaches.save()

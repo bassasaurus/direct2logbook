@@ -1,9 +1,19 @@
 def record_integrity_issues(app_registry, using):
     """Read-only checks for core constraint candidates; never repair user data."""
-    from django.db.models import Count, Q
+    from django.db.models import Count, Q, F
     from django.db.models.functions import Lower
 
     issues = []
+    excessive = app_registry.get_model('flights', 'Flight').objects.using(using).filter(Q(duration__gt=60) | Q(duration__lt=0.1) | Q(duration__isnull=True)).order_by('pk')
+    if excessive.exists():
+        issues.append(f'Flight.duration: {excessive.count()} missing or out-of-range Duration value(s); sample IDs {list(excessive.values_list("pk", flat=True)[:10])}')
+    combined = app_registry.get_model('flights', 'Flight').objects.using(using).exclude(simulator=True).filter(duration__lt=F('instrument') + F('simulated_instrument')).order_by('pk')
+    if combined.exists():
+        issues.append(f'Flight: {combined.count()} aircraft flight(s) with combined instrument time above Duration; sample IDs {list(combined.values_list("pk", flat=True)[:10])}')
+    for field in ('instrument', 'simulated_instrument'):
+        excessive = app_registry.get_model('flights', 'Flight').objects.using(using).filter(**{field + '__gt': F('duration')}).order_by('pk')
+        if excessive.exists():
+            issues.append(f'Flight.{field}: {excessive.count()} value(s) exceed Duration; sample IDs {list(excessive.values_list("pk", flat=True)[:10])}')
     for model_name, fields in (
         ('Aircraft', ('aircraft_type',)), ('TailNumber', ('registration',)), ('Flight', ('route',)),
     ):

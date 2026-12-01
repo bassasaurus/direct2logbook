@@ -9,6 +9,8 @@ function render(routes, groups, mileage, unit = 'nm') {
   const mileageValue = {textContent: ''};
   const mileageExcluded = {textContent: '', hidden: true};
   let ready = false;
+  let unitChanged;
+  let viewChanges = 0;
   const paths = [];
   const visibleLabels = new Set();
   const links = Object.keys(routes).map(function (id) {
@@ -57,8 +59,8 @@ function render(routes, groups, mileage, unit = 'nm') {
     project: ([lat, lng]) => point(lng, -lat),
     unproject: ({x, y}) => [-y, x],
     removeLayer: group => visibleLabels.delete(group),
-    fitBounds: function () { ready = true; },
-    setView: function () { ready = true; }
+    fitBounds: function () { ready = true; viewChanges++; },
+    setView: function () { ready = true; viewChanges++; }
   };
   vm.runInNewContext(script, {
     document: {
@@ -66,6 +68,7 @@ function render(routes, groups, mileage, unit = 'nm') {
         : id === 'distance-unit' ? {value: unit} : ({textContent: JSON.stringify({routes: routes, groups: groups, airports: {features: []}, mileage})}),
       querySelectorAll: () => links
     },
+    setupDistanceUnits: (_form, onChange) => { unitChanged = onChange; },
     localFlightRadiusMeters: 10 * 1609.344,
     mymap: map, createAirportMarker: function () {},
     L: {
@@ -81,7 +84,8 @@ function render(routes, groups, mileage, unit = 'nm') {
       marker: (center, options) => ({center, options})
     }
   });
-  return {paths, links, ready, visibleLabels, mileageValue, mileageExcluded};
+  return {paths, links, ready, visibleLabels, mileageValue, mileageExcluded,
+    changeUnits(value) { unit = value; unitChanged(); }, get viewChanges() { return viewChanges; }};
 }
 
 test('mileage overlay follows flight/group hover and focus, restores totals, and formats thousands', function () {
@@ -179,4 +183,22 @@ test('highlighted multi-leg flights show one aligned label per leg', function ()
   assert.match(group.markers[1].options.icon.html, /rotate\(-90deg\).*30 NM/);
   result.links[0].handlers.blur();
   assert.equal(result.visibleLabels.size, 0);
+});
+
+
+test('changing units updates totals and leg labels without resetting map position', function () {
+  const result = render({'10': [[0, 0], [0, 100]]}, {}, {
+    total_nm: 100, unavailable: 0, distances: {'10': 100}
+  });
+  const initialViewChanges = result.viewChanges;
+  const paths = [...result.paths];
+  result.changeUnits('km');
+  assert.equal(result.mileageValue.textContent, '185.2 km');
+  assert.match([...result.visibleLabels][0].markers[0].options.icon.html, /185.2 km/);
+  assert.equal(result.viewChanges, initialViewChanges);
+  assert.deepEqual(result.paths, paths);
+  result.changeUnits('nm');
+  assert.equal(result.mileageValue.textContent, '100.0 NM');
+  assert.match([...result.visibleLabels][0].markers[0].options.icon.html, /100 NM/);
+  assert.equal(result.viewChanges, initialViewChanges);
 });
