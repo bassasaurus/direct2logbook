@@ -1,10 +1,15 @@
 #!/bin/bash
 set -eu
 
-APP_DIR=/home/blakepowell/app
-APP_VENV="${APP_VENV:-/home/blakepowell/venv}"
+APP_DIR="${D2L_APP_DIR:-/home/blakepowell/app}"
+APP_VENV="${APP_VENV:-/home/blakepowell/venv312}"
 GUNICORN_USER=blakepowell
 GUNICORN_GROUP=blakepowell
+
+[[ -x "$APP_VENV/bin/gunicorn" ]] || {
+  echo "Gunicorn is missing from the configured application environment: $APP_VENV" >&2
+  exit 1
+}
 
 cd "$APP_DIR"
 export DJANGO_SETTINGS_MODULE=logbook.settings

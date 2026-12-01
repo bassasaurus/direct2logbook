@@ -181,7 +181,7 @@ code lacks the conditional send guard. Add this separate entry beside the existi
 webhook monitor in the production user's crontab:
 
 ```cron
-*/5 * * * * cd /home/blakepowell/app && /home/blakepowell/venv/bin/python manage.py reconcile_pdf_requests >> /home/blakepowell/logs/pdf-request-monitor.log 2>&1
+*/5 * * * * cd /home/blakepowell/app && /home/blakepowell/venv312/bin/python manage.py reconcile_pdf_requests >> /home/blakepowell/logs/pdf-request-monitor.log 2>&1
 ```
 
 Verify those paths and inspect the log after the first run. It reports counts;

@@ -1,5 +1,10 @@
 # Staged Python 3.12 migration
 
+Historical migration procedure: references to `/home/blakepowell/venv` below
+identify the pre-migration environment retained for rollback. Current deployment
+and operational commands use `/home/blakepowell/venv312`; the Gunicorn launcher
+now defaults to that environment. See [Production runtime paths](PRODUCTION_RUNTIME_PATHS.md).
+
 **Do not install this branch's requirements into the existing Python 3.10 venv.**
 Keep `/home/blakepowell/venv` and the system Python in place for rollback. Build
 `/home/blakepowell/venv312` separately; do not rename or move either venv (entry-point
@@ -32,8 +37,9 @@ native Supervisor deployment. Python 3.12 has upstream security support to Oct 2
   reinstalling these obsolete pins into production.
 - Three application modules use raw regex strings to eliminate Python 3.12
   invalid-escape warnings without changing regex behavior.
-- deploy/gunicorn_start accepts APP_VENV, defaulting to the original venv. Merely
-  pulling this branch does not change a running service's interpreter.
+- At migration time, deploy/gunicorn_start accepted APP_VENV and defaulted to the
+  original venv. The current launcher defaults to venv312. Merely pulling code
+  does not change a running service's interpreter.
 
 ## Local evidence and limits
 

@@ -25,9 +25,9 @@ restarting both Django and Celery (the worker renders the PDFs):
 
 ```sh
 cd /home/blakepowell/app
-/home/blakepowell/venv/bin/python -m pip install -r requirements.txt
-/home/blakepowell/venv/bin/python -m pip check
-/home/blakepowell/venv/bin/python -c "import reportlab; print(reportlab.Version)"
+/home/blakepowell/venv312/bin/python -m pip install -r requirements.txt
+/home/blakepowell/venv312/bin/python -m pip check
+/home/blakepowell/venv312/bin/python -c "import reportlab; print(reportlab.Version)"
 sudo supervisorctl restart logbook celery
 sudo supervisorctl status logbook celery
 ```

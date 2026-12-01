@@ -185,7 +185,7 @@ outages delay physical removal but do not extend preview validity.
 Keep the existing five-minute cron entry; it now handles both functions:
 
 ```cron
-*/5 * * * * cd /home/blakepowell/app && /home/blakepowell/venv/bin/python manage.py cleanup_csv_previews >> /home/blakepowell/logs/csv-preview-cleanup.log 2>&1
+*/5 * * * * cd /home/blakepowell/app && /home/blakepowell/venv312/bin/python manage.py cleanup_csv_previews >> /home/blakepowell/logs/csv-preview-cleanup.log 2>&1
 ```
 
 Inspect its output after deployment and include this log in server log rotation.
