@@ -3,6 +3,7 @@ import logging
 from django.db.models import F
 from django.utils import timezone
 
+from payments.stripe_sdk import stripe_data
 from payments.models import StripeWebhookFailure
 
 
@@ -11,6 +12,7 @@ logger = logging.getLogger('django.payments.webhooks')
 
 def record_webhook_failure(event):
     """Run outside reconciliation's transaction; monitoring must not change HTTP status."""
+    event = stripe_data(event)
     event_id, event_type = event.get('id'), event.get('type')
     if not isinstance(event_id, str) or not isinstance(event_type, str):
         return

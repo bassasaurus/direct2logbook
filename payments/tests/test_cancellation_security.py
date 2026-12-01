@@ -61,6 +61,16 @@ class SubscriptionCancellationSecurityTests(TestCase):
         self.assertTrue(self.user.profile.active)
         self.modify.assert_not_called()
 
+    def test_sdk_resources_preserve_cancellation_and_remaining_access(self):
+        self.retrieve.return_value = stripe.Subscription.construct_from(self.subscription, 'sk_test_synthetic')
+        self.modify.return_value = stripe.Subscription.construct_from(
+            {**self.subscription, 'cancel_at_period_end': True}, 'sk_test_synthetic')
+        response = self.client.post(self.url, {'csrfmiddlewaretoken': self.csrf_token()})
+        self.assertEqual(response.status_code, 200)
+        self.user.profile.refresh_from_db()
+        self.assertTrue(self.user.profile.canceled)
+        self.assertTrue(self.user.profile.active)
+
     def test_anonymous_get_requires_login(self):
         response = Client().get(self.url)
 
@@ -136,7 +146,7 @@ class SubscriptionCancellationSecurityTests(TestCase):
 
     def test_modify_failure_preserves_local_access_and_shows_retry_message(self):
         token = self.csrf_token()
-        self.modify.side_effect = stripe.error.APIConnectionError('unavailable')
+        self.modify.side_effect = stripe.APIConnectionError('unavailable')
         with self.assertLogs('django.payments.webhooks', level='ERROR'):
             response = self.client.post(self.url, {'csrfmiddlewaretoken': token})
         self.assertEqual(response.status_code, 503)

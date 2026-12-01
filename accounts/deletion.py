@@ -5,6 +5,7 @@ from datetime import timedelta
 from functools import partial
 
 import stripe
+from payments.stripe_sdk import stripe_data
 from django.conf import settings
 from django.contrib.auth import get_user_model, SESSION_KEY
 from django.contrib.sessions.models import Session
@@ -147,11 +148,11 @@ def clean_external_resources(cleanup_id, using='default'):
                 try:
                     subscription = stripe.Subscription.retrieve(
                         subscription_id, api_key=settings.STRIPE_SECRET_KEY)
-                except stripe.error.InvalidRequestError as error:
+                except stripe.InvalidRequestError as error:
                     if missing_resource(error):
                         continue
                     raise
-                customer_id = subscription.get('customer')
+                customer_id = stripe_data(subscription).get('customer')
                 if not isinstance(customer_id, str) or not customer_id:
                     raise CleanupBlocked('MissingStripeCustomer')
                 customers.add(customer_id)
@@ -163,11 +164,11 @@ def clean_external_resources(cleanup_id, using='default'):
                 try:
                     response = stripe.Customer.delete(
                         customer_id, api_key=settings.STRIPE_SECRET_KEY)
-                except stripe.error.InvalidRequestError as error:
+                except stripe.InvalidRequestError as error:
                     if missing_resource(error):
                         continue
                     raise
-                if response.get('deleted') is not True:
+                if stripe_data(response).get('deleted') is not True:
                     raise CleanupBlocked('StripeDeletionNotConfirmed')
             for name in job.media_names:
                 if not Aircraft.objects.using(using).filter(image=name).exists():

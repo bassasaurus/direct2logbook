@@ -5,6 +5,7 @@ from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.decorators.http import require_POST
 import stripe
+from payments.stripe_sdk import stripe_data
 from django.urls import reverse
 from profile.models import Profile
 from datetime import datetime
@@ -31,9 +32,10 @@ def stripe_webhook_view(request):
         event = stripe.Webhook.construct_event(
             request.body, signature, settings.ENDPOINT_SECRET_KEY,
         )
-    except (ValueError, stripe.error.SignatureVerificationError):
+    except (ValueError, stripe.SignatureVerificationError):
         return HttpResponse(status=400)
 
+    event = stripe_data(event)
     try:
         process_stripe_webhook(event)
     except InvalidWebhook:
@@ -97,6 +99,7 @@ def subscription_cancel_view(request):
                 return HttpResponse("No subscription is available to cancel.", status=400)
             subscription = stripe.Subscription.retrieve(
                 profile.subscription_id, api_key=settings.STRIPE_SECRET_KEY)
+            subscription = stripe_data(subscription)
             if (subscription.get('id') != profile.subscription_id
                     or stripe_id(subscription.get('customer')) != profile.customer_id):
                 raise WebhookReconciliationError('Subscription does not match this billing account')
@@ -106,6 +109,7 @@ def subscription_cancel_view(request):
                 updated = stripe.Subscription.modify(
                     profile.subscription_id, cancel_at_period_end=True,
                     api_key=settings.STRIPE_SECRET_KEY)
+            updated = stripe_data(updated)
             if (updated.get('id') != profile.subscription_id
                     or stripe_id(updated.get('customer')) != profile.customer_id):
                 raise WebhookReconciliationError('Updated subscription does not match this billing account')
@@ -113,7 +117,7 @@ def subscription_cancel_view(request):
                     and updated.get('cancel_at_period_end') is not True):
                 raise WebhookReconciliationError('Stripe did not confirm the cancellation')
             apply_subscription_state(profile, updated)
-    except (stripe.error.StripeError, WebhookReconciliationError, ValueError, OverflowError):
+    except (stripe.StripeError, WebhookReconciliationError, ValueError, OverflowError):
         logger.exception('Could not confirm subscription cancellation for user_id=%s', request.user.pk)
         return render(request, 'payments/subscription_canceled.html', {
             'title': 'Cancellation unavailable', 'home_link': reverse('home'),

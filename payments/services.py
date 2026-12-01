@@ -1,6 +1,7 @@
 from django.db import models
 import uuid
 import stripe
+from payments.stripe_sdk import stripe_data
 from datetime import datetime, timedelta, timezone
 from allauth.account.models import EmailAddress
 from django.conf import settings
@@ -101,6 +102,7 @@ def inspect_stripe_trial_subscriptions(user):
     )
 
     for subscription in subscriptions.auto_paging_iter():
+        subscription = stripe_data(subscription)
         metadata = subscription.get("metadata") or {}
 
         if (
@@ -132,7 +134,7 @@ def recover_stripe_trial_subscription(user):
             "Exactly one matching subscription is required"
         )
 
-    subscription = matches[0]
+    subscription = stripe_data(matches[0])
     record = BillingProvisioning.objects.get(user=user)
 
     customer_id = inspection["customer_id"]

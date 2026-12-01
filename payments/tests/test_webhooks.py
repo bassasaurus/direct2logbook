@@ -1,4 +1,5 @@
 import copy
+import stripe
 import hashlib
 import hmac
 import json
@@ -49,7 +50,7 @@ class StripeWebhookReliabilityTests(TestCase):
         return data
 
     def retrieve_subscription(self, subscription_id, **kwargs):
-        return copy.deepcopy(self.subscriptions[subscription_id])
+        return stripe.Subscription.construct_from(copy.deepcopy(self.subscriptions[subscription_id]), "sk_test_synthetic")
 
     def event(self, event_id='evt_current', event_type='customer.subscription.updated', **values):
         obj = {'id': 'sub_current', 'customer': 'cus_owner', 'status': 'active'}

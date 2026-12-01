@@ -3,6 +3,7 @@ import logging
 from urllib.parse import urlsplit
 
 import stripe
+from payments.stripe_sdk import stripe_data
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core import signing
@@ -74,17 +75,18 @@ def start_checkout(request):
             subscriptions = stripe.Subscription.list(
                 customer=profile.customer_id, status='all', limit=100, api_key=settings.STRIPE_SECRET_KEY)
             for subscription in subscriptions.auto_paging_iter():
+                subscription = stripe_data(subscription)
                 if subscription.get('status') not in {'canceled', 'incomplete_expired'}:
                     if subscription.get('status') == 'trialing' and subscription.get('id') == profile.subscription_id:
                         continue
                     return unavailable(request, 'A subscription already exists for your account. Return to your profile to review its status.', 409)
             session = create_session(request, profile.customer_id, prices[plan],
                                      f"d2l-checkout-{request.user.pk}-{intent['nonce']}-{plan}")
-            url = session.get('url')
+            url = stripe_data(session).get('url')
             parts = urlsplit(url) if isinstance(url, str) else None
             if not parts or parts.scheme != 'https' or parts.netloc != 'checkout.stripe.com' or not parts.path.startswith('/'):
                 raise ValueError('Invalid hosted checkout URL')
-    except (stripe.error.StripeError, ValueError):
+    except (stripe.StripeError, ValueError):
         logger.exception('Checkout could not start for user_id=%s', request.user.pk)
         return unavailable(request, 'Checkout is temporarily unavailable. Please try again. Your subscription has not been changed by this request.', 503, retry=True)
     response = HttpResponse(status=303)
