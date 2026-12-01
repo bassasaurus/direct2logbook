@@ -25,6 +25,8 @@ class MedicalForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['medical_issue_date'].required = True
+        for field in self.fields.values():
+            field.help_text = 'Stored as Encrypted Data.'
 
 
 class CertificatesForm(forms.ModelForm):
@@ -125,6 +127,7 @@ class CfiFeaturesForm(forms.ModelForm):
             self.fields.pop('instructor_attestation')
         else:
             self.fields['instructor_attestation'].widget.attrs['required'] = True
+        self.fields['instructor_certificate_number'].help_text = 'Stored as Encrypted Data.'
         self.fields['instructor_end_date'].widget.attrs.update({'class':'form-control','placeholder':'Month/Year'})
         if self.preserve_disabled_settings and self.is_bound and not self.fields['cfi_features_enabled'].widget.value_from_datadict(
                 self.data, self.files, self.add_prefix('cfi_features_enabled')):
@@ -150,3 +153,17 @@ class CfiFeaturesForm(forms.ModelForm):
         if data.get('cfi_features_enabled') and not data.get('instructor_certificate_number') and 'instructor_certificate_number' not in self.errors:
             self.add_error('instructor_certificate_number', 'Enter Certificate Number.')
         return data
+
+
+class PilotCertificateForm(forms.ModelForm):
+    class Meta:
+        model = Profile
+        fields = ('pilot_certificate_number',)
+        labels = {'pilot_certificate_number':'Pilot Certificate Number'}
+        help_texts = {'pilot_certificate_number':'Stored as Encrypted Data.'}
+        widgets = {'pilot_certificate_number':forms.TextInput(attrs={
+            'class':'form-control', 'placeholder':'Certificate Number', 'autocomplete':'off',
+            'autocapitalize':'characters', 'spellcheck':'false'})}
+
+    def clean_pilot_certificate_number(self):
+        return self.cleaned_data['pilot_certificate_number'].strip().upper()

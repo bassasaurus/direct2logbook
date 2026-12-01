@@ -48,3 +48,26 @@ with owner-only permissions and stores only its path in the application .env.
 Back up this key separately in secure recovery storage. A database backup alone
 cannot recover encrypted signatures if the key is lost. The deployment encrypts
 and verifies existing signatures during maintenance, before restarting services.
+
+
+Encrypted profile values
+------------------------
+The saved instructor and pilot certificate numbers, medical issue date, medical
+class choices, age-category flag, medical dismissal date, and reminder preferences
+use field-level authenticated encryption with the existing signature key ring.
+Python forms and authorized APIs still receive their normal values; database
+columns contain enc:v1: ciphertext (or NULL for an absent optional date).
+Names and account email addresses are unchanged. These fields cannot be searched
+or filtered by their decrypted contents in database queries.
+
+Migration profile.0033 encrypts existing values atomically. The application key
+must already be configured and backed up. Stop old application/worker processes
+while applying this schema/data migration, then start the new code; old code
+cannot interpret the new encrypted columns. Rollback decrypts to the old schema.
+
+When rotating keys, configure new and old keys together, run:
+  python manage.py reencrypt_profile_fields
+  python manage.py reencrypt_profile_fields --apply
+Verify reads before retiring the old key. Signature/endorsement encryption has
+its own existing rotation workflow; this command only rotates private profile
+fields. Do not generate a replacement key if an existing key has been lost.

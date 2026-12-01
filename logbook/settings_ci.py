@@ -49,3 +49,8 @@ DB_BACKUP_ALERT_EMAIL = ''
 STRIPE_WEBHOOK_ALERT_EMAIL = ''
 
 BACKGROUND_JOB_ALERT_EMAIL = ''
+
+# Synthetic key for encrypted profile defaults in isolated CI databases only.
+from cryptography.fernet import Fernet
+SIGNATURE_ENCRYPTION_KEYS = [Fernet.generate_key().decode()]
+SIGNATURE_ENCRYPTION_KEY_FILE = ''

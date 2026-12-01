@@ -29,7 +29,8 @@ class SignatureKeySetupTests(TestCase):
                 call_command('configure_signature_encryption', stdout=StringIO())
 
     def test_lost_key_is_not_replaced(self):
-        owner = get_user_model().objects.create_user('key-recovery')
+        with override_settings(SIGNATURE_ENCRYPTION_KEYS=[Fernet.generate_key().decode()]):
+            owner = get_user_model().objects.create_user('key-recovery')
         Profile.objects.filter(user=owner).update(encrypted_signature='unreadable-but-present')
         with TemporaryDirectory() as directory, override_settings(BASE_DIR=directory), patch('pathlib.Path.home', return_value=Path(directory)):
             (Path(directory) / '.env').touch()

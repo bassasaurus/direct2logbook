@@ -182,6 +182,7 @@ class EndorsementForm(forms.Form):
                 else:
                     self.initial.setdefault('pilot_name', self.user.get_full_name())
                     self.initial.setdefault('pilot_email', self.user.email)
+                    self.initial.setdefault('pilot_certificate', self.user.profile.pilot_certificate_number)
             self.initial.setdefault('kind', kind)
             self.initial.setdefault('platform', 'aircraft')
             if flight:
