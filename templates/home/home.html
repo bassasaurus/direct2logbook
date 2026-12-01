@@ -3,8 +3,8 @@
 {% block content %}
 <div class="row home-overview">
   <div class="col-lg-4 home-overview-column">
-    <section class="card" aria-label="Recent"><div class="card-body p-3">
-      <h5><button class="overview-toggle" type="button" aria-expanded="true" aria-controls="recent-flights-content">Recent <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" aria-hidden="true" focusable="false" viewBox="0 0 512 512"><polyline points="112 184 256 328 400 184" style="fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:48px"/></svg></button></h5>
+    <section class="card" aria-label="Recent"><div class="card-body px-3 py-2">
+      <div class="overview-heading-row mb-1"><h5 class="mb-0"><button class="overview-toggle" type="button" aria-expanded="true" aria-controls="recent-flights-content">Recent <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" aria-hidden="true" focusable="false" viewBox="0 0 512 512"><polyline points="112 184 256 328 400 184" style="fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:48px"/></svg></button></h5></div>
       <div id="recent-flights-content" class="overview-content">
         {% for flight in recent %}
           <a class="text-nowrap" href="{% url 'flight_detail' flight.pk %}">{{ flight.date|date:"M j, Y" }} | {% if flight.simulator %}{{ flight.aircraft_type }} {{ flight.device_type|default:"Sim" }}{% else %}{{ flight.route }}{% endif %}</a><br>
@@ -17,8 +17,8 @@
   <div class="row">
   {% for group in reminder_groups %}
   <div class="col-lg-6 home-overview-column home-overview-{{ group.key }}">
-    <section class="card" aria-label="{{ group.title }}"><div class="card-body p-3">
-      <div class="d-flex align-items-baseline gap-3 mb-2 overview-heading-row">
+    <section class="card" aria-label="{{ group.title }}"><div class="card-body px-3 py-2">
+      <div class="d-flex align-items-baseline gap-3 mb-1 overview-heading-row">
         <h5 class="mb-0"><button class="overview-toggle" type="button" aria-expanded="true" aria-controls="{{ group.key }}-content">{{ group.title }} <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" aria-hidden="true" focusable="false" viewBox="0 0 512 512"><polyline points="112 184 256 328 400 184" style="fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:48px"/></svg></button></h5>
         <a href="{% url 'manage_reminders' %}?group={{ group.key }}" class="btn-sm ms-auto">Manage</a>
       </div>
