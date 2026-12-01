@@ -37,11 +37,17 @@ class AdminRegistryTests(SimpleTestCase):
                 self.assertFalse(view.has_add_permission(None))
                 self.assertFalse(view.has_change_permission(None))
                 self.assertFalse(view.has_delete_permission(None))
-                self.assertIsNone(view.actions)
+                if model._meta.label == 'api.DeviceSession':
+                    self.assertEqual(view.actions, ('revoke_sessions',))
+                    self.assertEqual(view.revoke_sessions.allowed_permissions, ['revoke'])
+                else:
+                    self.assertIsNone(view.actions)
                 fields = view.get_readonly_fields(None)
-                for secret in ('encrypted_data', 'token_digest', 'code_hash'):
+                model_fields = {field.name for field in model._meta.fields}
+                for secret in ('encrypted_data', 'token_digest', 'code_hash', 'auth_hash'):
                     self.assertNotIn(secret, fields)
-                    self.assertIn(secret, view.exclude)
+                    if secret in model_fields:
+                        self.assertIn(secret, view.exclude)
 
 
 @override_settings(SECURE_SSL_REDIRECT=False, SIGNATURE_ENCRYPTION_KEYS=[Fernet.generate_key().decode()],

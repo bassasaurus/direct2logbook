@@ -8,8 +8,8 @@
 {% csrf_token %}{{ form.non_field_errors }}
 {{ form.supersedes }}{{ form.flight_index }}{{ form.flight_index.errors }}{{ form.submission_id }}{{ form.expected_body }}{{ form.signed_at }}{{ form.strokes }}{{ form.stroke_aspect_ratio }}
 <div class="col-12">{{ form.kind }}{{ form.kind.errors }}<div id="endorsement-designator" class="small text-muted">{{ endorsement_designator }}</div></div>
-<div class="row g-3 mt-0 mb-3">
-  <div class="col-12 col-md-6 d-flex flex-column">
+<div class="row g-3 mt-0 mb-3 endorsement-form-layout">
+  <div class="col-12 col-md-6 d-flex flex-column endorsement-form-column endorsement-pilot-column">
     <div id="endorsement-test-field" class="col-12 mb-3" hidden></div>
     <div class="col-12 mb-3">{% include 'endorsement/endorsement_field.html' with field=form.completed_date %}</div>
     <div class="col-12 mb-3">{% include 'endorsement/endorsement_field.html' with field=form.aircraft_model %}</div>
@@ -18,11 +18,13 @@
     <div class="col-12 mb-3">{% include 'endorsement/endorsement_field.html' with field=form.platform %}</div>
     <div class="col-12 mb-3" data-ipc-fields hidden>{% include 'endorsement/endorsement_field.html' with field=form.category %}</div>
     <section aria-labelledby="endorsement-pilot-heading">{% include 'endorsement/endorsement_pilot_fields.html' %}</section>
-    {% include 'endorsement/endorsement_preview_card.html' %}
   </div>
-  <div class="col-12 col-md-6">
+  <div class="col-12 col-md-6 endorsement-form-column endorsement-instructor-column">
     {% if form.kind.value != 'LES' %}<div id="endorsement-specific-fields" class="row g-3 mb-3">{% for field in form %}{% if field.name in form.detail_names %}<div class="col-12">{% include 'endorsement/endorsement_field.html' %}</div>{% endif %}{% endfor %}</div>{% endif %}
     <section aria-labelledby="endorsement-instructor-heading">{% include 'endorsement/endorsement_instructor_fields.html' %}</section>
+  </div>
+  <div class="col-12 endorsement-form-column endorsement-preview-column">
+    {% include 'endorsement/endorsement_preview_card.html' %}
   </div>
 </div>
 <p id="endorsement-authorization" aria-live="polite" hidden></p>
@@ -36,6 +38,7 @@
 <button type="submit" data-validation-request class="btn btn-primary">{% if editing_invitation %}Save Changes and Email Instructor{% else %}Email Instructor to Sign{% endif %}</button>
 </form></div></div>
 {{ catalog|json_script:'endorsement-catalog' }}
+<link rel="stylesheet" href="{% static 'css/endorsement_form.css' %}?v=review-stack-1">
 <link rel="stylesheet" href="{% static 'vendor/flatpickr/flatpickr.min.css' %}">
 <link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=duration-no-spinner-2">
 <script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
@@ -43,5 +46,5 @@
 <script src="{% static 'js/endorsement_month.js' %}?v=duration-no-spinner-2" defer></script>
 <script src="{% static 'js/endorsement_catalog.js' %}?v=duration-no-spinner-25" defer></script>
 
-<script src="{% static 'js/instructor_certificate.js' %}" defer></script>
+<script src="{% static 'js/instructor_certificate.js' %}?v=feature-visibility-2" defer></script>
 {% endblock %}

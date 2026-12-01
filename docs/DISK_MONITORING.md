@@ -19,8 +19,8 @@ After deploying, run as the usual server user:
 
 ```sh
 cd /home/blakepowell/app
-/home/blakepowell/venv/bin/python manage.py check_disk_space
-/home/blakepowell/venv/bin/python manage.py check_disk_space --send-test
+/home/blakepowell/venv312/bin/python manage.py check_disk_space
+/home/blakepowell/venv312/bin/python manage.py check_disk_space --send-test
 ```
 
 Confirm the deliberately labelled test email arrives before scheduling. It uses
@@ -31,7 +31,7 @@ required for this cron-only command. Each invocation reads settings anew.
 Append to the user's existing crontab, leaving backup and other jobs intact:
 
 ```cron
-15 * * * * cd /home/blakepowell/app && /home/blakepowell/venv/bin/python manage.py check_disk_space >> /home/blakepowell/logs/disk-space-monitor.log 2>&1
+15 * * * * cd /home/blakepowell/app && /home/blakepowell/venv312/bin/python manage.py check_disk_space >> /home/blakepowell/logs/disk-space-monitor.log 2>&1
 ```
 
 Runs hourly at :15 in server time. Confirm `crontab -l`, inspect the first automatic

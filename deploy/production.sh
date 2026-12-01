@@ -32,6 +32,7 @@ printf 'previous=%s\ntarget=%s\n' "$previous" "$revision" > "$state_dir/last-att
 
 # Fail before changing services if client identity could collapse into one budget.
 git show "$revision:deploy/check_auth_proxy.py" | "$app_python" -
+git show "$revision:deploy/preflight_data.py" | "$app_python" -
 
 # No runtime mutation until a fresh, off-server backup passes verification.
 "$app_python" manage.py backup_database
@@ -67,6 +68,10 @@ git merge --ff-only "$revision"
 "$app_python" manage.py install_registry_cron
 "$app_python" manage.py encrypt_signatures --apply
 "$app_python" manage.py collectstatic --noinput
+# Supervisor invokes this external launcher; changing its tracked copy is insufficient.
+launcher="${D2L_GUNICORN_START:-/home/blakepowell/gunicorn_start}"
+install -m 750 "$app_dir/deploy/gunicorn_start" "$launcher"
+APP_VENV="$(dirname "$(dirname "$app_python")")" D2L_APP_DIR="$app_dir" "$launcher" --check-config
 sudo -n /usr/bin/supervisorctl start logbook celery
 status="$(sudo -n /usr/bin/supervisorctl status logbook celery)"
 printf '%s\n' "$status"

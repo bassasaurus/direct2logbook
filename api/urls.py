@@ -1,3 +1,4 @@
+from api.device_sessions import DeviceSessionUpgradeView, DeviceLogoutView
 from api.instructor_settings import InstructorSettingsView
 from api.flight_defaults import FlightDefaultsView
 from api.mobile_reminders import MobileRegulatoryPreferencesView
@@ -23,6 +24,8 @@ from api.mobile_sync import MobileSessionView, MobileFlightSyncView
 from .mobile_endorsements import MobileEndorsementInvitationResendView, MobileEndorsementCatalogView, MobileEndorsementInvitationView, MobileTrainingEndorsementsView, MobileEndorsementsView, MobileEndorsementPDFView, MobileEndorsementRetryView
 
 urlpatterns = [
+    path('mobile/device-session/', DeviceSessionUpgradeView.as_view(), name='mobile_device_session'),
+    path('mobile/logout/', DeviceLogoutView.as_view(), name='mobile_logout'),
     path('mobile/instructor-settings/', InstructorSettingsView.as_view(), name='mobile_instructor_settings'),
     path('mobile/flight-defaults/', FlightDefaultsView.as_view(), name='mobile_flight_defaults'),
     path('mobile/endorsements/invitations/<int:pk>/resend/',MobileEndorsementInvitationResendView.as_view()),

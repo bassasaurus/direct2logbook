@@ -107,6 +107,7 @@ def validate_rows(user, data, order='auto'):
             message = re.sub(r'^Row \d+: ', '', str(exc))
             if not fields:
                 prefix = message.split(':',1)[0].lower()
+                prefix = {'actual instrument': 'instrument'}.get(prefix, prefix)
                 missing_device = {'Select device type.':'device type', 'Device ID required.':'device id',
                                   'Select BATD or AATD.':'atd type'}
                 fields[prefix if prefix in header else missing_device.get(message,'flight')] = (

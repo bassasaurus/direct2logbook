@@ -60,6 +60,28 @@ class AircraftClassificationFormTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('aircraft_class', form.errors)
 
+    def test_untouched_historical_wake_gap_is_preserved_in_form_and_api(self):
+        from api.serializers import AircraftSerializer
+        from types import SimpleNamespace
+        user = with_part_91_default(get_user_model().objects.create_user(username='wake-gap'))
+        aircraft = Aircraft.objects.create(user=user, aircraft_type='OLD', aircraft_category='A',
+            aircraft_class='SEL', piston=True)
+        form = AircraftForm(instance=aircraft, user=user, data={
+            'aircraft_type':'OLD','aircraft_category':'A','aircraft_class':'SEL',
+            'engine':'piston','tailwheel':True})
+        self.assertTrue(form.is_valid(), form.errors)
+        saved = form.save()
+        self.assertFalse(any((saved.small, saved.large, saved.heavy, saved.superr)))
+        serializer = AircraftSerializer(saved, data={'tailwheel':False}, partial=True,
+            context={'request':SimpleNamespace(user=user)})
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        saved = serializer.save()
+        self.assertFalse(any((saved.small, saved.large, saved.heavy, saved.superr)))
+        serializer = AircraftSerializer(saved, data={'small':True,'heavy':True}, partial=True,
+            context={'request':SimpleNamespace(user=user)})
+        self.assertFalse(serializer.is_valid())
+        self.assertIn('weight_category', serializer.errors)
+
     def test_admin_also_requires_class_and_preserves_untouched_legacy_values(self):
         from flights.admin import AircraftClassificationAdminForm
         user = with_part_91_default(get_user_model().objects.create_user(username='classification-admin'))

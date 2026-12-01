@@ -140,7 +140,7 @@ class CSVCapacityTests(TransactionTestCase):
             'date','aircraft_type__aircraft_type','registration__registration','route','duration',
             'pilot_in_command','second_in_command','cross_country','instructor','dual','solo','simulator',
             'night','instrument','simulated_instrument','landings_day','landings_night','hold','remarks',
-            'device_type','device_id','night_full_stop_count','operating_rule','map_error','aircraft_type_error','registration_error','app_markers'))
+            'device_type','device_id','night_full_stop_count','operating_rule','map_error','app_markers'))
         self.assertEqual(len(saved),COUNT)
         actual=Decimal('.5');device=Decimal(0);roles={name:Decimal('.5') if name=='pilot_in_command' else Decimal(0)
             for name in ('pilot_in_command','second_in_command','cross_country','dual','instructor','solo')}
@@ -153,7 +153,7 @@ class CSVCapacityTests(TransactionTestCase):
             for column,name in ((5,'pilot_in_command'),(6,'second_in_command'),(7,'cross_country'),(14,'instructor'),(15,'dual'),(16,'solo'),(17,'simulator')):
                 expected[name]=Decimal(raw[column])>0
             self.assertEqual({key:saved_row[key] for key in expected},expected,f'Entry {index}')
-            self.assertFalse(saved_row['map_error']);self.assertFalse(saved_row['aircraft_type_error']);self.assertFalse(saved_row['registration_error'])
+            self.assertFalse(saved_row['map_error'])
             self.assertEqual(len(saved_row['app_markers']),0 if sim else 2)
             if sim:device+=Decimal(raw[4])
             else:

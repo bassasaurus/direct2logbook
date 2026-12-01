@@ -257,7 +257,7 @@ class CSVRequiredValueTests(SimpleTestCase):
 
     def test_crew_and_solo_landing_requirements_match_flight_form(self):
         for values, message in [
-            (row(**{'5': '0', '6': '0', '15': '0', '16': '0'}), 'Select PIC, SIC, Solo, or Dual'),
+            (row(**{'5': '0', '6': '0', '15': '0', '16': '0'}), 'Select PIC, SIC, Solo, Dual Received, or CFI'),
             (row(**{'16': '1.5', '11': '0', '12': '0'}), 'Enter Day or Night landings for Solo'),
             (device_row(**{'7': '1.5'}), 'Select either Sim or Cross-country'),
         ]:

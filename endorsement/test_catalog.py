@@ -91,6 +91,15 @@ class CatalogTests(TestCase):
             form=self.form(kind,**{name:'invented'})
             self.assertFalse(form.is_valid());self.assertIn(name,form.errors)
 
+    def test_lesson_details_allow_two_thousand_characters_without_truncating(self):
+        form = self.form('LES', detail_1='X' * 2000)
+        self.assertEqual(form.fields['detail_1'].max_length, 2000)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertIn('X' * 2000, form.cleaned_data['expected_body'])
+        invalid = self.form('LES', detail_1='X' * 2001)
+        self.assertFalse(invalid.is_valid())
+        self.assertIn('detail_1', invalid.errors)
+
     def test_lesson_details_are_the_only_new_flight_linked_record_and_do_not_complete_checks(self):
         self.client.force_login(self.user)
         url=reverse('endorsement_create',args=[self.flight.pk])

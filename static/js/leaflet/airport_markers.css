@@ -17,6 +17,7 @@
 #route-mileage-excluded { flex-basis: 100%; font-size: .75rem; }
 .mileage-units {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 1px;
   padding: 2px;
   margin: 0;
@@ -136,3 +137,5 @@
     color: #a8c7ff;
   }
 }
+
+.mileage-units [data-distance-unit-status] { flex-basis: 100%; font-size: .75rem; color: var(--bs-danger-text-emphasis, #b02a37); }

@@ -104,6 +104,7 @@ class CfiFeaturesForm(forms.ModelForm):
 
 
     def __init__(self, *args, **kwargs):
+        self.preserve_disabled_settings = kwargs.pop('preserve_disabled_settings', True)
         if args and args[0] is not None and 'instructor_kind' not in args[0]:
             data = args[0].copy()
             data['instructor_kind'] = kwargs['instance'].instructor_kind
@@ -116,6 +117,10 @@ class CfiFeaturesForm(forms.ModelForm):
             args = (data, *args[1:])
         super().__init__(*args, **kwargs)
         self.fields['instructor_end_date'].widget.attrs.update({'class':'form-control','placeholder':'Month/Year'})
+        if self.preserve_disabled_settings and self.is_bound and not self.fields['cfi_features_enabled'].widget.value_from_datadict(
+                self.data, self.files, self.add_prefix('cfi_features_enabled')):
+            for name in ('instructor_kind', 'instructor_certificate_number', 'instructor_date_type', 'instructor_end_date'):
+                self.fields[name].disabled = True
 
     def clean_instructor_end_date(self):
         import calendar
@@ -123,6 +128,8 @@ class CfiFeaturesForm(forms.ModelForm):
         return value.replace(day=calendar.monthrange(value.year, value.month)[1]) if value else None
 
     def clean_instructor_certificate_number(self):
+        if self.preserve_disabled_settings and not self.cleaned_data.get('cfi_features_enabled'):
+            return self.instance.instructor_certificate_number
         from .certificate_numbers import instructor_certificate_number
         return instructor_certificate_number(self.cleaned_data.get('instructor_certificate_number'),
             flight_instructor=self.cleaned_data.get('instructor_kind', 'flight_instructor') != 'ground_instructor')

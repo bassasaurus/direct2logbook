@@ -80,8 +80,8 @@ Create the private state directory and perform the first verified backup:
 ```sh
 install -d -m 700 /home/blakepowell/db-backup-state
 cd /home/blakepowell/app
-/home/blakepowell/venv/bin/python manage.py backup_database
-/home/blakepowell/venv/bin/python manage.py check_database_backups
+/home/blakepowell/venv312/bin/python manage.py backup_database
+/home/blakepowell/venv312/bin/python manage.py check_database_backups
 ```
 
 Require both commands to pass before scheduling. Use rclone lsd
@@ -97,8 +97,8 @@ server the nightly run is 08:00 UTC (03:00 Chicago in winter, 04:00 in summer).
 Adjust with the operator if a different backup window is needed.
 
 ```cron
-0 8 * * * cd /home/blakepowell/app && /home/blakepowell/venv/bin/python manage.py backup_database >> /home/blakepowell/logs/database-backup.log 2>&1
-30 * * * * cd /home/blakepowell/app && /home/blakepowell/venv/bin/python manage.py check_database_backups >> /home/blakepowell/logs/database-backup-check.log 2>&1
+0 8 * * * cd /home/blakepowell/app && /home/blakepowell/venv312/bin/python manage.py backup_database >> /home/blakepowell/logs/database-backup.log 2>&1
+30 * * * * cd /home/blakepowell/app && /home/blakepowell/venv312/bin/python manage.py check_database_backups >> /home/blakepowell/logs/database-backup-check.log 2>&1
 ```
 
 Check the first cron runs and include logs in server log rotation. A nightly
@@ -106,7 +106,7 @@ schedule means up to roughly one day of data loss between successful backups.
 Retention is a separate opt-in command. Start with a preview:
 
 ```sh
-/home/blakepowell/venv/bin/python manage.py prune_database_backups
+/home/blakepowell/venv312/bin/python manage.py prune_database_backups
 ```
 
 It requires a healthy latest backup, a dedicated remote subfolder, valid manifests
@@ -123,7 +123,7 @@ Retention does not guarantee a fixed storage limit as database size grows.
 After the preview is reviewed, replace the daily backup cron line with:
 
 ```cron
-0 8 * * * cd /home/blakepowell/app && (/home/blakepowell/venv/bin/python manage.py backup_database && /home/blakepowell/venv/bin/python manage.py prune_database_backups --apply) >> /home/blakepowell/logs/database-backup.log 2>&1
+0 8 * * * cd /home/blakepowell/app && (/home/blakepowell/venv312/bin/python manage.py backup_database && /home/blakepowell/venv312/bin/python manage.py prune_database_backups --apply) >> /home/blakepowell/logs/database-backup.log 2>&1
 ```
 
 Leave the hourly health check in place. The `&&` ensures failed backups do not

@@ -61,7 +61,7 @@ class InlineErrorTests(TestCase):
 
     def test_error_filter_preserves_pagination_and_summary_is_bounded(self):
         for index in range(41):
-            self.flight(crew_error='Please select a crew position.')
+            self.flight(map_error='Unknown airport codes: XXXX')
         good = self.flight()
         response = self.client.get(reverse('flight_list') + '?errors=1')
         self.assertEqual(response.context['paginator'].count, 41)
@@ -71,12 +71,11 @@ class InlineErrorTests(TestCase):
         response = self.client.get(reverse('flight_list') + '?errors=1&page=2')
         self.assertEqual(len(response.context['object_list']), 1)
 
-    def test_null_and_short_duration_match_displayed_error_predicate(self):
+    def test_database_prevents_null_and_zero_completed_duration(self):
+        from django.db import IntegrityError, transaction
         for duration in (None, 0):
-            flight = self.flight(duration=duration)
-            self.assertTrue(flight.has_errors)
-            self.assertTrue(Flight.objects.filter(pk=flight.pk).filter(flight_error_filter()).exists())
-            self.assertIn('Please check the duration of this flight.', flight.validation_errors)
+            with self.subTest(duration=duration), self.assertRaises(IntegrityError), transaction.atomic():
+                self.flight(duration=duration)
         self.assertFalse(self.flight(duration=Decimal('0.1')).has_errors)
 
     def test_healthy_logbook_has_no_error_summary(self):
@@ -175,7 +174,7 @@ class InlineErrorTests(TestCase):
             self.assertContains(response, 'class="text-danger detail-delete">Delete</a>', count=int(detail == 'flight_detail'))
             self.assertContains(response, f'href="{reverse(update, args=[pk])}" class="detail-update text-primary">Update</a>', count=1)
             self.assertEqual(response.content.count(f'href="{reverse(update, args=[pk])}"'.encode()), 1)
-        Flight.objects.filter(pk=flight.pk).update(crew_error='Please select a crew position.')
+        Flight.objects.filter(pk=flight.pk).update(map_error='Unknown airport codes: XXXX')
         Aircraft.objects.filter(pk=self.aircraft.pk).update(piston=False)
         TailNumber.objects.filter(pk=self.tail.pk).update(is_91=False)
         for detail, update, pk in pages:

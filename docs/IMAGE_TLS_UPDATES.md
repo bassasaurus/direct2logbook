@@ -58,9 +58,9 @@ building against a different system OpenSSL:
 
 ```sh
 cd /home/blakepowell/app
-/home/blakepowell/venv/bin/python -m pip install --only-binary=Pillow,cryptography,cffi -r requirements.txt
-/home/blakepowell/venv/bin/python -m pip check
-/home/blakepowell/venv/bin/python manage.py check
+/home/blakepowell/venv312/bin/python -m pip install --only-binary=Pillow,cryptography,cffi -r requirements.txt
+/home/blakepowell/venv312/bin/python -m pip check
+/home/blakepowell/venv312/bin/python manage.py check
 sudo supervisorctl restart logbook celery
 sudo supervisorctl status logbook celery
 ```
@@ -70,7 +70,7 @@ stop before restarting and inspect Python version, architecture and pip version.
 Do not disable TLS validation. Record installed versions if troubleshooting:
 
 ```sh
-/home/blakepowell/venv/bin/python -m pip show Pillow cryptography cffi certifi requests urllib3 idna
+/home/blakepowell/venv312/bin/python -m pip show Pillow cryptography cffi certifi requests urllib3 idna
 ```
 
 Verify normal sign-in, social sign-in if enabled, a PDF request through email

@@ -1,3 +1,4 @@
+from flights.instrument_categories import INSTRUMENT_CATEGORY_CHOICES, instrument_category_for_aircraft
 """Shared BFR/IPC capture, exact-text checks and idempotent signing."""
 from datetime import timedelta
 import hashlib
@@ -76,7 +77,7 @@ class EndorsementForm(forms.Form):
         widget=NamedDateInput(format='%b %d, %Y'), label='Completion Date')
     flight_index = forms.IntegerField(required=False, min_value=1, widget=forms.HiddenInput, label='Flight Index')
     platform = forms.ChoiceField(required=False, choices=[('aircraft', 'Aircraft'), ('FFS', 'Full Flight Simulator'), ('FTD', 'Flight Training Device')], label='Training Platform')
-    category = forms.ChoiceField(required=False, choices=[('', 'IPC Category'), ('A', 'Airplane'), ('R', 'Helicopter')], label='IPC Category')
+    category = forms.ChoiceField(required=False, choices=[('', 'IPC Category'), *INSTRUMENT_CATEGORY_CHOICES], label='IPC Category')
     aircraft_model = forms.CharField(required=False, max_length=120, label='Aircraft Type')
     instructor_name = forms.CharField(max_length=120, label='Instructor Name')
     instructor_certificate = forms.CharField(max_length=40, label='Instructor Certificate Number')
@@ -191,12 +192,7 @@ class EndorsementForm(forms.Form):
     def legacy_category(self):
         if not self.flight:
             return ''
-        aircraft = self.flight.aircraft_type
-        if aircraft.aircraft_category == 'A':
-            return 'A'
-        if aircraft.aircraft_category == 'R' and aircraft.aircraft_class == 'HELO':
-            return 'R'
-        return ''
+        return instrument_category_for_aircraft(self.flight.aircraft_type)
 
     @property
     def ipc_category(self):
@@ -249,11 +245,11 @@ class EndorsementForm(forms.Form):
         if data.get('kind') in ('BFR','IPC') and data.get('platform') not in ('aircraft', 'FFS', 'FTD'):
             self.add_error('platform', 'Use an aircraft, approved FFS or FTD for a BFR or IPC.')
         if data.get('kind') == 'IPC':
-            if data.get('category') not in ('A', 'R'):
-                self.add_error('category', 'Choose Airplane or Helicopter for IPC.')
+            if data.get('category') not in dict(INSTRUMENT_CATEGORY_CHOICES):
+                self.add_error('category', 'Choose the IPC aircraft category.')
                 # Keep the legacy field-specific error contract.
                 if 'category' not in self.data:
-                    self.add_error('kind', 'IPC reminders currently support Airplane and Helicopter.')
+                    self.add_error('kind', 'Choose a supported IPC aircraft category.')
             if not data.get('aircraft_model'):
                 self.add_error('aircraft_model', 'Enter the aircraft type.')
         if self.data.get('supporting_flights'):

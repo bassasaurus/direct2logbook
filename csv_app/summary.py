@@ -1,5 +1,6 @@
 """Final review uses the same rounded, typed payload as the import service."""
 from decimal import Decimal
+from flights.duration import DURATION_REVIEW_MESSAGE
 from .validation import parse_csv
 from .mapping import LABELS
 
@@ -16,6 +17,9 @@ def import_summary(batch):
     for row in staged:
         if not row['excluded']:
             warnings.extend(LABELS.get(name, name.title()) + ': ' + note for name, note in row.get('field_conversions', {}).items())
+    long_count = sum(row['duration'] > 30 for row in rows)
+    if long_count:
+        warnings.append(f'{long_count} {"entry" if long_count == 1 else "entries"}: {DURATION_REVIEW_MESSAGE}')
     warnings.append('Hours are rounded to the nearest tenth.')
     roles = ('pilot_in_command', 'second_in_command', 'cross_country', 'instructor', 'dual', 'solo')
     if any(any(row.get(role) for role in roles) for row in rows):

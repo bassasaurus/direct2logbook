@@ -7,6 +7,7 @@ from collections import OrderedDict
 
 from flights.models import Flight, Aircraft, TailNumber, Approach, Holding
 from flights.record_validation import validate_aircraft, validate_flight, validate_tailnumber
+from flights.duration import MIN_FLIGHT_DURATION, MAX_FLIGHT_DURATION, DURATION_MIN_MESSAGE, DURATION_LIMIT_MESSAGE
 
 def serializer_owner(serializer):
     request = serializer.context.get('request')
@@ -39,6 +40,8 @@ class FriendlyValidationSerializer(serializers.ModelSerializer):
                     if isinstance(validator, MinValueValidator) and validator.limit_value == 0:
                         validator.message = 'Hours cannot be negative.'
                 field.validators.insert(0, MinValueValidator(0, 'Hours cannot be negative.'))
+        if 'duration' in fields:
+            fields['duration'].error_messages['min_value'] = DURATION_MIN_MESSAGE
         return fields
 
 
@@ -109,6 +112,12 @@ class FlightApproachWriteSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(required=False, min_value=1)
     flight_object = serializers.IntegerField(required=False, allow_null=True)
 
+    from flights.approach_choices import ALL_APPROACH_CHOICES
+    approach_type = serializers.ChoiceField(choices=ALL_APPROACH_CHOICES, allow_blank=True)
+    number = serializers.IntegerField(min_value=1, max_value=2147483647, required=True, allow_null=False,
+        error_messages={'required': 'Enter approach count.', 'null': 'Enter approach count.',
+                        'min_value': 'Use a positive whole number.'})
+
     class Meta:
         model = Approach
         fields = ['id', 'flight_object', 'approach_type', 'number']
@@ -129,6 +138,10 @@ class FlightSerializer(FriendlyValidationSerializer):
         read_only_fields = ['user', 'legacy_operating_rules']
         extra_kwargs = {'remarks': {'trim_whitespace': False}}
 
+    duration = serializers.DecimalField(max_digits=3, decimal_places=1, required=True, allow_null=False,
+        min_value=MIN_FLIGHT_DURATION, max_value=MAX_FLIGHT_DURATION,
+        error_messages={'null': 'Required', 'min_value': DURATION_MIN_MESSAGE, 'max_value': DURATION_LIMIT_MESSAGE})
+
     revision = SerializerMethodField()
 
     def get_revision(self, obj):
@@ -140,8 +153,8 @@ class FlightSerializer(FriendlyValidationSerializer):
     approaches = SerializerMethodField(source='get_approaches')
     holding = SerializerMethodField(source='get_holding')
 
-    landings_day = serializers.IntegerField(min_value=0, max_value=20, required=False, allow_null=True)
-    landings_night = serializers.IntegerField(min_value=0, max_value=20, required=False, allow_null=True)
+    landings_day = serializers.IntegerField(min_value=0, max_value=2147483647, required=False, allow_null=True)
+    landings_night = serializers.IntegerField(min_value=0, max_value=2147483647, required=False, allow_null=True)
     night = serializers.DecimalField(max_digits=6, decimal_places=1, required=False, allow_null=True, coerce_to_string=False)
     instrument = serializers.DecimalField(max_digits=6, decimal_places=1, required=False, allow_null=True, coerce_to_string=False)
     simulated_instrument = serializers.DecimalField(max_digits=6, decimal_places=1, required=False, allow_null=True, coerce_to_string=False)
@@ -158,15 +171,17 @@ class FlightSerializer(FriendlyValidationSerializer):
 
         if data.get('landings_night') == '':
             data['landings_night'] = None
+        if data.get('night_full_stop_count') == '':
+            data['night_full_stop_count'] = None
 
         if data.get('instrument') == '':
-            del data['instrument']
+            data['instrument'] = None
 
         if data.get('simulated_instrument') == '':
-           del data['simulated_instrument']
+           data['simulated_instrument'] = None
 
         if data.get('night') == '':
-           del data['night']
+           data['night'] = None
 
         if data.get('holding') == 'false':
             del data['holding']
@@ -175,18 +190,28 @@ class FlightSerializer(FriendlyValidationSerializer):
         if not isinstance(approach_list, list):
             raise serializers.ValidationError({'approaches': 'Expected a list.'})
         # Preserve the existing mobile form convention for empty approach rows.
-        rows = [row for row in approach_list
-                if not isinstance(row, dict) or row.get('number') != '']
+        indexed_rows = [(index, row) for index, row in enumerate(approach_list)
+                if not isinstance(row, dict) or row.get('number') not in ('', None) or row.get('approach_type')]
+        rows = [row for _, row in indexed_rows]
         nested = FlightApproachWriteSerializer(data=rows, many=True)
         if not nested.is_valid():
             errors = nested.errors
             # Preserve the mobile API's row-indexed list contract across DRF 3.18.
             if isinstance(errors, dict) and all(isinstance(key, int) for key in errors):
                 errors = [errors.get(index, {}) for index in range(len(rows))]
+            if isinstance(errors, list):
+                indexed_errors = [{} for _ in approach_list]
+                for (index, _), error in zip(indexed_rows, errors):
+                    indexed_errors[index] = error
+                errors = indexed_errors
             raise serializers.ValidationError({'approaches': errors})
 
         self._validated_approaches = nested.validated_data
         current_flight_id = self.instance.pk if self.instance is not None else None
+        for row in self._validated_approaches:
+            if not row['approach_type'] and (self.instance is None or not Approach.objects.filter(
+                flight_object=self.instance, approach_type='', number=row['number']).exists()):
+                raise serializers.ValidationError({'approaches': 'Choose approach type.'})
         for approach in self._validated_approaches:
             if 'flight_object' in approach:
                 if approach['flight_object'] != current_flight_id:
@@ -204,6 +229,12 @@ class FlightSerializer(FriendlyValidationSerializer):
 
         return super(FlightSerializer, self).to_internal_value(data)
 
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # Older web entries stored Holding only in the related row.
+        data['hold'] = bool(data.get('hold') or any(row['hold'] for row in data['holding']))
+        return data
 
     def get_approaches(self, obj):
         approach_queryset = Approach.objects.filter(flight_object=obj.pk)
@@ -224,7 +255,8 @@ class FlightSerializer(FriendlyValidationSerializer):
             ('registration', TailNumber, 'registration'),
         ):
             if field == 'registration' and sim and not self.initial_data.get(field):
-                attrs[field] = None
+                if self.instance is None or field in self.initial_data:
+                    attrs[field] = None
             elif field in self.initial_data:
                 attrs[field] = owned_relation(
                     model, owner, self.initial_data[field], lookup, field,
@@ -251,6 +283,8 @@ class FlightSerializer(FriendlyValidationSerializer):
         flight = Flight.objects.create(**validated_data)
         for approach in self._validated_approaches:
             Approach.objects.create(flight_object=flight, **approach)
+        from flights.holding import mirror_holding
+        mirror_holding(flight)
         return flight
 
     @transaction.atomic
@@ -279,6 +313,9 @@ class FlightSerializer(FriendlyValidationSerializer):
                 for name, value in values.items():
                     setattr(existing, name, value)
                 existing.save()
+        if 'hold' in validated_data:
+            from flights.holding import mirror_holding
+            mirror_holding(instance)
         return instance
 
 

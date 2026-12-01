@@ -108,7 +108,7 @@ class DefaultsSettingsTests(TestCase):
             self.assertTrue(form.is_valid(), form.errors)
             self.assertEqual(form.cleaned_data['instructor_certificate_number'], expected)
         for value in ['1234567', '1234567890', '123ABC', '123CFICFI', '123-4567', '１２３４５６７']:
-            form = CfiFeaturesForm({'instructor_kind':'flight_instructor','instructor_certificate_number':value}, instance=self.user.profile)
+            form = CfiFeaturesForm({'cfi_features_enabled':'on','instructor_kind':'flight_instructor','instructor_certificate_number':value}, instance=self.user.profile)
             self.assertFalse(form.is_valid(), value)
             self.assertIn('instructor_certificate_number', form.errors)
         response = self.client.post('/accounts/settings/', {'section':'cfi_features','cfi_features_enabled':'on','instructor_kind':'ground_instructor','instructor_certificate_number':'1234567'})
@@ -124,3 +124,15 @@ class DefaultsSettingsTests(TestCase):
         self.assertEqual(form.errors['instructor_certificate_number'], ['Append CFI to Certificate Number'])
         form = CfiFeaturesForm({'cfi_features_enabled':'on','instructor_kind':'flight_instructor','instructor_certificate_number':''}, instance=self.user.profile)
         self.assertFalse(form.is_valid())
+
+    def test_disabling_instructor_features_hides_details_and_preserves_presets(self):
+        profile = self.user.profile
+        profile.cfi_features_enabled = True
+        profile.instructor_certificate_number = '1234567CFI'
+        profile.save(update_fields=['cfi_features_enabled', 'instructor_certificate_number'])
+        response = self.client.post('/accounts/settings/', {'section': 'cfi_features'})
+        self.assertEqual(response.status_code, 302)
+        profile.refresh_from_db()
+        self.assertFalse(profile.cfi_features_enabled)
+        self.assertEqual(profile.instructor_certificate_number, '1234567CFI')
+        self.assertContains(self.client.get('/accounts/settings/'), 'data-instructor-feature-fields hidden disabled')

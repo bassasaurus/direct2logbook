@@ -20,17 +20,17 @@ class CSVSecurityTests(TestCase):
         for name in ('csv_download', 'csv_inspect', 'csv_upload'):
             self.assertEqual(Client().get(reverse(name)).status_code, 302)
 
-    @patch('csv_app.views.queue_csv_import')
+    @patch('csv_app.views.review.queue_csv_import')
     def test_get_cannot_start_import(self, importer):
         self.assertEqual(self.client.get(reverse('csv_upload')).status_code, 405)
         importer.assert_not_called()
 
-    @patch('csv_app.views.queue_csv_import')
+    @patch('csv_app.views.review.queue_csv_import')
     def test_post_requires_csrf(self, importer):
         self.assertEqual(self.client.post(reverse('csv_upload')).status_code, 403)
         importer.assert_not_called()
 
-    @patch('csv_app.views.queue_csv_import')
+    @patch('csv_app.views.review.queue_csv_import')
     def test_authenticated_csrf_post_uses_current_user_and_batch_token(self, importer):
         page = self.client.get(reverse('csv_inspect'))
         token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', page.content.decode()).group(1)

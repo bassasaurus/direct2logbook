@@ -5,6 +5,13 @@ from django.http import HttpResponse
 
 logger = logging.getLogger(__name__)
 MESSAGES = {
+    'flight_device_metadata_complete': ('device_type', 'Complete device type, classification and ID.'),
+    'flight_device_credit_complete': ('instrument_credit_eligible', 'Select Dual and enter instrument time.'),
+    'flight_device_no_xc': ('cross_country', 'Select either Sim or Cross-country.'),
+    'flight_aircraft_instrument_total_valid': ('instrument', 'Combined instrument time cannot exceed Duration.'),
+    'flight_actual_instrument_within_duration': ('instrument', 'Cannot exceed duration.'),
+    'flight_sim_instrument_within_duration': ('simulated_instrument', 'Cannot exceed duration.'),
+    'flight_duration_valid': ('duration', 'Enter Duration Between 0.1 and 60.0 Hours.'),
     'reminder_ipc_complete': ('ipc_completed_date', 'Enter the IPC completion date.'),
     'reminder_instructor_complete': ('instructor_period_start', 'Enter the recent-experience period start date.'),
     'reminder_condition_valid': ('condition', 'Choose a flight condition.'),

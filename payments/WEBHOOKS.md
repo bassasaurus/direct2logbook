@@ -107,7 +107,7 @@ Schedule independently of Celery so a worker outage does not stop the checks.
 Add this to `crontab -e` for the production app user:
 
 ```cron
-*/5 * * * * cd /home/blakepowell/app && /home/blakepowell/venv/bin/python manage.py check_stripe_webhooks >> /home/blakepowell/logs/stripe-webhook-monitor.log 2>&1
+*/5 * * * * cd /home/blakepowell/app && /home/blakepowell/venv312/bin/python manage.py check_stripe_webhooks >> /home/blakepowell/logs/stripe-webhook-monitor.log 2>&1
 ```
 
 Verify those paths before installing the entry, check the monitor log after its

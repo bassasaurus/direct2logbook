@@ -28,12 +28,13 @@ class OnDemandCheckoutTests(TestCase):
         self.client = Client(enforce_csrf_checks=True)
         self.client.force_login(self.user)
         self.url = reverse('start_checkout')
-        create_patch = patch('payments.checkout.stripe.checkout.Session.create', return_value={
-                             'id': 'cs_test', 'url': 'https://checkout.stripe.com/c/pay/cs_test'})
+        create_patch = patch('payments.checkout.stripe.checkout.Session.create', return_value=stripe.checkout.Session.construct_from({
+                             'id': 'cs_test', 'url': 'https://checkout.stripe.com/c/pay/cs_test'}, 'sk_test_synthetic'))
         self.create = create_patch.start()
         self.addCleanup(create_patch.stop)
         subscription_patch = patch('payments.checkout.stripe.Subscription.list', return_value=SimpleNamespace(auto_paging_iter=lambda: iter([
-            {'id': 'sub_trial', 'status': 'trialing'}, {'id': 'sub_old', 'status': 'canceled'}])))
+            stripe.Subscription.construct_from({'id': 'sub_trial', 'status': 'trialing'}, 'sk_test_synthetic'),
+            stripe.Subscription.construct_from({'id': 'sub_old', 'status': 'canceled'}, 'sk_test_synthetic')])))
         self.subscriptions = subscription_patch.start()
         self.addCleanup(subscription_patch.stop)
 
@@ -45,7 +46,7 @@ class OnDemandCheckoutTests(TestCase):
                 'checkout_request': re.search(r'name="checkout_request" value="([^"]+)"', html)[1], 'plan': 'monthly'}
 
     def test_profile_loads_without_any_checkout_or_subscription_api_calls(self):
-        self.create.side_effect = stripe.error.APIConnectionError('Stripe unavailable')
+        self.create.side_effect = stripe.APIConnectionError('Stripe unavailable')
         self.form()
         self.create.assert_not_called()
         self.subscriptions.assert_not_called()
@@ -122,7 +123,7 @@ class OnDemandCheckoutTests(TestCase):
 
     def test_stripe_failure_preserves_subscription_and_offers_same_intent_retry(self):
         data = self.form()
-        self.create.side_effect = stripe.error.APIConnectionError('unavailable')
+        self.create.side_effect = stripe.APIConnectionError('unavailable')
         with self.assertLogs('payments.checkout', level='ERROR'):
             response = self.client.post(self.url, data)
         self.assertContains(response, 'Try again', status_code=503)

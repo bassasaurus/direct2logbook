@@ -13,11 +13,13 @@ function setup(value, role='flight_instructor', settings=false) {
   input.after=node=>{nodes[node.id]=node;};
   input.setCustomValidity=error=>{input.error=error;};
   form.elements = {[settings?'instructor_kind':'issuer_role']:{value:role},cfi_features_enabled:{checked:true}};
+  const details = {}, dates = {};
+  form.querySelector = selector => selector === '[data-instructor-feature-fields]' ? details : dates;
   const document = new EventTarget();document.querySelectorAll=()=>[input];
   document.getElementById=id=>nodes[id];document.createElement=()=>({setAttribute(){}});
   vm.runInNewContext(source,{document,Event});
   document.dispatchEvent(new Event('DOMContentLoaded'));
-  return {form,input,attrs,classes,nodes};
+  return {form,input,attrs,classes,nodes,details,dates};
 }
 test('missing CFI stays invalid and is never appended automatically', () => {
   const {input,attrs,classes,nodes}=setup('1234567');
@@ -53,4 +55,13 @@ test('enabled instructor features require a number and maintain the red outline 
   assert.equal(input.required,true);assert.equal(classes.has('is-invalid'),true);
   form.elements.cfi_features_enabled.checked=false;form.dispatchEvent(new Event('change'));
   assert.equal(input.required,false);assert.equal(classes.has('is-invalid'),false);
+});
+
+test('disabled instructor features hide details, clear errors and restore validation when enabled', () => {
+  const {form,input,details}=setup('1234567','flight_instructor',true);
+  form.elements.cfi_features_enabled.checked=false;form.dispatchEvent(new Event('change'));
+  assert.equal(details.hidden,true);assert.equal(details.disabled,true);assert.equal(input.error,'');
+  form.elements.cfi_features_enabled.checked=true;form.dispatchEvent(new Event('change'));
+  assert.equal(details.hidden,false);assert.equal(details.disabled,false);
+  assert.equal(input.error,'Append CFI to Certificate Number');
 });

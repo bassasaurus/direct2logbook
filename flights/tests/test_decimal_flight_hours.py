@@ -27,7 +27,7 @@ class DecimalFlightHoursTests(TestCase):
         tail = TailNumber.objects.create(user=user, aircraft=aircraft, registration='N123')
         self.flight = Flight.objects.create(user=user, aircraft_type=aircraft,
                                             registration=tail, date=date(2026, 1, 1),
-                                            duration='1.0', pilot_in_command=True, route='IAH-LAX')
+                                            duration='2.0', pilot_in_command=True, route='IAH-LAX')
 
     def test_database_stores_tenths_and_keeps_nulls(self):
         for field in FIELDS:
@@ -92,7 +92,7 @@ class DecimalHoursMigrationTests(TransactionTestCase):
             ids = []
             for value in (0.1, 0.2, 1.25, None, 0.0):
                 row = Flight.objects.create(user_id=user.pk, aircraft_type_id=aircraft.pk, registration_id=tail.pk,
-                                           date=date(2026, 1, 1), route='IAH-LAX', duration=1,
+                                           date=date(2026, 1, 1), route='IAH-LAX', duration=3,
                                            **{field: value for field in FIELDS})
                 ids.append(row.pk)
             MigrationExecutor(connection).migrate(latest)

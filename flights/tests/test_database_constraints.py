@@ -48,15 +48,19 @@ class DatabaseConstraintTests(TestCase):
         Aircraft.objects.filter(pk=self.aircraft.pk).update(aircraft_type='a320')
         TailNumber.objects.filter(pk=self.tail.pk).update(registration='n123ab')
 
-    def test_hours_reject_negatives_but_preserve_zero_and_optional_null(self):
+    def test_hours_reject_negatives_and_only_optional_hours_allow_zero_or_null(self):
         for model, pk, fields in [(Flight, self.flight.pk, ('duration', 'night', 'instrument', 'simulated_instrument')),
             (Imported, self.imported.pk, ('total_time', 'pilot_in_command', 'second_in_command', 'cross_country',
                 'instructor', 'dual', 'solo', 'instrument', 'night', 'simulated_instrument', 'simulator'))]:
             for field in fields:
                 with self.subTest(model=model.__name__, field=field):
                     self.rejects(lambda: model.objects.filter(pk=pk).update(**{field: -0.1}))
-                    model.objects.filter(pk=pk).update(**{field: 0})
-                    model.objects.filter(pk=pk).update(**{field: None})
+                    if model is Flight and field == 'duration':
+                        self.rejects(lambda: model.objects.filter(pk=pk).update(**{field: 0}))
+                        self.rejects(lambda: model.objects.filter(pk=pk).update(**{field: None}))
+                    else:
+                        model.objects.filter(pk=pk).update(**{field: 0})
+                        model.objects.filter(pk=pk).update(**{field: None})
 
     def test_form_and_api_duplicate_checks_return_field_errors(self):
         aircraft_data = {'aircraft_type': 'a320', 'aircraft_category': 'A', 'aircraft_class': 'MEL',

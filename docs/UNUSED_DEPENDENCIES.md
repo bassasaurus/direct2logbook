@@ -1,5 +1,9 @@
 # Remove unused production dependencies
 
+Historical cleanup notes. For the current audit and Stripe SDK upgrade, see
+[Production dependency cleanup](DEPENDENCY_CLEANUP.md). The current deployment
+uses exact dependency synchronization, replacing the manual removal below.
+
 Removes the requirement pins for jsonpickle 1.2, django-debug-toolbar 2.2 and
 future 0.18.0. None has an application import or an active installed-package
 dependency in the reviewed Python 3.12 environment. Debug Toolbar was absent from

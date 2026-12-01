@@ -250,6 +250,14 @@ class ApproachForm(forms.ModelForm):
         current = self.initial.get('approach_type')
         choices.extend((code, label) for code, label in LEGACY_APPROACH_CHOICES if code == current)
         self.fields['approach_type'].choices = choices
+        if self.instance.pk and not self.instance.approach_type:
+            self.fields['approach_type'].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('approach_type') and cleaned.get('number') is None and 'number' not in self.errors:
+            self.add_error('number', 'Enter approach count.')
+        return cleaned
 
 
 ApproachFormSet = inlineformset_factory(Flight, Approach, form=ApproachForm, fields=(

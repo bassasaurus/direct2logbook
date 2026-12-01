@@ -38,8 +38,10 @@
     if (event.pointerType === 'touch') return;
     var cell = event.target.closest('td,th');
     var table = cell && cell.closest('table.table,table#logbook');
-    var cellOnly = table && table.closest('[data-table-tracking="cell"]');
-    if (!table || table.closest('[data-table-tracking="off"]') || (!cellOnly && cell.classList.contains('iacra-shaded'))) { clear(); return; }
+    var tracking = table && table.closest('[data-table-tracking]');
+    var mode = tracking && tracking.dataset.tableTracking;
+    var cellOnly = mode === 'cell';
+    if (!table || mode === 'off' || (!cellOnly && cell.classList.contains('iacra-shaded'))) { clear(); return; }
     if (currentCell === cell) return;
     clear();
     currentCell = cell;

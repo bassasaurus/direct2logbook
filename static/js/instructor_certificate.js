@@ -7,12 +7,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const validate = () => {
       const value = input.value.trim().toUpperCase();
       if (settings) {
-        input.required = Boolean(form.elements.cfi_features_enabled?.checked);
+        const enabled = Boolean(form.elements.cfi_features_enabled?.checked);
+        const details = form.querySelector?.('[data-instructor-feature-fields]');
+        if (details) { details.hidden = !enabled; details.disabled = !enabled; }
+        input.required = enabled;
         const dates = form.querySelector?.('[data-instructor-date-settings]');
         if (dates) dates.hidden = role() === 'ground_instructor';
       }
       let error = '';
-      if (value && role() === 'flight_instructor') {
+      if (settings && !form.elements.cfi_features_enabled?.checked) { /* Hidden presets cannot block disabling instructor features. */ }
+      else if (value && role() === 'flight_instructor') {
         if (/^[0-9]{1,9}$/.test(value)) error = 'Append CFI to Certificate Number';
         else if (!/^[0-9]{1,9}\s*CFI$/.test(value)) error = 'Enter 1–9 digits followed by CFI.';
       } else if (value && role() === 'ground_instructor' && !/^[0-9]{1,9}$/.test(value)) {

@@ -74,10 +74,9 @@ class OperatingRuleSummaryTests(TestCase):
         self.assertEqual(self.values('135'), (0, 0))
         self.assertEqual(self.values('91'), (Decimal('2.5'), 0))
 
-    def test_other_users_and_null_hours_do_not_affect_totals(self):
+    def test_other_users_and_null_imported_hours_do_not_affect_totals(self):
         other = with_part_91_default(get_user_model().objects.create_user(username='other-rules'))
         Regs.objects.create(user=other, reg_type='91', pilot_in_command='99.0')
-        self.flight('91', 'pilot_in_command', None)
         Imported.objects.create(user=self.user, aircraft_type=self.aircraft,
                                 is_91=True, pilot_in_command=None, second_in_command=None)
         self.assertEqual(self.values('91'), (0, 0))

@@ -15,8 +15,8 @@ restarting Django and Celery:
 
 ```sh
 cd /home/blakepowell/app
-/home/blakepowell/venv/bin/python -m pip install 'sentry-sdk==2.73.0'
-/home/blakepowell/venv/bin/python -m pip check
+/home/blakepowell/venv312/bin/python -m pip install 'sentry-sdk==2.73.0'
+/home/blakepowell/venv312/bin/python -m pip check
 sudo supervisorctl restart logbook celery
 sudo supervisorctl status logbook celery
 ```
@@ -24,7 +24,7 @@ sudo supervisorctl status logbook celery
 Send one deliberate informational event without breaking a web request:
 
 ```sh
-/home/blakepowell/venv/bin/python manage.py shell -c "import sentry_sdk; event_id = sentry_sdk.capture_message('Sentry SDK upgrade verification', level='info'); sentry_sdk.flush(timeout=10); print('Verification event ID:', event_id)"
+/home/blakepowell/venv312/bin/python manage.py shell -c "import sentry_sdk; event_id = sentry_sdk.capture_message('Sentry SDK upgrade verification', level='info'); sentry_sdk.flush(timeout=10); print('Verification event ID:', event_id)"
 ```
 
 Confirm that exact event ID appears in the hosted project with the production

@@ -1,7 +1,5 @@
 from flights.tests.factories import with_part_91_default
 # api/tests/test_serializers.py
-from unittest import mock
-from unittest.mock import patch
 from types import SimpleNamespace
 from datetime import date
 from django.test import TestCase
@@ -156,21 +154,6 @@ class FlightSerializerTest(TestCase):
     def setUp(self):
         # Create the Group used by your user signals
         Group.objects.get_or_create(name="clients")
-
-        # Mock Stripe in the user profile signals so creating a user is safe.
-        stripe_patcher = patch("profile.signal_profile.stripe", autospec=True)
-        self.addCleanup(stripe_patcher.stop)
-        self.mock_stripe = stripe_patcher.start()
-
-        # Minimal fake responses your signals expect
-        self.mock_stripe.Customer.create.return_value = SimpleNamespace(
-            id="cus_test_123")
-        # trial_end is read in the signal, so give it something date-like (unix ts)
-        self.mock_stripe.Subscription.create.return_value = SimpleNamespace(
-            id="sub_test_123",
-            trial_end=1700000000,
-            status="trialing",
-        )
 
         User = get_user_model()
         self.user = with_part_91_default(User.objects.create_user(

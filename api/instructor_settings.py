@@ -29,7 +29,7 @@ class InstructorSettingsView(APIView):
         if any(name in request.data and not isinstance(request.data[name], str) for name in FIELDS[1:-1]) or ('instructor_end_date' in request.data and request.data['instructor_end_date'] is not None and not isinstance(request.data['instructor_end_date'], str)):
             raise serializers.ValidationError('Enter instructor type and certificate number as text.')
         profile = Profile.objects.select_for_update().get(user=request.user)
-        form = CfiFeaturesForm({**preferences(profile), **request.data}, instance=profile)
+        form = CfiFeaturesForm({**preferences(profile), **request.data}, instance=profile, preserve_disabled_settings=False)
         if not form.is_valid():
             raise serializers.ValidationError({name:list(errors) for name, errors in form.errors.items()})
         profile = form.save()

@@ -214,12 +214,17 @@ def parse_csv(content):
                     if values['cross_country']:
                         errors['cross_country'] = 'Select either Sim or Cross-country.'
                     if errors:
+                        if 'simulated_instrument' in errors:
+                            raise CSVValidationError('Simulated Instrument: ' + errors['simulated_instrument'])
                         raise CSVValidationError('; '.join(errors.values()))
                 from .flight_rules import flight_errors
                 form_errors = flight_errors(values)
                 if form_errors:
                     if 'night_full_stop_count' in form_errors:
                         raise CSVValidationError('Night full stops: ' + form_errors['night_full_stop_count'])
+                    for field, label in (('instrument', 'Actual Instrument'), ('simulated_instrument', 'Simulated Instrument')):
+                        if field in form_errors:
+                            raise CSVValidationError(label + ': ' + form_errors[field])
                     if 'night' in form_errors:
                         raise CSVValidationError('Night: ' + form_errors['night'])
                     raise CSVValidationError('; '.join(form_errors.values()))

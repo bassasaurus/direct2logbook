@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from datetime import datetime, timezone
 
 import stripe
+from payments.stripe_sdk import stripe_data
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone as django_timezone
@@ -30,6 +31,7 @@ class WebhookReconciliationError(Exception):
 
 
 def stripe_id(value):
+    value = stripe_data(value)
     if isinstance(value, str):
         return value
     if isinstance(value, Mapping):
@@ -47,6 +49,7 @@ def invoice_subscription(invoice):
 
 
 def subscription_state(subscription):
+    subscription = stripe_data(subscription)
     status = subscription.get('status')
     if status not in {'active', 'trialing', 'past_due', 'unpaid', 'canceled',
                       'incomplete', 'incomplete_expired', 'paused'}:
@@ -72,6 +75,7 @@ def subscription_state(subscription):
 
 @transaction.atomic
 def process_stripe_webhook(event):
+    event = stripe_data(event)
     if not isinstance(event, Mapping):
         raise InvalidWebhook('Expected an event object')
     event_id, event_type = event.get('id'), event.get('type')
@@ -119,7 +123,7 @@ def process_stripe_webhook(event):
         pending = AccountDeletionCleanup.objects.filter(customer_ids__contains=[customer_id]).exists()
         if not pending:
             customer = stripe.Customer.retrieve(customer_id)
-            pending = customer.get('deleted') is True
+            pending = stripe_data(customer).get('deleted') is True
         if pending:
             receipt.outcome = 'ignored_deleted_customer'
             receipt.save(update_fields=['outcome'])
@@ -139,6 +143,7 @@ def process_stripe_webhook(event):
     subscription = stripe.Subscription.retrieve(
         subscription_id, api_key=settings.STRIPE_SECRET_KEY,
     )
+    subscription = stripe_data(subscription)
     if stripe_id(subscription.get('customer')) != customer_id or subscription.get('id') != subscription_id:
         raise WebhookReconciliationError('Stripe subscription does not match customer')
 
@@ -146,6 +151,7 @@ def process_stripe_webhook(event):
         current = stripe.Subscription.retrieve(
             profile.subscription_id, api_key=settings.STRIPE_SECRET_KEY,
         )
+        current = stripe_data(current)
         if stripe_id(current.get('customer')) != customer_id:
             raise WebhookReconciliationError('Current subscription customer mismatch')
         incoming_created, current_created = subscription.get('created'), current.get('created')
@@ -166,6 +172,7 @@ def process_stripe_webhook(event):
 
 def apply_subscription_state(profile, subscription):
     """Use the same canonical Stripe state for webhooks and account actions."""
+    subscription = stripe_data(subscription)
     subscription_id = stripe_id(subscription.get('id'))
     if not subscription_id:
         raise WebhookReconciliationError('Subscription has no identity')

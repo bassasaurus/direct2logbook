@@ -238,8 +238,8 @@ class UserDeletionTests(TestCase):
 
 class ExternalCleanupTests(TestCase):
     @patch('accounts.deletion.default_storage.delete')
-    @patch('accounts.deletion.stripe.Customer.delete', return_value={'deleted': True})
-    @patch('accounts.deletion.stripe.Subscription.retrieve', return_value={'customer': 'cus_from_subscription'})
+    @patch('accounts.deletion.stripe.Customer.delete', return_value=stripe.Customer.construct_from({'deleted': True}, 'sk_test_synthetic'))
+    @patch('accounts.deletion.stripe.Subscription.retrieve', return_value=stripe.Subscription.construct_from({'customer': 'cus_from_subscription'}, 'sk_test_synthetic'))
     def test_customer_deletion_covers_all_known_customers_and_media(self, subscription, customer, storage):
         job = AccountDeletionCleanup.objects.create(customer_ids=['cus_profile'], subscription_ids=[
                                                     'sub_one'], media_names=['aircraft/owned.png'])
@@ -263,7 +263,7 @@ class ExternalCleanupTests(TestCase):
 
     @patch('accounts.deletion.stripe.Customer.delete')
     def test_retry_after_already_deleted_customer(self, customer):
-        customer.side_effect = stripe.error.InvalidRequestError(
+        customer.side_effect = stripe.InvalidRequestError(
             'gone', 'id', code='resource_missing', http_status=404)
         job = AccountDeletionCleanup.objects.create(customer_ids=['cus_deleted'])
         clean_external_resources(job.pk)

@@ -26,6 +26,14 @@ class ImportSummaryTests(TestCase):
     def upload(self, rows):
         return self.client.post(reverse('csv_inspect'), {'file':SimpleUploadedFile('summary.csv',content(rows).encode())})
 
+    def test_long_duration_notice_is_visible_without_blocking_review_or_import(self):
+        response = self.upload([row(**{'4': '60.0', '5': '60.0', '7': '60.0'})])
+        self.assertTrue(response.context['preview_ready'])
+        self.assertContains(response, 'Duration Exceeds 30 Hours. Please Verify.')
+        self.assertContains(response, 'Import 1 entry')
+        confirm_csv_import(SimpleNamespace(user=self.user), response.context['batch'].pk)
+        self.assertEqual(Flight.objects.get(user=self.user).duration, Decimal('60.0'))
+
     def test_summary_separates_devices_and_uses_included_date_range(self):
         response=self.upload([
             row(**{'0':'2026-11-20','4':'1.24','5':'1','7':'1'}),

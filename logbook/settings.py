@@ -76,6 +76,11 @@ CSRF_USE_SESSIONS = True
 CSRF_FAILURE_VIEW = 'accounts.security.csrf_failure'
 SESSION_COOKIE_SECURE = True
 SECURE_SSL_REDIRECT = True
+# Start with a short production policy; increase through the environment after
+# validating HTTPS. Subdomains and preload require their own reviewed rollout.
+SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=0 if DEBUG else 300, cast=int)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
 CSRF_COOKIE_DOMAIN = config('CSRF_COOKIE_DOMAIN')
 
 APPEND_SLASH = True
@@ -152,7 +157,7 @@ ACCOUNT_RATE_LIMITS = {
     "signup": "5/h/ip",       # 5 signup attempts per hour per IP
 }
 
-ACCOUNT_LOGOUT_ON_GET = True
+ACCOUNT_LOGOUT_ON_GET = False
 ACCOUNT_LOGIN_METHODS = {'email'}
 ACCOUNT_ADAPTER = 'accounts.adapters.AccountAdapter'
 ACCOUNT_USERNAME_BLACKLIST = ['admin', 'pigarkle', 'test']
@@ -412,7 +417,7 @@ SILENCED_SYSTEM_CHECKS = ['django_recaptcha.recaptcha_test_key_error']
 REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'logbook.db_errors.exception_handler',
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.TokenAuthentication',
+        'api.authentication.DeviceTokenAuthentication',
     ],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 100,

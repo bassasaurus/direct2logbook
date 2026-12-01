@@ -9,7 +9,8 @@ No extra worker/parser/HTTP2 dependencies are installed.
 The user supplied production Supervisor config and /home/blakepowell/gunicorn_start.
 Supervisor runs the script as blakepowell, with three default sync workers bound to
 unix:/home/blakepowell/run/gunicorn.sock, app directory /home/blakepowell/app and
-the /home/blakepowell/venv virtual environment. These options remain supported.
+the original virtual environment (now migrated to /home/blakepowell/venv312).
+These options remain supported. See [Production runtime paths](PRODUCTION_RUNTIME_PATHS.md).
 The reviewed script is provided as deploy/gunicorn_start. No production files were
 changed automatically.
 
@@ -50,9 +51,9 @@ After commit/merge/pull, install the dependency before replacing the startup scr
 
 ```sh
 cd /home/blakepowell/app
-/home/blakepowell/venv/bin/python -m pip install -r requirements.txt
-/home/blakepowell/venv/bin/gunicorn --version
-/home/blakepowell/venv/bin/python -m pip check
+/home/blakepowell/venv312/bin/python -m pip install -r requirements.txt
+/home/blakepowell/venv312/bin/gunicorn --version
+/home/blakepowell/venv312/bin/python -m pip check
 ```
 
 Require 26.2.0. Make a copy of the existing startup script, then install the reviewed

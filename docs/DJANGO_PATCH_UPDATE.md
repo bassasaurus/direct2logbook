@@ -16,11 +16,11 @@ restarting both services:
 
 ```sh
 cd /home/blakepowell/app
-/home/blakepowell/venv/bin/python -m pip install -r requirements.txt
-/home/blakepowell/venv/bin/python -m django --version
-/home/blakepowell/venv/bin/python -m pip check
-/home/blakepowell/venv/bin/python manage.py check
-/home/blakepowell/venv/bin/python manage.py migrate --plan
+/home/blakepowell/venv312/bin/python -m pip install -r requirements.txt
+/home/blakepowell/venv312/bin/python -m django --version
+/home/blakepowell/venv312/bin/python -m pip check
+/home/blakepowell/venv312/bin/python manage.py check
+/home/blakepowell/venv312/bin/python manage.py migrate --plan
 ```
 
 Require Django 5.2.18. If the plan shows unrelated pending migrations, review them
@@ -36,7 +36,7 @@ Django's packaged admin assets may have changed across patch releases. If produc
 serves collected Django static assets, run the normal deployment collectstatic:
 
 ```sh
-/home/blakepowell/venv/bin/python manage.py collectstatic --noinput
+/home/blakepowell/venv312/bin/python manage.py collectstatic --noinput
 ```
 
 Smoke-check public website/login, authenticated home, a flight list/detail, admin,
