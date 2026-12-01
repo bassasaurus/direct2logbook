@@ -1057,3 +1057,10 @@ table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a,
   overflow-wrap: normal;
   text-align: left;
 }
+
+/* Home cards can be arranged with a mouse, touch, or a focused drag handle. */
+.home-overview .overview-heading-row h5 { flex: 1; }
+.overview-drag-handle { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 28px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: .25rem; color: var(--bs-secondary-color, #6c757d); background: transparent; cursor: grab; touch-action: none; user-select: none; }
+.overview-drag-handle:focus-visible { outline: 2px solid var(--bs-primary, #0d6efd); outline-offset: 2px; }
+.overview-dragging > section { outline: 2px dashed var(--bs-primary, #0d6efd); outline-offset: 2px; opacity: .75; }
+.overview-dragging .overview-drag-handle { cursor: grabbing; }
