@@ -2,6 +2,7 @@
 {% load flights_filters %}
 {% load static %}
 {% block card_content %}
+<div class="flight-detail-page">
 
 {% if not airport_confirmation_form.has_unresolved %}{% include "flights/error_alert.html" %}{% endif %}
 {% include "flights/airport_confirmation.html" %}
@@ -19,51 +20,78 @@
   </div>
 </div>
 <hr>
-<div class="row">
-  <div class="col-12">
-    <div class="small text-muted d-flex align-items-center" data-flight-index>Flight Index {{ flight.logbook_number }}{% if signed_lesson %}{% include 'endorsement/lesson_lock.html' %}{% endif %}</div>
-    {% if flight.lesson_required and not lesson_signature_pending %}<p class="small text-muted">Lesson Details Required.</p>{% endif %}
-    <h4>{{ flight.date|date:"M j, Y"}} {{ flight.aircraft_type }} | {% if flight.simulator %}{{ flight.device_type|default:"Sim" }} {{ flight.device_id }}{% else %}{{ flight.registration }}{% endif %} | {{ flight.duration }}</h4>
-    {% if not flight.simulator %}<p>Operating Rule: {% if flight.operating_rule %}{{ flight.get_operating_rule_display }}{% elif flight.legacy_operating_rules %}Historical: {% for rule in flight.legacy_operating_rules %}Part {{ rule }}{% if not forloop.last %} / {% endif %}{% endfor %}{% else %}Not Recorded{% endif %}</p>{% endif %}
-    {% if flight.simulator %}<p>Aircraft Represented: {{ flight.aircraft_type }} · Simulator time (excluded from aircraft flight totals){% if flight.training_program %} · {{ flight.get_training_program_display }}{% endif %}</p>{% endif %}
-    {% if flight.launch_method %}<p class="mb-1">Launch Method: {{ flight.get_launch_method_display }}</p>{% endif %}
-    <h6>{{ flight.route }}
-      {% if flight.pilot_in_command %}| PIC{% endif %}
-      {% if flight.second_in_command %}| SIC{% endif %}
-      {% if flight.cross_country %}| XC{% endif %}
-      {% if flight.night %}| Night {{flight.night}}{% endif %}
-      {% if flight.instrument %}| IFR {{flight.instrument}}{% endif %}
-      {% for approach in flight.approach_set.all %}
-      {{ approach.approach_type|default:"Unspecified" }}-{{ approach.number }}
-      {% endfor %}
-
-      {% if flight.hold %}| Hold {% endif %}
-
-      {% if flight.landings_day %}| {{flight.landings_day}} D{% endif %}
-      {% if flight.landings_night %}| {{flight.landings_night}} N{% if flight.night_full_stop_count != None %} ({{ flight.night_full_stop_count }} Full Stops){% endif %}{% endif %}
-      {% if flight.simulated_instrument %}Hood |{{flight.simulated_instrument}}{% endif %}
-      {% if flight.instructor %}| CFI{% endif %}
-      {% if flight.dual %}| Dual{% endif %}
-      {% if flight.solo %}| Solo{% endif %}
-    </h6>
-    {% with distance=flight.distance_nm %}
-    <p class="mb-1" title="Sum of great-circle distances between route airports, not the actual flown track.">{% if distance != None %}{{ distance|distance_display:user.profile.distance_unit }}{% else %}Mileage unavailable{% endif %}</p>
-    {% endwith %}
-    <p class="mb-0">Remarks: {% if flight.remarks %}<span style="white-space: pre-wrap; overflow-wrap: anywhere;">{{ flight.remarks|remarks_links }}</span>{% else %}None{% endif %}</p>
-
+<div class="flight-detail-layout">
+  <div class="flight-detail-summary">
+    <header class="card mb-2"><div class="card-body">
+      <div class="small text-muted d-flex align-items-center" data-flight-index>Index {{ flight.logbook_number }}{% if signed_lesson %}{% include 'endorsement/lesson_lock.html' %}{% endif %}</div>
+      <h1 class="h4 mb-1">{{ flight.date|date:"M j, Y" }}</h1>
+      <p class="mb-0 text-muted">{{ flight.aircraft_type }} · {% if flight.simulator %}{{ flight.device_type|default:"Sim" }}{% if flight.device_id %} · {{ flight.device_id }}{% endif %}{% else %}{{ flight.registration }}{% endif %}</p>
+    </div></header>
+    <section class="card mb-2" aria-label="Flight Summary">
+      <div class="card-body">
+        {% if flight.route %}<h2 class="h5 flight-detail-route mb-2">{{ flight.route }}</h2>{% endif %}
+        <div class="d-flex flex-wrap gap-3 mb-2">
+          <div><div class="small text-muted">{% if flight.simulator %}Device Duration{% else %}Duration{% endif %}</div><div class="h4 mb-0">{{ flight.duration }} <span class="fs-6 text-muted">hr</span></div></div>
+          {% if not flight.simulator %}<div title="Sum of great-circle distances between route airports, not the actual flown track."><div class="small text-muted">Distance</div><div class="h5 mb-0 mt-1">{% with distance=flight.distance_nm %}{% if distance != None %}{{ distance|distance_display:user.profile.distance_unit }}{% else %}Mileage unavailable{% endif %}{% endwith %}</div></div>{% endif %}
+        </div>
+        <dl class="flight-detail-values mb-0">
+          <dt>Role</dt><dd>{% if flight.pilot_in_command %}<span class="flight-detail-role">PIC</span>{% endif %}{% if flight.second_in_command %}<span class="flight-detail-role">SIC</span>{% endif %}{% if flight.solo %}<span class="flight-detail-role">Solo</span>{% endif %}{% if flight.dual %}<span class="flight-detail-role">Dual Received</span>{% endif %}{% if flight.instructor %}<span class="flight-detail-role">CFI</span>{% endif %}{% if not flight.pilot_in_command and not flight.second_in_command and not flight.solo and not flight.dual and not flight.instructor %}—{% endif %}</dd>
+          {% if flight.cross_country %}<dt>Cross Country</dt><dd>Yes</dd>{% endif %}
+          {% if not flight.simulator %}<dt>Operating Rule</dt><dd>{% if flight.operating_rule %}{{ flight.get_operating_rule_display }}{% elif flight.legacy_operating_rules %}Historical: {% for rule in flight.legacy_operating_rules %}Part {{ rule }}{% if not forloop.last %} / {% endif %}{% endfor %}{% else %}Not Recorded{% endif %}</dd>{% endif %}
+          {% if flight.launch_method %}<dt>Launch Method</dt><dd>{{ flight.get_launch_method_display }}</dd>{% endif %}
+          {% if flight.simulator %}<dt>Aircraft Represented</dt><dd>{{ flight.aircraft_type }}</dd>{% if flight.training_program %}<dt>Training Program</dt><dd>{{ flight.get_training_program_display }}</dd>{% endif %}{% endif %}
+        </dl>
+        {% if flight.simulator %}<p class="small text-muted mt-2 mb-0">Simulator time is excluded from aircraft flight totals.</p>{% endif %}
+      </div>
+    </section>
   </div>
-</div>
-<hr>
-
-
-<div class="row">
-  <div class="col-12">
-    {% if not flight.simulator %}<div style="margin-top: 10px;" id="mapid" class="col image-shadow custom-popup">
+  {% if not flight.simulator %}
+  <section class="card flight-detail-map-card mb-2" aria-label="Route Map">
+    <div id="mapid" class="image-shadow custom-popup flight-detail-map">
       {% include 'leaflet.html' %}
-    </div>{% endif %}
-  </div>
+    </div>
+  </section>
+  {% endif %}
 </div>
-
+<div class="row g-2 mb-2">
+  <section class="col-12 col-md-6 col-xl-4">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h6 mb-2">Instrument</h2>
+      <dl class="flight-detail-values mb-0">
+        <dt>Actual Instrument</dt><dd>{{ flight.instrument|default:'—' }}</dd>
+        <dt>Simulated Instrument</dt><dd>{{ flight.simulated_instrument|default:'—' }}</dd>
+        <dt>Holding</dt><dd>{% if flight.hold %}Yes{% else %}—{% endif %}</dd>
+        <dt>Intercepting and Tracking</dt><dd>{% if flight.intercepting_tracking %}Yes{% else %}—{% endif %}</dd>
+      </dl>
+    </div></div>
+  </section>
+  <section class="col-12 col-md-6 col-xl-4">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h6 mb-2">Night and Landings</h2>
+      <dl class="flight-detail-values mb-0">
+        <dt>Night Duration</dt><dd>{{ flight.night|default:'—' }}</dd>
+        <dt>Day Landings</dt><dd>{{ flight.landings_day|default:'—' }}</dd>
+        <dt>Night Landings</dt><dd>{{ flight.landings_night|default:'—' }}</dd>
+        <dt>Night Full Stops</dt><dd>{% if flight.night_full_stop_count != None %}{{ flight.night_full_stop_count }}{% else %}Not Recorded{% endif %}</dd>
+      </dl>
+    </div></div>
+  </section>
+  <section class="col-12 col-xl-4">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h6 mb-2">Approaches</h2>
+      <ul class="list-unstyled mb-0">
+      {% for approach in flight.approach_set.all %}
+        <li class="d-flex justify-content-between gap-3 mb-1"><span class="flight-detail-wrap">{{ approach.approach_type|default:"Unspecified" }}</span><span>{{ approach.number }}</span></li>
+      {% empty %}<li class="text-muted">None Recorded</li>{% endfor %}
+      </ul>
+    </div></div>
+  </section>
+</div>
+<section class="card mb-2"><div class="card-body">
+  <h2 class="h6 mb-2">Remarks</h2>
+  <p class="mb-0 flight-detail-remarks">{% if flight.remarks %}{{ flight.remarks|remarks_links }}{% else %}<span class="text-muted">None</span>{% endif %}</p>
+</div></section>
+{% if flight.lesson_required and not lesson_signature_pending and not signed_lesson %}<p class="small text-muted">Lesson Details Required.</p>{% endif %}
 
 {% include 'endorsement/signoff_pending_cards.html' with records_target='#flight-lesson-records' %}
 <div id="flight-lesson-records" data-signoff-records>
@@ -85,4 +113,5 @@
 <script src="{% static 'js/invitation_resend.js' %}?v=lesson-resend-4" defer></script>
 <script src="{% static 'js/signoff_updates.js' %}?v=lesson-history-10" defer></script>
 
+</div>
 {% endblock %}

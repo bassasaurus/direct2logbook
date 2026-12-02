@@ -6,7 +6,7 @@
     <form data-flight-validation data-submit-feedback data-unsaved-changes action="" class="mobile-record-form" method="post">
       {% csrf_token %}
       <header class="mb-3">
-        <h4 class="mb-1">Update Flight {{ flight.logbook_number }}</h4>
+        <h4 class="mb-1">Update Flight · Index {{ flight.logbook_number }}</h4>
       </header>
       {% if lesson_correction %}<p class="small text-muted">Lesson {{ lesson_correction.lesson_number }} is preserved in Lesson History. Save the corrected flight, then prepare replacement Lesson Details for a new signature.</p>{% endif %}
       {% if form.non_field_errors %}<div class="text-danger mb-3" role="alert">{{ form.non_field_errors }}</div>{% endif %}
