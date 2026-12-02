@@ -5,14 +5,14 @@ const test = require('node:test');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../../../static/js/leaflet/leaflet_config.js'), 'utf8');
 
-function center({yearsHeight = 40, navbarBottom = 80, mapTop = 400, fitWindow = true} = {}) {
+function center({yearsHeight = 40, navbarBottom = 80, mapTop = 400, fitWindow = true, viewportHeight = 1000, scrollY = 200} = {}) {
   const handlers = {}, offsets = [], scrolls = [], observers = [];
   const mapElement = {style: {}, hasAttribute: () => fitWindow, getBoundingClientRect: () => ({top: mapTop, height: 700})};
   const navbar = {getBoundingClientRect: () => ({bottom: navbarBottom})};
   const years = yearsHeight === null ? null : {style: {setProperty: (_name, value) => offsets.push(value)},
     getBoundingClientRect: () => ({height: yearsHeight})};
   vm.runInNewContext(source, {
-    window: {innerHeight: 1000, scrollY: 200, performance: {navigation: {type: 0}},
+    window: {innerHeight: viewportHeight, scrollY, performance: {navigation: {type: 0}},
       addEventListener: (name, callback) => {
         const previous = handlers[name]; handlers[name] = () => { if (previous) previous(); callback(); };
       },
@@ -58,4 +58,15 @@ test('route map height fits beneath navigation before the first Leaflet fit', ()
 
 test('detail maps without the viewport-fit marker retain their stylesheet height', () => {
   assert.equal(center({fitWindow: false}).mapElement.style.height, undefined);
+});
+
+
+test('common laptop viewport heights retain the full map below navigation', () => {
+  for (const viewportHeight of [720, 768, 900, 1080]) {
+    const page = center({viewportHeight, scrollY: 0, mapTop: 430});
+    assert.ok(430 + parseFloat(page.mapElement.style.height) <= viewportHeight - 24);
+  }
+});
+test('very short windows retain a usable minimum map height instead of squashing controls', () => {
+  assert.equal(center({viewportHeight: 600, scrollY: 0, mapTop: 460}).mapElement.style.height, '180px');
 });
