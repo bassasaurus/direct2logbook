@@ -72,7 +72,8 @@ class FlightViewSet(OwnedRecordsViewSet):
     def get_queryset(self):
 
         user = self.request.user
-        return Flight.objects.filter(user=user)
+        from flights.lesson_state import with_lesson_state
+        return with_lesson_state(Flight.objects.filter(user=user))
 
 
 class ProtectedReferenceViewSet(OwnedRecordsViewSet):

@@ -503,6 +503,10 @@ class Flight(models.Model):
             return self._signed_lesson
         return self.endorsements.filter(kind='LES', invalidation__isnull=True, replacement__isnull=True).exists()
 
+    @property
+    def lesson_required(self):
+        return bool(self.dual and not self.has_signed_lesson)
+
     @has_signed_lesson.setter
     def has_signed_lesson(self, value):
         # The list view supplies an Exists annotation without per-row queries.

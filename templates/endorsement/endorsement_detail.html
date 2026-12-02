@@ -6,6 +6,7 @@
 <section class="card site-page-card mb-3 endorsement-document" aria-label="Signed Endorsement"><div class="card-body">
 {% if endorsement.kind != 'LES' and endorsement.invalidation and endorsement.invalidation.source != 'instructor_void' %}<span class="endorsement-watermark" aria-hidden="true">INVALID</span>{% endif %}
 <h4>{{ endorsement.get_kind_display }}</h4>
+<hr class="endorsement-title-separator mt-2 mb-3">
 {% if endorsement.kind == 'LES' %}
 {% if endorsement.invalidation %}<p class="text-muted">Previous Version · Signed Lesson Preserved in Lesson History.</p>{% endif %}
 {% if endorsement.replacement %}<p>Replaced by <a href="{% url 'endorsement_detail' endorsement.replacement.pk %}">Lesson {{ endorsement.replacement.lesson_number }}</a>.</p>{% endif %}

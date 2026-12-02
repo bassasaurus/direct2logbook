@@ -1,6 +1,7 @@
 {% load endorsement_display %}
 <section class="card site-page-card"><div class="card-body">
-<h4>{{ endorsement_title }}</h4><p class="endorsement-body">{{ body|training_body:document.kind }}</p>
+<h4>{{ endorsement_title }}</h4>
+<hr class="endorsement-title-separator mt-2 mb-3"><p class="endorsement-body">{{ body|training_body:document.kind }}</p>
 <p>{{ document.instructor_name }} · Certificate {{ document.instructor_certificate }}</p>
 {% if correction_request %}<h5>Correction Requested</h5><p>{{ correction_request.reason }}</p><p>{% if correction_request.resolved_at %}The pilot has sent a revised invitation. Use the newest email to review and sign.{% else %}The pilot will receive your request. Review the corrected details and sign using the new invitation they send.{% endif %}</p>
 {% else %}

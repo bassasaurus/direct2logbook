@@ -422,6 +422,11 @@ class FlightCreate(LoginRequiredMixin, ProfileNotActiveMixin, UserOwnedFormViewM
         validity.
         """
         self.object = None
+        if request.POST.get('after_save') == 'lesson':
+            from flights.lesson_state import dual_lesson_values
+            request.POST = request.POST.copy()
+            for name, value in dual_lesson_values({}).items():
+                request.POST[name] = 'on' if value else ''
         form_class = self.get_form_class()
         form = self.get_form(form_class)
         approach_form = ApproachFormSet(self.request.POST)
@@ -442,7 +447,7 @@ class FlightCreate(LoginRequiredMixin, ProfileNotActiveMixin, UserOwnedFormViewM
         approach_form.save()
         holding_form.instance = self.object
         holding_form.save()
-        if self.request.POST.get('after_save') == 'lesson':
+        if self.object.dual or self.request.POST.get('after_save') == 'lesson':
             return HttpResponseRedirect(reverse('endorsement_create', args=[self.object.pk]))
         return HttpResponseRedirect(self.get_success_url())
 
@@ -505,6 +510,8 @@ class FlightUpdate(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, Us
         original = self.get_lesson_correction()
         if original:
             return reverse('endorsement_correct', args=[original.pk])
+        if self.object.lesson_required:
+            return reverse('endorsement_create', args=[self.object.pk])
         return super().get_success_url()
 
     def get_context_data(self, **kwargs):
@@ -598,7 +605,8 @@ class FlightDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, De
         context['pending_invitations'] = EndorsementInvitation.objects.filter(
             user=user, flight=self.object, consumed_at__isnull=True,
             revoked_at__isnull=True).order_by('-created_at')
-        context['lesson_signature_pending'] = context['pending_invitations'].filter(expires_at__gt=timezone.now()).exists()
+        from flights.lesson_state import pending_lesson_invitations
+        context['lesson_signature_pending'] = pending_lesson_invitations(user.pk, self.object.pk).exists()
         context['lesson_history'] = self.object.endorsements.filter(kind='LES').exclude(
             pk=context['signed_lesson'].pk if context['signed_lesson'] else None
         ).select_related('invalidation', 'replacement').order_by('-created_at', '-pk')

@@ -22,6 +22,8 @@ class LessonCustodyTests(SigningFixtures):
             'signed_at': timezone.now().isoformat(), 'consent': 'on',
         })
         self.assertEqual(response.status_code, 302)
+        # Lesson entry may select Dual on the persisted flight before signing.
+        self.flight.refresh_from_db()
         return Endorsement.objects.latest('pk')
 
     def test_pending_expired_lesson_can_be_found_and_resent_from_lessons(self):

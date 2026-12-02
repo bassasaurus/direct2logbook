@@ -13,6 +13,14 @@ Object.keys(roleClears).forEach(function (role) {
         if (role === 'solo' && $(this).is(':checked')) $('#pic').prop('checked', true);
     });
 });
+function updateLessonSaveAction() {
+    const dual = $('#dual').is(':checked');
+    $('[data-flight-validation] button[name="after_save"][value="detail"]').prop('hidden', dual);
+    $('[data-flight-validation] button[name="after_save"][value="lesson"]').text('Save & Enter Lesson Details');
+    $('[data-flight-validation] button[data-dual-save]').text(dual ? 'Save & Enter Lesson Details' : 'Save Changes');
+}
+$('#dual, #pic, #sic, #solo, #cfi').on('change.lesson', updateLessonSaveAction);
+updateLessonSaveAction();
 function updateDeviceFields() {
     const sim = $('#id_simulator').is(':checked');
     $('#id_cross_country').prop('disabled', sim);

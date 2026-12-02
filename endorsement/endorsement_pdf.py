@@ -76,6 +76,8 @@ def endorsement_pdf(endorsement):
         story.append(Paragraph(escape(text), styles[style]))
         story.append(Spacer(1, 2))
     paragraph(title, 'Title')
+    story.append(HRFlowable(width='100%', color=colors.HexColor('#cbd5e1'), thickness=.5))
+    story.append(Spacer(1, 6))
     if getattr(endorsement, 'is_sample', False):
         paragraph('SAMPLE - NOT A VALID ENDORSEMENT', 'Heading2')
     from .models import Endorsement

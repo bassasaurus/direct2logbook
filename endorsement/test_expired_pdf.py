@@ -112,3 +112,12 @@ class ExpiredEndorsementPDFTests(SimpleTestCase):
                     watermark = [char for char in page.chars if char['size'] > 40]
                     self.assertEqual(''.join(char['text'] for char in watermark), 'INVALID')
             self.assertEqual(item.signed_data, original)
+
+    def test_title_separator_precedes_the_endorsement_wording(self):
+        item=sample_endorsement(expires=None)
+        with pdfplumber.open(BytesIO(self.render(item))) as pdf:
+            page=pdf.pages[0]
+            title_bottom=max(char['bottom'] for char in page.chars if char['fontname'].endswith('Bold') and char['size']==11)
+            body_top=next(word['top'] for word in page.extract_words() if word['text']=='I')
+            rules=[line for line in page.lines if line['x1']-line['x0']>300 and title_bottom < line['top'] < body_top]
+            self.assertEqual(len(rules),1)
