@@ -7,7 +7,7 @@
 {% elif invalidation %}
 <h4>Endorsement Invalidated</h4><p>The record owner marked this endorsement invalid: {{ invalidation.reason }}. The original signed record is retained.</p>
 {% else %}
-<h4>Endorsement Signed</h4><p>The signed endorsement is saved. {% if not is_lesson %}PDF copies will be emailed to you and the pilot. {% endif %} You can close this page.</p>
+<h4>{% if is_ground %}Ground Training Signed{% else %}Endorsement Signed{% endif %}</h4><p>{% if is_ground %}The signed ground training record is saved.{% else %}The signed endorsement is saved.{% endif %} {% if not is_lesson and not is_ground %}PDF copies will be emailed to you and the pilot. {% endif %} You can close this page.</p>
 {% endif %}
 {% elif unavailable %}
 <h4>Invitation Needs Review</h4><p>The linked flight or endorsement details are no longer available. Ask the pilot to send a new invitation.</p>
@@ -39,10 +39,10 @@
 <p class="small text-muted">Your signature is stored as encrypted data and only converted to an image when needed for display or PDF exports.</p>
 <div class="form-check my-3"><input type="checkbox" class="form-check-input" name="consent" id="instructor-consent" required><label class="form-check-label" for="instructor-consent">{{ consent_text }}</label></div>
 <p class="small text-muted">{{ responsibility }}</p>
-<button class="btn btn-primary" type="submit" data-validation-request>Sign &amp; Save Endorsement</button>
+<button class="btn btn-primary" type="submit" data-validation-request>Sign &amp; Save {% if document.kind == 'GND' %}Ground Training{% else %}Endorsement{% endif %}</button>
 <p class="text-danger mt-2" data-signing-error role="alert" hidden></p>
 </form>
-<script src="{% static 'js/instructor_sign.js' %}?v=instructor-return-7" defer></script>
+<script src="{% static 'js/instructor_sign.js' %}?v=ground-training-8" defer></script>
 {% endif %}
 
 </div></section>

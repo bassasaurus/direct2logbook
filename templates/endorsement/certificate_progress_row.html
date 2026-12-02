@@ -1,0 +1,30 @@
+        <tr data-progress-requirement="{{ row.key }}">
+          {% if row.is_test_confirmation %}
+          <td colspan="3">
+            <form method="post" action="{% url 'certificate_requirement_completion' %}" data-progress-completion>
+              {% csrf_token %}<input type="hidden" name="category" value="{{ progress_category }}"><input type="hidden" name="aircraft_class" value="{{ progress_class }}"><input type="hidden" name="pathway" value="{{ progress_pathway }}"><input type="hidden" name="requirement" value="{{ row.key }}">
+              <label class="form-check mb-0"><input class="form-check-input" type="checkbox" data-progress-test{% if row.manual %} checked{% endif %}> <span class="form-check-label">{{ row.label }}</span></label>
+              <button type="submit" name="action" value="{% if row.manual %}clear{% else %}complete{% endif %}" hidden>Save Confirmation</button>
+              <div class="text-danger small" role="alert" data-progress-error hidden></div>
+            </form>
+          </td>
+          {% else %}
+          <td class="w-50"><span>{{ row.label }}</span><div class="text-muted">{{ row.required }}</div>{% if row.note %}<div class="text-muted mt-1">{{ row.note }}</div>{% endif %}
+            {% if row.can_mark %}<div class="text-muted mt-1" style="min-height: 1.5em">{% if row.manual %}Manually Completed · {{ row.completed_on|date:'M j, Y' }}{% endif %}</div>{% endif %}
+            {% if row.can_mark %}
+              <form method="post" action="{% url 'certificate_requirement_completion' %}" class="mt-1" data-progress-completion>
+                {% csrf_token %}<input type="hidden" name="category" value="{{ progress_category }}"><input type="hidden" name="aircraft_class" value="{{ progress_class }}"><input type="hidden" name="pathway" value="{{ progress_pathway }}"><input type="hidden" name="requirement" value="{{ row.key }}">
+                <button class="btn btn-sm btn-outline-primary text-nowrap" name="action" value="{% if row.manual %}clear{% else %}complete{% endif %}" type="submit">{% if row.manual %}Confirmed{% else %}Mark Completed{% endif %}</button>
+                <div class="text-danger small" role="alert" data-progress-error hidden></div>
+              </form>
+            {% endif %}
+          </td>
+          <td>{{ row.logged }}{% if row.flight %}
+            <div><a href="{% url 'flight_detail' row.flight.pk %}">Index {{ row.flight.logbook_number }} · {{ row.flight.route }}</a><div class="text-muted">{{ row.flight.date|date:'M j, Y' }}</div></div>
+            {% if row.other_flights %}<details class="mt-1"><summary>Other Matching Flights ({{ row.other_flights|length }})</summary>
+              <ul class="list-unstyled mb-0">{% for flight in row.other_flights %}<li class="mt-1"><a href="{% url 'flight_detail' flight.pk %}">Index {{ flight.logbook_number }} · {{ flight.route }}</a><div class="text-muted">{{ flight.date|date:'M j, Y' }}</div></li>{% endfor %}</ul>
+            </details>{% endif %}
+          {% endif %}</td>
+          <td class="text-end align-middle">{% if row.met %}<span class="text-success" title="{% if row.manual %}Manually Confirmed{% else %}Logged Requirement Met{% endif %}"><svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.485 1.929a1 1 0 0 1 .086 1.414l-7.5 8.5a1 1 0 0 1-1.46.038l-3.5-3.5a1 1 0 0 1 1.414-1.414l2.748 2.747 6.8-7.7a1 1 0 0 1 1.412-.085z"/></svg><span class="visually-hidden">Met</span></span>{% elif row.review %}<span class="text-warning">{% if row.confirmation_required %}Confirmation Required{% else %}Review{% endif %}</span>{% elif row.remaining %}<span class="text-nowrap">{{ row.remaining }} Needed</span>{% else %}<span class="text-muted" title="Not Yet Met">—<span class="visually-hidden">Not Yet Met</span></span>{% endif %}</td>
+          {% endif %}
+        </tr>

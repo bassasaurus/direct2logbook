@@ -24,7 +24,7 @@ def catalog_response(user, flight=None, include_kind=None):
 
 def preview_response(user, data, flight=None):
     # Corrections are checked for ownership, type, and instructor by the form.
-    origin = None if data.get('supersedes') else 'flight' if flight else 'training'
+    origin = None if data.get('supersedes') else 'ground' if data.get('kind') == 'GND' else 'flight' if flight else 'training'
     form = EndorsementForm(data, flight=flight, user=user, details_only=True, origin=origin)
     valid = form.is_valid()
     from .draft_preview import draft_preview

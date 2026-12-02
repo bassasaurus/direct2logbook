@@ -23,7 +23,7 @@ CONSENT = 'I am the instructor named above. I have reviewed this endorsement and
 
 
 def consent_for(form):
-    if (form.data.get('kind') or form.initial.get('kind')) == 'LES':
+    if (form.data.get('kind') or form.initial.get('kind')) in ('LES', 'GND'):
         return 'I am the instructor named above. I have reviewed these lesson details and sign this training record.'
     if (form.data.get('kind') or form.initial.get('kind')) in ('BFR','IPC'):
         return CONSENT
@@ -159,7 +159,7 @@ class EndorsementForm(forms.Form):
         self.fields['completed_date'].widget.attrs.update(required=True, placeholder='Select Date', **{'data-date-not-future':'true'})
         self.fields['instructor_end_date'].widget.attrs['placeholder'] = 'Month/Year'
         if self.initial.get('supersedes') or self.data.get('supersedes'):
-            if (self.data.get('kind') or self.initial.get('kind')) == 'LES':
+            if (self.data.get('kind') or self.initial.get('kind')) in ('LES', 'GND'):
                 self.fields['correction_reason'].label = 'Changes (Optional)'
             else:
                 self.fields['correction_reason'].widget.attrs['required'] = True
@@ -226,6 +226,8 @@ class EndorsementForm(forms.Form):
                 data.get('instructor_email', '').casefold() != self.user.email.casefold()):
             self.add_error('instructor_email', 'Use your account email when you are the issuing instructor.')
         entry = CATALOG.get(data.get('kind'))
+        if data.get('kind') == 'GND' and (self.selected_flight is not None or data.get('flight_index')):
+            self.add_error('flight_index', 'Ground training must be recorded separately from a flight.')
         role = data.get('issuer_role') or (entry or {}).get('issuer')
         if data.get('kind') in ('BFR', 'IPC'):
             role = 'flight_instructor'
@@ -287,7 +289,7 @@ class EndorsementForm(forms.Form):
             self.add_error('flight_index', 'Create formal endorsements separately from lesson records.')
         if entry and self.origin and self.origin not in entry['origins']:
             self.add_error('kind', 'Start this endorsement from ' + ('Flight Detail.' if 'flight' in entry['origins'] else 'Training.'))
-        if entry and 'training' not in entry['origins'] and self.user is not None and self.selected_flight is None:
+        if entry and 'flight' in entry['origins'] and 'training' not in entry['origins'] and self.user is not None and self.selected_flight is None:
             self.add_error('flight_index', 'Link the flight or training session completed.')
         if data.get('kind') == 'LES' and self.selected_flight and data.get('completed_date') != self.selected_flight.date:
             self.add_error('completed_date', 'Use the lesson flight date.')
@@ -332,7 +334,7 @@ class EndorsementForm(forms.Form):
                 self.add_error('instructor_email', 'Use the original instructor email for a correction.')
             elif Endorsement.objects.filter(supersedes=self.original).exists():
                 self.add_error('supersedes', 'This endorsement already has a correction.')
-            if data.get('kind') != 'LES' and not data.get('correction_reason'):
+            if data.get('kind') not in ('LES', 'GND') and not data.get('correction_reason'):
                 self.add_error('correction_reason', 'Describe the correction.')
         elif data.get('correction_reason'):
             self.add_error('correction_reason', 'Choose the endorsement being corrected.')
@@ -475,6 +477,9 @@ def _sign_endorsement(user, flight, form, *, invitation=None, signing_actor=None
         issuing_instructor=bool(form.cleaned_data.get('issuing_instructor')),
         submission_id=form.cleaned_data['submission_id'], kind=payload['document']['kind'], completed_date=form.cleaned_data['completed_date'],
         encrypted_data=encrypt_payload({'endorsement': payload}, user.pk), fingerprint=fingerprint, request_fingerprint=request_fingerprint)
+    if endorsement.kind == 'GND':
+        from .models import GroundTrainingRecord
+        GroundTrainingRecord.objects.create(endorsement=endorsement, duration=form.cleaned_data['detail_2'])
     from .models import EndorsementLifecycle
     from datetime import date
     expiry=payload['document'].get('authorization_expires')
@@ -485,14 +490,14 @@ def _sign_endorsement(user, flight, form, *, invitation=None, signing_actor=None
     invitation.consumed_at = timezone.now()
     invitation.endorsement = endorsement
     invitation.save(update_fields=['consumed_at', 'endorsement'])
-    if endorsement.kind != 'LES':
+    if endorsement.kind not in ('LES', 'GND'):
         for recipient in ('pilot', 'instructor'):
             EndorsementDelivery.objects.create(endorsement=endorsement, recipient=recipient)
     if original:
         reset_corrected_reminder(user, original)
     update_reminder(user, endorsement)
     from endorsement.tasks import queue_endorsement_delivery
-    if endorsement.kind != 'LES':
+    if endorsement.kind not in ('LES', 'GND'):
         transaction.on_commit(lambda: queue_endorsement_delivery(endorsement.pk))
     return endorsement
 

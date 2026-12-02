@@ -1,0 +1,17 @@
+<p class="small text-muted mb-2">Part 61 · {{ progress_category_name }} · Detailed Flight Entries Only. A progress helper for student/instructor review; it does not certify eligibility. Mark Completed records your own confirmation while Logged continues to show the logbook evidence. Opening balances are excluded.</p>
+<p class="small text-muted mb-3">Aircraft and simulator time remain separate. Device credit, instructor qualifications, training purpose, actual landing points, takeoffs, tower operation, and VFR/IFR conditions require review where not recorded. Recent preparation assumes a test this month. Initial certificate requirements are shown; additional-rating waivers are not inferred. See <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.1">§ 61.1</a> for cross-country definitions and <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.110">§ 61.110</a> for night exceptions.</p>
+{% if progress_category == 'GL' %}<p class="small">Each actual glider record counts as one flight/launch. The prior-experience path requires 40 heavier-than-air hours for Private or 200 for Commercial. Confirm that the selected path and logged flight records represent your experience.</p>{% endif %}
+{% if progress_class == 'BALLOON' %}<p class="small">Balloon records do not distinguish gas from airborne-heater flights or record ascent height. Logged totals show balloon evidence; confirm it applies to the selected path. Ascent requirements are measured above the launch site.</p>{% endif %}
+{% for section in certificate_sections %}
+<details class="card lesson-history mb-2" id="certificate-{{ section.key }}"{% if progress_open == section.key %} open{% endif %}>
+  <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold d-inline-flex align-items-center gap-1">{{ section.title }} {% include 'endorsement/certificate_completion_icon.html' with certificate=section.key complete=section.complete %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
+  <div class="card-body pt-0"><div class="row g-3"><div class="col-12 col-xl-7">
+    <h3 class="h6">Eligibility and Tests</h3>
+    <p>{% if section.age %}Minimum age {{ section.age }}. {% endif %}Meet the applicable English-language, certificate, training, instructor-endorsement, knowledge-test and practical-test requirements. Review exceptions and special credits with your instructor.</p>
+    <h3 class="h6">Flight Experience</h3>
+    <ul>{% for row in section.rows %}{% if not row.is_test_confirmation %}<li><strong>{{ row.label }}:</strong> {{ row.required }}{% if row.note %} — {{ row.note }}{% endif %}</li>{% endif %}{% endfor %}</ul>
+    <p class="small mb-0">FAA Requirements: <a href="{{ section.source_url }}">§ {{ section.reference }}</a> · <a href="{{ section.eligibility_url }}">Eligibility and Tests</a></p>
+  </div><div class="col-12 col-xl-5">{% include 'endorsement/certificate_progress_table.html' with rows=section.rows title=section.title %}</div></div></div>
+</details>
+{% endfor %}
+{% if unsupported_certificates %}<p class="small text-muted">Not Applicable to This Category/Class: {{ unsupported_certificates|join:' · ' }}.</p>{% endif %}

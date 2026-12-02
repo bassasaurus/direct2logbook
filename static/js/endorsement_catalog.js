@@ -25,6 +25,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-endorsement-kind]').forEach(link=>{
       if(link.dataset.endorsementKind===row.kind)link.setAttribute('aria-current','true');else link.removeAttribute('aria-current');
     });
+    // Keep catalog navigation in the correct person column, including when
+    // switching endorsement kinds without navigating away from the form.
+    if (row.kind === 'A14') form.querySelector('.endorsement-pilot-column').append(specific);
+    else if (['LES','GND'].includes(row.kind)) authorizationField.before(specific);
+    else document.getElementById('endorsement-instructor-specific-fields').append(specific);
     const current = preserve ? Object.fromEntries(new FormData(form)) : {};
     specific.querySelectorAll('input').forEach(input=>input._flatpickr?.destroy());
     specific.replaceChildren();testField.replaceChildren();testField.hidden=true;qualificationField.replaceChildren();
@@ -38,11 +43,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const label = document.createElement('label'); label.htmlFor = `id_${spec.name}`; label.textContent = spec.label; label.className='form-label';
       const input = document.createElement(spec.type === 'choice' ? 'select' : spec.type === 'textarea' ? 'textarea' : 'input');
       input.name=spec.name; input.id=label.htmlFor; input.required=spec.required;
-      if(row.kind==='LES' && spec.type==='textarea')input.rows=5;
+      if(['LES','GND'].includes(row.kind) && spec.type==='textarea')input.rows=5;
       input.className=spec.type==='choice' ? 'form-select' : 'form-control';
       input.setAttribute('aria-label',spec.label);
       if (spec.type==='choice') for(const [value,text] of (spec.name==='issuer_role'?spec.choices:[['',spec.label],...spec.choices])) { const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option); }
-      else { input.type=spec.type==='integer'?'number':'text';input.placeholder=spec.type==='date'?'Select Date':spec.label; }
+      else { input.type=['integer','decimal'].includes(spec.type)?'number':'text';input.placeholder=spec.type==='date'?'Select Date':spec.label; }
+      if(spec.type==='decimal'){input.step='0.1';input.inputMode='decimal';input.placeholder='##.#';}
       if(spec.name==='authorization_days') {input.classList.add('endorsement-duration');input.inputMode='numeric';}
       if(spec.min_value!=null)input.min=spec.min_value;
       if(spec.max_value!=null)input.max=spec.max_value;
@@ -93,18 +99,25 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function signerDate() {
     const needs = entry()?.needs_instructor_date || form.elements.issuer_role?.value==='flight_instructor';
+    const issuing = form.elements.issuing_instructor?.type === 'checkbox' && form.elements.issuing_instructor.checked;
     const summary = form.querySelector('[data-instructor-date-summary]');
-    if (summary) summary.hidden = !needs;
+    if (summary) summary.hidden = !issuing;
+    const controls = form.querySelector('[data-instructor-date-controls]');
+    if (controls) {
+      controls.hidden = issuing || !(needs || entry()?.show_optional_signer_date);
+      controls.toggleAttribute('data-instructor-date-from-settings', issuing);
+    }
     for(const name of ['instructor_date_type','instructor_end_date']) {
       const control=form.elements[name];
-      if (control.closest('[data-instructor-date-from-settings]')) {control.required=false;continue;}
-      if(name==='instructor_end_date' && window.setEndorsementMonthRequired)window.setEndorsementMonthRequired(control,!!needs);
-      else control.required=!!needs;
-      control.parentElement.hidden=!(needs || entry()?.show_optional_signer_date);
+      if (issuing) {control.required=false;continue;}
+      if(name==='instructor_end_date') {
+        window.setupEndorsementMonth?.(control);
+        window.setEndorsementMonthRequired?.(control,!!needs);
+      } else control.required=!!needs;
     }
   }
   function signingMethod() {
-    const here = form.querySelector('[name="signing_method"]:checked')?.value === 'here';
+    const here = form.elements.issuing_instructor?.checked && form.querySelector('[name="signing_method"]:checked')?.value === 'here';
     button.textContent = here ? 'Continue to Signature' : 'Email Instructor to Sign';
     const note = form.querySelector('[data-signing-method-note]');
     if (note) note.textContent = here ? 'Review and Sign on This Device Using Your Instructor Account.' : 'The instructor receives a private link to review and sign on their own device. No account is required. The invitation expires in 24 hours.';

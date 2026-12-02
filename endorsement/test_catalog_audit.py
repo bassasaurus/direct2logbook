@@ -24,7 +24,7 @@ class CatalogAuditTests(TestCase):
             known=set(form.fields)|{'document_number_clause','optional_limitations','annual_review_date'}
             placeholders={name for _,name,_,_ in Formatter().parse(row['body']) if name}
             self.assertFalse(placeholders-known,(kind,placeholders-known))
-            if kind!='LES':self.assertEqual(row['reviewed_sample_id'],'A.'+row['reference'].rsplit('A.',1)[1])
+            if kind not in ('LES', 'GND'):self.assertEqual(row['reviewed_sample_id'],'A.'+row['reference'].rsplit('A.',1)[1])
 
     def test_grade_is_available_when_the_sample_includes_it_and_blank_keeps_legacy_records_valid(self):
         self.client.force_login(self.user)

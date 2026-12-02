@@ -37,7 +37,7 @@ class InstructorRecordsTests(TestCase):
     def signed(self, kind='BFR'):
         return self.sign_form(*self.cfi_form(kind))[0]
 
-    def test_cfi_entry_prefills_only_own_instructor_without_a_mode_checkbox(self):
+    def test_cfi_entry_prefills_only_own_instructor_with_the_mode_checkbox(self):
         self.user.first_name='Indy'; self.user.last_name='Instructor'; self.user.save()
         self.client.force_login(self.user)
         response = self.client.get(reverse('endorsement_new')+'?kind=A36&issuing_instructor=1')
@@ -47,10 +47,10 @@ class InstructorRecordsTests(TestCase):
             self.assertEqual(form[key].value(), '')
         self.assertEqual(form['instructor_name'].value(), 'Indy Instructor')
         self.assertEqual(form['instructor_email'].value(), self.user.email)
-        self.assertNotContains(response, 'I Am the Issuing Instructor')
-        self.assertContains(response, 'type="hidden" name="issuing_instructor"')
+        self.assertContains(response, 'I Am the Issuing Instructor')
+        self.assertContains(response, 'type="checkbox" name="issuing_instructor"')
         html = response.content.decode()
-        self.assertLess(html.index('id="endorsement-instructor-heading"'), html.index('id="id_issuing_instructor"'))
+        self.assertLess(html.index('id="id_issuing_instructor"'), html.index('id="endorsement-instructor-heading"'))
         self.assertNotContains(response, '7654321CFI')  # Never borrow a previous student's instructor.
 
     def test_signed_cfi_record_is_separate_and_does_not_credit_instructor_currency(self):
@@ -209,6 +209,53 @@ class InstructorRecordsTests(TestCase):
         self.assertEqual(gold_seal_progress(self.user, day)['passed'], 8)  # Retest cannot erase the first failure.
         self.assertFalse(gold_seal_progress(self.user, date(2029, 1, 1))['performance_met'])
 
+    def test_instructor_catalog_links_keep_mode_and_current_account_prefills_after_reload(self):
+        self.signed('A36')  # An earlier signed name must not override current account details.
+        self.user.first_name = 'Current'
+        self.user.last_name = 'Instructor'
+        self.user.save(update_fields=['first_name', 'last_name'])
+        self.user.profile.instructor_certificate_number = '1234567CFI'
+        self.user.profile.save(update_fields=['instructor_certificate_number'])
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('endorsement_new'), {'issuing_instructor': '1'})
+        self.assertContains(response, '?kind=A14&amp;issuing_instructor=1')
+        response = self.client.get(reverse('endorsement_new'), {'kind': 'A14', 'issuing_instructor': '1'})
+        form = response.context['form']
+        self.assertTrue(form['issuing_instructor'].value())
+        self.assertEqual(form['instructor_name'].value(), 'Current Instructor')
+        self.assertEqual(form['instructor_email'].value(), self.user.email)
+        self.assertEqual(form['instructor_certificate'].value(), '1234567CFI')
+        for key in ('pilot_name', 'pilot_email', 'pilot_certificate', 'pilot_grade'):
+            self.assertEqual(form[key].value(), '')
+        student = self.client.get(reverse('endorsement_new'), {'kind': 'A14'})
+        self.assertNotContains(student, '?kind=A14&amp;issuing_instructor=1')
+        self.assertEqual(student.context['form']['pilot_name'].value(), 'Current Instructor')
+
+    def test_checkbox_and_prefill_data_only_appear_with_instructor_features(self):
+        self.user.first_name = 'Instructor'
+        self.user.last_name = 'Example'
+        self.user.save(update_fields=['first_name','last_name'])
+        self.client.force_login(self.user)
+        page = self.client.get(reverse('endorsement_new'), {'kind':'A14'})
+        self.assertContains(page, 'I Am the Issuing Instructor')
+        self.assertFalse(page.context['form']['issuing_instructor'].value())
+        prefills = page.context['person_prefills']
+        self.assertEqual(prefills['instructor']['instructor_name'], 'Instructor Example')
+        self.assertEqual(prefills['instructor']['instructor_email'], self.user.email)
+        self.assertEqual(prefills['instructor']['pilot_name'], '')
+        self.assertEqual(prefills['student']['pilot_name'], 'Instructor Example')
+        self.assertEqual(prefills['student']['instructor_name'], '')
+        self.user.profile.cfi_features_enabled = False
+        self.user.profile.save(update_fields=['cfi_features_enabled'])
+        page = self.client.get(reverse('endorsement_new'), {'kind':'A14'})
+        self.assertNotContains(page, 'I Am the Issuing Instructor')
+        self.assertNotContains(page, 'id="endorsement-person-prefills"')
+        self.assertFalse(page.context['form']['issuing_instructor'].value())
+        self.assertEqual(page.context['form']['pilot_name'].value(), 'Instructor Example')
+        legacy = self.client.get(reverse('endorsement_new'), {'kind':'A14', 'issuing_instructor':'1'})
+        self.assertFalse(legacy.context['form']['issuing_instructor'].value())
+        self.assertEqual(legacy.context['form']['pilot_name'].value(), 'Instructor Example')
+
     def test_cfi_entry_prefills_saved_certificate_without_overwriting_pilot_flow(self):
         self.user.profile.instructor_certificate_number = '1234567CFI'
         self.user.profile.save(update_fields=['instructor_certificate_number'])
@@ -219,7 +266,7 @@ class InstructorRecordsTests(TestCase):
         student = self.client.get(reverse('endorsement_new')+'?kind=A36')
         self.assertNotEqual(student.context['form']['instructor_certificate'].value(), '1234567CFI')
         self.assertFalse(student.context['form']['issuing_instructor'].value())
-        self.assertNotContains(student, 'I Am the Issuing Instructor')
+        self.assertContains(student, 'I Am the Issuing Instructor')
 
     def test_endorsement_certificate_validation_respects_instructor_role(self):
         form, _ = self.cfi_form('A36', instructor_certificate='1234567 cfi')
@@ -299,12 +346,12 @@ class InstructorRecordsTests(TestCase):
         data.update(issuing_instructor=False, signing_method='here')
         self.client.force_login(self.user)
         page = self.client.get(reverse('endorsement_new')+'?kind=A36')
-        self.assertNotContains(page, 'Signing Method')
+        self.assertContains(page, 'data-instructor-signing-method hidden')
         response = self.client.post(reverse('endorsement_new'), data)
-        self.assertContains(response, 'Sign Here is available only')
+        self.assertContains(response, 'Sign On This Device is available only')
         self.assertFalse(EndorsementInvitation.objects.exists())
         training = self.client.get(reverse('training')+'?tab=cfi')
-        self.assertContains(training, '>Instructor</button>')
+        self.assertContains(training, '>Instructor Records</button>')
         self.assertNotContains(training, 'nav-link ms-auto')
 
     def test_direct_signing_cannot_bypass_account_authentication_at_storage_boundary(self):
@@ -321,14 +368,23 @@ class InstructorRecordsTests(TestCase):
         self.assertFalse(Endorsement.objects.filter(submission_id=data['submission_id']).exists())
 
     def test_instructor_date_defaults_come_from_settings(self):
-        from datetime import date
-        self.user.profile.instructor_date_type = 'Exp.'
-        self.user.profile.instructor_end_date = date(2028,2,29)
-        self.user.profile.save(update_fields=['instructor_date_type','instructor_end_date'])
         self.client.force_login(self.user)
-        form = self.client.get(reverse('endorsement_new')+'?kind=A36&issuing_instructor=1').context['form']
-        self.assertEqual(form['instructor_date_type'].value(), 'Exp.')
-        self.assertEqual(form['instructor_end_date'].value(), date(2028,2,29))
+        for date_type, label in [('Exp.', 'Certificate Expiration'), ('RE', 'Recent Experience')]:
+            with self.subTest(date_type=date_type):
+                self.user.profile.instructor_date_type = date_type
+                self.user.profile.instructor_end_date = date(2028,2,29)
+                self.user.profile.save(update_fields=['instructor_date_type','instructor_end_date'])
+                response = self.client.get(reverse('endorsement_new')+'?kind=A36&issuing_instructor=1')
+                form = response.context['form']
+                self.assertEqual(form['instructor_date_type'].value(), date_type)
+                self.assertEqual(form['instructor_end_date'].value(), date(2028,2,29))
+                self.assertContains(response, f'value="{label}" readonly')
+                self.assertContains(response, 'value="Feb 2028" readonly')
+                self.assertContains(response, reverse('settings') + '#cfi-features-heading')
+                self.assertContains(response, 'Update in Settings')
+                # Read-only display controls do not shadow the posted hidden values.
+                self.assertContains(response, 'name="instructor_date_type"', count=1)
+                self.assertContains(response, 'name="instructor_end_date"', count=1)
 
     def test_knowledge_and_practical_tests_only_offer_correct_replace(self):
         self.client.force_login(self.user)

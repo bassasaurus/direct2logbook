@@ -9,11 +9,6 @@ def instructor_defaults(user):
               'issuer_role':user.profile.instructor_kind,
               'instructor_date_type':user.profile.instructor_date_type,
               'instructor_end_date':user.profile.instructor_end_date}
-    latest = Endorsement.objects.filter(user=user, issuing_instructor=True).order_by('-created_at').first()
-    if latest:
-        document = latest.signed_data['document']
-        for key in ('instructor_name',):
-            values[key] = document.get(key, '')
     return values
 
 

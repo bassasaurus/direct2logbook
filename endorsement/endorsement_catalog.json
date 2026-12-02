@@ -3269,5 +3269,38 @@
     "solo": false,
     "weather": false,
     "group": "lesson"
+  },
+  "GND": {
+    "kind": "GND",
+    "label": "Ground Training",
+    "reference": "14 CFR § 61.51(h)",
+    "source": "https://www.ecfr.gov/current/title-14/section-61.51",
+    "origins": [
+      "ground"
+    ],
+    "issuer": "authorized_instructor",
+    "group": "ground",
+    "solo": false,
+    "weather": false,
+    "date_label": "Training Date",
+    "guidance": "Record instructor-provided ground instruction. Ground hours remain separate from flight and simulator time. This record does not grant privileges or replace a required endorsement.",
+    "body": "On {completed_date}, I provided {detail_2} hours of ground training to {pilot_name}. Subjects covered: {detail_1}.",
+    "fields": [
+      {
+        "name": "detail_2",
+        "label": "Ground Duration",
+        "type": "decimal",
+        "required": true,
+        "min_value": "0.1",
+        "max_value": "60"
+      },
+      {
+        "name": "detail_1",
+        "label": "Subjects Covered",
+        "type": "textarea",
+        "required": true,
+        "max_length": 2000
+      }
+    ]
   }
 }

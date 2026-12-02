@@ -141,3 +141,22 @@ class InstructorTestResultAdmin(ReadOnlyRecordAdmin):
 @admin.register(InstructorTestResultEvent)
 class InstructorTestResultEventAdmin(ReadOnlyRecordAdmin):
     list_display = ('record', 'outcome', 'test_date', 'recorded_at')
+
+
+from .models import CertificateRequirementCompletion
+
+
+@admin.register(CertificateRequirementCompletion)
+class CertificateRequirementCompletionAdmin(admin.ModelAdmin):
+    list_display = ('user', 'aircraft_category', 'aircraft_class', 'pathway', 'requirement', 'completed_on', 'recorded_at')
+    list_filter = ('aircraft_category', 'aircraft_class', 'pathway')
+    search_fields = ('user__username', 'requirement')
+    readonly_fields = ('recorded_at',)
+
+
+from .models import GroundTrainingRecord
+
+@admin.register(GroundTrainingRecord)
+class GroundTrainingRecordAdmin(ReadOnlyRecordAdmin):
+    list_display = ('endorsement', 'duration')
+    search_fields = ('endorsement__user__username', 'endorsement__user__email')

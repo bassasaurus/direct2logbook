@@ -106,3 +106,31 @@ test('an edge popup does not cover the source marker and trigger a hover loop', 
     box.top + offset.dy < marker.bottom && box.bottom + offset.dy > marker.top;
   assert.equal(touchesMarker, false);
 });
+
+test('airport visit dates retain their calendar day without UTC conversion', () => {
+  const Popup = function () {};
+  Popup.extend = () => function () {};
+  class LocalDate extends Date {
+    constructor(...args) { assert.equal(args.length,3); super(...args); }
+  }
+  const context = {L:{Popup}, Date:LocalDate};
+  vm.runInNewContext(read('airport_markers.js'), context);
+  assert.equal(context.airportVisitDate('2026-12-02'), 'Dec 2, 2026');
+  assert.equal(context.airportVisitDate(null), '—');
+  assert.equal(context.airportVisitDate('invalid'), '—');
+});
+
+test('airport popup displays first visit, last visit, and total as safe text', () => {
+  let details;
+  function element() {return {children:[], appendChild(child) {this.children.push(child);}, outerHTML:'<span></span>'};}
+  const Popup = function () {};
+  Popup.extend = () => class {setContent(value) {details=value; return this;}};
+  const marker = {bindPopup() {}, on() {}};
+  const context = {document:{createElement:element}, window:{matchMedia:()=>({matches:false})},
+    L:{Popup, marker:()=>marker, divIcon:()=>({})}};
+  vm.runInNewContext(read('airport_markers.js'), context);
+  context.createAirportMarker({properties:{name:'Airport <test>',first_visit:'2020-01-01',last_visit:'2026-12-02',total_visits:1234}}, [0,0]);
+  const history=details.children.find(node=>node.className==='airport-details-visits');
+  assert.deepEqual(history.children.map(node=>node.textContent), ['First Visit: Jan 1, 2020','Last Visit: Dec 2, 2026','Total Visits: 1,234']);
+  assert.equal(details.children[0].textContent,'Airport <test>');
+});

@@ -55,13 +55,13 @@ def navigation_label(kind):
 
 
 def faa_designator(kind):
-    if kind == 'LES':
+    if kind in ('LES', 'GND'):
         return ''
     return 'FAA - A' + CATALOG[kind]['reference'].rsplit(' A.',1)[-1]
 
 
 def display_label(kind):
-    if kind == 'LES':
+    if kind in ('LES', 'GND'):
         return short_label(kind)
     return f'{short_label(kind)} ({faa_designator(kind)})'
 

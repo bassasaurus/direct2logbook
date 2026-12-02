@@ -6,7 +6,10 @@ from .endorsement_views import endorsement_list, create_endorsement, endorsement
 
 from .endorsement_views import instructor_test_result, sign_here, correct_lesson_flight
 
+from .certificate_views import complete_requirement
+
 urlpatterns = [
+    path('training/certificates/completion/', complete_requirement, name='certificate_requirement_completion'),
     path('training/invitations/<int:pk>/sign/', sign_here, name='endorsement_sign_here'),
     path('training/cfi/<int:pk>/result/', instructor_test_result, name='instructor_test_result'),
     path('training/endorsements/status/', endorsement_status, name='endorsement_status'),

@@ -35,3 +35,12 @@
     grid-row: 2;
   }
 }
+
+/* Native single-choice controls with the site's square checkbox appearance. */
+[data-instructor-signing-method] .form-check-input[type="radio"] {
+  border-radius: .25em;
+  flex-shrink: 0;
+}
+[data-instructor-signing-method] .form-check-input[type="radio"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m4 8 3 3 5-6'/%3E%3C/svg%3E");
+}

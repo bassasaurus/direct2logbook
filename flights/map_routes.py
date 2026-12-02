@@ -12,13 +12,15 @@ def _coordinates(airport):
     return None
 
 
-def flight_map_data(flights):
+def flight_map_data(flights, user=None):
     """Render owner-scoped, per-flight routes without shared per-user caches."""
     from flights.mileage import route_distance_nm
+    from flights.airport_visits import airport_key, airport_visit_statistics
 
     routes, features, seen = {}, [], set()
     total_nm, counted, unavailable = 0.0, 0, 0
     distances = {}
+    feature_keys = []
     for flight in flights:
         if getattr(flight, 'simulator', False):
             continue
@@ -39,6 +41,7 @@ def flight_map_data(flights):
             key = (getattr(airport, 'pk', None), tuple(point))
             if key not in seen:
                 seen.add(key)
+                feature_keys.append(airport_key(airport))
                 features.append({
                     'type': 'Feature',
                     'properties': {field: getattr(airport, field, '') for field in
@@ -46,6 +49,10 @@ def flight_map_data(flights):
                     'geometry': {'type': 'Point', 'coordinates': [point[1], point[0]]},
                 })
         routes[str(flight.pk)] = points
+    if user is not None:
+        visits = airport_visit_statistics(user, set(feature_keys))
+        for key, feature in zip(feature_keys, features):
+            feature['properties'].update(visits.get(key, {'first_visit': None, 'last_visit': None, 'total_visits': 0}))
     return {'routes': routes, 'airports': {'type': 'FeatureCollection', 'features': features},
             'mileage': {'total_nm': round(total_nm, 1) if counted or not unavailable else None,
                         'unavailable': unavailable, 'distances': distances}}
