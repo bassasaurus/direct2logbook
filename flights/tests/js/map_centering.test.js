@@ -27,20 +27,20 @@ function center({yearsHeight = 40, navbarBottom = 80, mapTop = 400} = {}) {
     navbarChanged: value => {navbarBottom = value; observers[0]();}};
 }
 
-test('map centers below both the fixed navbar and visible years row', () => {
+test('year navigation stays below the navbar without scrolling the document', () => {
   const page = center();
   assert.equal(page.offsets[0], '80px');
-  assert.deepEqual(page.scrolls, [390]);
+  assert.deepEqual(page.scrolls, []);
 });
 test('wrapped years reserve their measured height and mobile navbar resizing keeps the row clear', () => {
   const page = center({yearsHeight: 100});
-  assert.deepEqual(page.scrolls, [360]);
+  assert.deepEqual(page.scrolls, []);
   page.resize(120);
   page.navbarChanged(220);
   assert.deepEqual(page.offsets, ['80px', '120px', '220px']);
-  assert.equal(page.scrolls.length, 1, 'opening the menu must not jump the page');
+  assert.equal(page.scrolls.length, 0, 'opening the menu must not jump the page');
 });
-test('maps without years keep normal centering and never scroll above the page', () => {
-  assert.deepEqual(center({yearsHeight: null}).scrolls, [410]);
-  assert.deepEqual(center({yearsHeight: null, mapTop: -1000}).scrolls, [0]);
+test('maps without years also preserve the document position', () => {
+  assert.deepEqual(center({yearsHeight: null}).scrolls, []);
+  assert.deepEqual(center({yearsHeight: null, mapTop: -1000}).scrolls, []);
 });

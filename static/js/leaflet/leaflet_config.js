@@ -37,12 +37,8 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       var observer = new ResizeObserver(positionYears);
       if (navbar) observer.observe(navbar);
     }
-    // Position as soon as the DOM is complete; waiting for map tiles/images
-    // makes the already-visible page jump after navigation.
-    var container = mymap.getContainer(), bounds = container.getBoundingClientRect();
-    var top = navbarBottom() + (years ? years.getBoundingClientRect().height : 0);
-    var inset = top + Math.max(0, (window.innerHeight - top - bounds.height) / 2);
-    window.scrollTo({top: Math.max(0, window.scrollY + bounds.top - inset), behavior: 'auto'});
+    // Date navigation must not reposition the document after it is painted.
+    // Route bounds are fitted independently inside the fixed-height map.
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', positionMap, {once: true});
   else positionMap();
