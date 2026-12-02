@@ -21,7 +21,7 @@ from endorsement.tasks import queue_endorsement_delivery
 def endorsement_list(request):
     from django.core.paginator import Paginator
     owned = Endorsement.objects.filter(user=request.user).select_related('flight', 'replacement', 'invalidation', 'test_result').order_by('-completed_date', '-pk')
-    page = Paginator(owned.filter(issuing_instructor=False).exclude(kind='LES'), 50).get_page(request.GET.get('page'))
+    page = Paginator(owned.filter(issuing_instructor=False).exclude(kind__in=('LES', 'GND')), 50).get_page(request.GET.get('page'))
     def records(page):
         from .solo_rescission import status
         rows = []
@@ -31,7 +31,7 @@ def endorsement_list(request):
                 'flight_reference':item.flight_number or signed.get('flight_reference') or item.flight_index})
         return rows
     rows = records(page)
-    cfi_page = Paginator(owned.filter(issuing_instructor=True).exclude(kind='LES'), 50).get_page(request.GET.get('cfi_page'))
+    cfi_page = Paginator(owned.filter(issuing_instructor=True).exclude(kind__in=('LES', 'GND')), 50).get_page(request.GET.get('cfi_page'))
     cfi_records = records(cfi_page)
     from .instructor_records import InstructorTestResultForm, retention_until, tracks_test_result, test_result_summary, gold_seal_progress
     for row in cfi_records:
@@ -48,28 +48,45 @@ def endorsement_list(request):
     active_tab = request.GET.get('tab', 'endorsements')
     if active_tab == 'cfi' and not request.user.profile.cfi_features_enabled:
         active_tab = 'endorsements'
-    if active_tab not in ('endorsements', 'lessons', 'cfi', 'certificates'):
+    if active_tab not in ('endorsements', 'lessons', 'ground', 'cfi', 'certificates'):
         active_tab = 'endorsements'
     from .models import EndorsementInvitation
     from django.utils import timezone
     pending = EndorsementInvitation.objects.filter(user=request.user, consumed_at__isnull=True, revoked_at__isnull=True).order_by('-created_at')
     from .models import EndorsementCorrectionRequest
+    from .encryption import decrypt_payload
     corrections = list(EndorsementCorrectionRequest.objects.filter(user=request.user,resolved_at__isnull=True).select_related('endorsement', 'invitation').order_by('-created_at'))
     def instructor_correction(item):
         record = item.endorsement if item.endorsement_id else item.invitation
         return bool(record and record.issuing_instructor)
+    ground_corrections = [item for item in corrections if (item.endorsement.kind if item.endorsement_id else decrypt_payload(item.invitation.encrypted_data, request.user.pk)['invitation']['kind']) == 'GND']
+    corrections = [item for item in corrections if item not in ground_corrections]
     cfi_corrections = [item for item in corrections if instructor_correction(item)]
     corrections = [item for item in corrections if not instructor_correction(item)]
-    from .encryption import decrypt_payload
     lesson_pending = [item for item in pending if decrypt_payload(item.encrypted_data, request.user.pk)['invitation']['kind'] == 'LES']
     pending = [item for item in pending if item not in lesson_pending]
+    ground_pending = [item for item in pending if decrypt_payload(item.encrypted_data, request.user.pk)['invitation']['kind'] == 'GND']
+    pending = [item for item in pending if item not in ground_pending]
     cfi_pending = [item for item in pending if item.issuing_instructor]
     pending = [item for item in pending if not item.issuing_instructor]
+    from .certificate_progress import certificate_progress, certificate_completion, PROGRESS_CATEGORIES
+    from .certificate_requirements import normalize_selection
+    from .certificate_category_progress import category_context
+    progress_category, progress_class, progress_pathway = normalize_selection(
+        request.GET.get('category', 'A'), request.GET.get('aircraft_class', ''), request.GET.get('pathway', ''))
+    progress = certificate_progress(request.user, progress_category, aircraft_class=progress_class, pathway=progress_pathway) if on_training else {}
+    completion = certificate_completion(progress)
+    progress_context = category_context(progress, completion, progress_category, progress_class, progress_pathway) if on_training else {}
+    from .ground_training import ground_context
     return render(request, 'endorsement/endorsement_list.html', {
+        **(ground_context(request, owned, records) if on_training else {}), 'ground_pending':ground_pending, 'ground_corrections':ground_corrections,
         'catalog_groups':catalog_groups('training') if on_training else [],
         'lessons':records(lesson_page) if lesson_page is not None else [], 'lesson_page':lesson_page,
         'lessons_paginated':lesson_page.has_other_pages() if lesson_page is not None else False,
         'active_training_tab':active_tab,
+        **progress_context, 'progress_class':progress_class, 'progress_pathway':progress_pathway,
+        'certificate_completion':completion, 'certificate_progress':progress, 'progress_category':progress_category, 'progress_categories':PROGRESS_CATEGORIES,
+        'progress_open':request.GET.get('open', ''),
         'cfi_records':cfi_records, 'cfi_page':cfi_page, 'cfi_pending':cfi_pending, 'cfi_corrections':cfi_corrections,
         'cfi_paginated':cfi_page.has_other_pages(), 'test_result_summary':test_result_summary(request.user), 'gold_seal_progress':gold_seal_progress(request.user),
         'pending_invitations': pending, 'lesson_pending': lesson_pending, 'correction_requests':corrections,
@@ -86,7 +103,7 @@ def create_endorsement(request, flight_id=None, corrects_id=None, correction_req
     flight = get_object_or_404(Flight.objects.select_related('aircraft_type', 'user'), pk=flight_id, user=request.user) if flight_id else None
     from .catalog import CATALOG
     initial = {'kind': request.GET['kind']} if request.GET.get('kind') in CATALOG else {}
-    if request.GET.get('issuing_instructor') == '1':
+    if request.GET.get('issuing_instructor') == '1' and request.user.profile.cfi_features_enabled:
         initial['issuing_instructor'] = True
         if not initial.get('kind') and request.user.profile.instructor_kind == 'ground_instructor':
             initial['kind'] = 'A36'
@@ -121,7 +138,7 @@ def create_endorsement(request, flight_id=None, corrects_id=None, correction_req
     if original:
         if Endorsement.objects.filter(supersedes=original).exists():
             return redirect('endorsement_detail', pk=original.replacement.pk)
-        if original.kind != 'LES' and not hasattr(original, 'invalidation'):
+        if original.kind not in ('LES', 'GND') and not hasattr(original, 'invalidation'):
             return invalidate_endorsement(request, original.pk, create_replacement=True)
         document = original.signed_data['document']
         initial.update({key: value for key, value in document.items() if key in EndorsementForm.base_fields})
@@ -131,6 +148,9 @@ def create_endorsement(request, flight_id=None, corrects_id=None, correction_req
     if original and original.flight_id:
         flight = original.flight
     origin = ('flight' if flight else 'training') if not (original or correction_request or editing_invitation) else None
+    is_ground = (request.POST.get('kind') or initial.get('kind')) == 'GND'
+    if is_ground:
+        origin = 'ground'
     form = EndorsementForm(request.POST or None, flight=flight, user=request.user, initial=initial, details_only=True, origin=origin)
     form.correction_request = correction_request
     form.editing_invitation = editing_invitation
@@ -138,21 +158,26 @@ def create_endorsement(request, flight_id=None, corrects_id=None, correction_req
         form.initial.update({key: value for key, value in initial.items() if key != 'submission_id'})
     from .catalog_api import catalog_response
     catalog = catalog_response(request.user, flight if not (original or correction_request or editing_invitation) else None,
-        include_kind=original.kind if original else initial.get('kind') if correction_request or editing_invitation else None)
+        include_kind='GND' if is_ground else original.kind if original else initial.get('kind') if correction_request or editing_invitation else None)
+    if is_ground:
+        catalog['catalog'] = [row for row in catalog['catalog'] if row['kind'] == 'GND']
     if original and original.kind == 'LES':
         catalog = catalog_response(request.user, flight)
     from django import forms
     form.fields['kind'].widget = forms.HiddenInput()
+    instructor_features_enabled = bool(request.user.profile.cfi_features_enabled)
     instructor_mode = form.fields['issuing_instructor'].clean(form['issuing_instructor'].value())
-    can_sign_here = bool(request.user.profile.cfi_features_enabled and instructor_mode)
-    if can_sign_here:
+    if instructor_features_enabled:
+        form.fields['issuing_instructor'].widget = forms.CheckboxInput(attrs={'class': 'form-check-input mt-0 ms-0 float-none'})
+    can_sign_here = bool(instructor_features_enabled and instructor_mode)
+    if instructor_features_enabled:
         form.fields['signing_method'] = forms.ChoiceField(required=False,
-            choices=[('here', 'Sign Here'), ('mobile', 'Mobile Device')], initial='mobile',
-            widget=forms.RadioSelect(attrs={'class':'form-check-input'}))
+            choices=[('here', 'Sign On This Device'), ('mobile', 'Send a Signing Link')], initial='mobile',
+            widget=forms.RadioSelect(attrs={'class':'form-check-input float-none mt-0 ms-0'}))
         form.initial.setdefault('signing_method', 'mobile')
     endorsement_title = next((row['label'] for row in catalog['catalog'] if row['kind']==form['kind'].value()), 'Endorsement')
     from .catalog import catalog_groups
-    groups = catalog_groups('training' if original and original.kind != 'LES' else 'flight' if flight else 'training')
+    groups = catalog_groups('training' if original and original.kind not in ('LES', 'GND') else 'flight' if flight else 'training')
     if request.method == 'POST':
         # A lost-response retry must still open the original signed copy, even
         # if its optional linked flight has since changed or been removed.
@@ -169,11 +194,13 @@ def create_endorsement(request, flight_id=None, corrects_id=None, correction_req
                 from .invitations import send_invitation
                 here = request.POST.get('signing_method') == 'here'
                 if here and not can_sign_here:
-                    raise ValidationError('Sign Here is available only for your own instructor endorsements with Instructor Features enabled.')
+                    raise ValidationError('Sign On This Device is available only for your own instructor endorsements with Instructor Features enabled.')
                 invitation = send_invitation(request.user, form, request.build_absolute_uri, signing_method='account' if here else 'email')
                 if here:
                     return redirect('endorsement_sign_here', pk=invitation.pk)
                 messages.success(request, 'Signing invitation emailed to the instructor. No endorsement is signed yet.')
+                if is_ground:
+                    return redirect(reverse('training') + '?tab=ground')
                 if form.cleaned_data.get('issuing_instructor'):
                     return redirect(reverse('training') + '?tab=cfi')
                 return redirect('flight_detail', pk=flight.pk) if flight else redirect('training')
@@ -183,7 +210,22 @@ def create_endorsement(request, flight_id=None, corrects_id=None, correction_req
             form.add_error(None, 'Invitation could not be emailed. Your details are still here; try again.')
     from .draft_preview import draft_preview
     draft = draft_preview(form)
-    return render(request, 'endorsement/endorsement_form.html', {'draft_preview':draft, 'can_sign_here':can_sign_here, 'form': form, 'flight': flight, 'responsibility': RESPONSIBILITY,
+    try:
+        instructor_display_date = form.fields['instructor_end_date'].to_python(form['instructor_end_date'].value())
+    except forms.ValidationError:
+        instructor_display_date = None
+    from .instructor_records import instructor_defaults
+    person_prefills = None
+    if instructor_features_enabled:
+        person_prefills = {
+            'instructor': {**instructor_defaults(request.user), 'pilot_name': '', 'pilot_email': '', 'pilot_certificate': '', 'pilot_grade': ''},
+            'student': {'pilot_name': request.user.get_full_name(), 'pilot_email': request.user.email,
+                        'pilot_certificate': request.user.profile.pilot_certificate_number, 'pilot_grade': '',
+                        'instructor_name': '', 'instructor_email': '', 'instructor_certificate': '',
+                        'instructor_date_type': 'RE', 'instructor_end_date': '',
+                        'issuer_role': form['issuer_role'].value() if 'issuer_role' in form.fields else 'flight_instructor'},
+        }
+    return render(request, 'endorsement/endorsement_form.html', {'is_ground':is_ground, 'draft_preview':draft, 'instructor_features_enabled':instructor_features_enabled, 'person_prefills':person_prefills, 'instructor_display_date':instructor_display_date, 'instructor_mode':instructor_mode, 'can_sign_here':can_sign_here, 'form': form, 'flight': flight, 'responsibility': RESPONSIBILITY,
         'catalog': catalog, 'endorsement_title':endorsement_title, 'endorsement_designator':next((row['faa_designator'] for row in catalog['catalog'] if row['kind']==form['kind'].value()), ''), 'catalog_groups':groups, 'correcting': original, 'editing_invitation': editing_invitation, 'page_title':endorsement_title, 'title':'D-> | '+endorsement_title,
         'home_link': reverse('home'), 'parent_link': reverse('flight_detail',args=[flight.pk]) if flight else reverse('training'), 'parent_name': 'Flight Detail' if flight else 'Training'})
 
@@ -200,7 +242,7 @@ def endorsement_detail(request, pk):
     return render(request, 'endorsement/endorsement_detail.html', {'endorsement': endorsement, 'signed': data,
         'endorsement_status':status(endorsement, data), 'expiry_timezone':signing_zone(data),
         'show_signer_date':signer_date_applies(data['document']), 'signed_at': parse_datetime(data['signed_at']), 'signature_image': render_signature(data['strokes'], data['aspect_ratio']), 'responsibility': RESPONSIBILITY,
-        'page_title': 'Endorsement', 'title': 'D-> | Endorsement',
+        'page_title': 'Ground Training' if endorsement.kind == 'GND' else 'Endorsement', 'title': 'D-> | Ground Training' if endorsement.kind == 'GND' else 'D-> | Endorsement',
         'home_link': reverse('home'), 'parent_link': reverse('training'), 'parent_name': 'Training'})
 
 
@@ -218,7 +260,7 @@ def download_endorsement(request, pk):
 @require_POST
 def resend_endorsement(request, pk):
     endorsement = get_object_or_404(Endorsement, pk=pk, user=request.user)
-    if endorsement.kind == 'LES':
+    if endorsement.kind in ('LES', 'GND'):
         return redirect('endorsement_detail', pk=pk)
     # Retry pending recipients only; successfully accepted copies are not resent.
     queue_endorsement_delivery(endorsement.pk)
@@ -289,9 +331,12 @@ def invalidate_endorsement(request, pk, create_replacement=False, correct_flight
 def revoke_invitation(request, pk):
     from .models import EndorsementInvitation
     from django.utils import timezone
-    EndorsementInvitation.objects.filter(pk=pk, user=request.user, consumed_at__isnull=True).update(revoked_at=timezone.now())
+    invitation = get_object_or_404(EndorsementInvitation, pk=pk, user=request.user)
+    EndorsementInvitation.objects.filter(pk=invitation.pk, consumed_at__isnull=True).update(revoked_at=timezone.now())
     messages.success(request, 'Signing invitation cancelled.')
-    return redirect('training')
+    from .encryption import decrypt_payload
+    kind = decrypt_payload(invitation.encrypted_data, request.user.pk)['invitation']['kind']
+    return redirect(reverse('training') + ('?tab=ground' if kind == 'GND' else ''))
 
 
 @never_cache
@@ -323,11 +368,13 @@ def _signing_response(request, invitation, *, token=None, account_signing=False)
     from .invitations import invitation_form
     from .endorsements import CONSENT, consent_for
     from django.utils import timezone
-    response_context = {'account_signing':account_signing, 'consent_text': CONSENT, 'responsibility': RESPONSIBILITY,
+    from .encryption import decrypt_payload
+    is_ground = decrypt_payload(invitation.encrypted_data, invitation.user_id)['invitation']['kind'] == 'GND'
+    response_context = {'is_ground':is_ground, 'account_signing':account_signing, 'consent_text': CONSENT, 'responsibility': RESPONSIBILITY,
                         'page_title': 'Instructor Signature', 'title': 'D-> | Instructor Signature'}
     if invitation.consumed_at:
         response_context['finished'] = True
-        response_context['is_lesson'] = invitation.endorsement.kind == 'LES' if invitation.endorsement_id else False
+        response_context['is_lesson'] = invitation.endorsement.kind in ('LES', 'GND') if invitation.endorsement_id else False
         response_context['invalidation'] = getattr(invitation.endorsement, 'invalidation', None) if invitation.endorsement_id else None
     elif invitation.revoked_at or invitation.expires_at <= timezone.now():
         raise Http404('This signing invitation is no longer available.')
@@ -353,14 +400,15 @@ def _signing_response(request, invitation, *, token=None, account_signing=False)
                 else:
                     response_context['error'] = 'Draw your signature and confirm before signing.'
     wants_json = 'application/json' in request.headers.get('Accept', '')
+    signed_tab = 'ground' if is_ground else 'cfi'
     if wants_json:
         response = JsonResponse({'signed':bool(response_context.get('finished')),
-            'redirect_url':reverse('training')+'?tab=cfi' if response_context.get('finished') and invitation.issuing_instructor else None,
+            'redirect_url':reverse('training')+'?tab='+signed_tab if response_context.get('finished') and invitation.issuing_instructor else None,
             'error':response_context.get('error') or ('Invitation needs review. Ask the pilot for a new invitation.' if response_context.get('unavailable') else '')},
             status=422 if request.method == 'POST' and not response_context.get('finished') else 200)
     elif request.method == 'POST' and response_context.get('finished'):
         # A refresh must repeat a GET, never the signature POST.
-        response = redirect(reverse('training')+'?tab=cfi') if invitation.issuing_instructor else redirect('endorsement_sign_invitation', token=token)
+        response = redirect(reverse('training')+'?tab='+signed_tab) if invitation.issuing_instructor else redirect('endorsement_sign_invitation', token=token)
     else:
         response = render(request, 'endorsement/instructor_sign.html', response_context)
     # Keep same-origin form provenance for CSRF, while withholding private
@@ -406,8 +454,8 @@ def resend_signing_invitation(request,pk):
         return JsonResponse({'message':message},status=200 if success else 400)
     (messages.success if success else messages.error)(request,message)
     from .encryption import decrypt_payload
-    is_lesson = decrypt_payload(row.encrypted_data, request.user.pk)['invitation']['kind'] == 'LES'
-    return redirect(reverse('training') + ('?tab=lessons' if is_lesson else ''))
+    kind = decrypt_payload(row.encrypted_data, request.user.pk)['invitation']['kind']
+    return redirect(reverse('training') + ('?tab=ground' if kind == 'GND' else '?tab=lessons' if kind == 'LES' else ''))
 
 
 @login_required
@@ -549,7 +597,7 @@ def endorsement_status(request):
     for row in rows:
         event = getattr(row, 'invalidation', None)
         lifecycle = getattr(row, 'lifecycle', None)
-        state = 'previous' if row.kind == 'LES' and event else 'rescinded' if event and event.source == 'instructor_void' else 'invalidated' if event else 'expired' if lifecycle and lifecycle.expires_at and lifecycle.expires_at <= now else 'signed'
+        state = 'previous' if row.kind in ('LES', 'GND') and event else 'rescinded' if event and event.source == 'instructor_void' else 'invalidated' if event else 'expired' if lifecycle and lifecycle.expires_at and lifecycle.expires_at <= now else 'signed'
         results.append({'id':row.pk, 'state':state})
     return JsonResponse({'endorsements':results})
 

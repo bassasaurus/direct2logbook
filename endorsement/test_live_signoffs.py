@@ -65,7 +65,11 @@ class LiveSignoffTests(TestCase):
         html = response.content.decode()
         self.assertLess(html.index('id="training-endorsements-tab"'), html.index('id="training-lessons-tab"'))
         self.assertLess(html.index('id="training-lessons-tab"'), html.index('id="training-certificates-tab"'))
-        self.assertContains(response, 'Coming Soon')
+        self.assertNotContains(response, 'Coming Soon')
+        for certificate in ('private', 'instrument', 'commercial', 'atp'):
+            self.assertContains(response, f'id="certificate-{certificate}"')
+        self.assertContains(response, 'Part 61 Airplane Requirements')
+        self.assertNotContains(response, '1,250 hours')
         self.assertContains(response, 'aria-labelledby="training-certificates-tab"')
 
     def test_flight_form_and_logbook_use_the_endorsement_calendar(self):

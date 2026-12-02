@@ -66,13 +66,6 @@
 </div>
 <input type="hidden" name="operating_rule_present" value="1">
 <fieldset class="col-12 mb-3" id="flight-operating-rule" data-operating-rule-choices data-legacy-rule="{% if form.instance.pk and form.instance.legacy_operating_rules != None %}true{% else %}false{% endif %}"><legend class="form-label fs-6">Operating Rule</legend><div class="d-flex flex-wrap gap-3">{% for choice in form.operating_rule %}<label class="form-check mb-0">{{ choice.tag }} {{ choice.choice_label }}</label>{% endfor %}</div>{{ form.operating_rule.errors }}</fieldset>
-<div class="mb-3 col-12 col-md-6">
-  <label class="form-label" for="id_duration">Duration</label>
-  {{ form.duration.errors }}
-  {{ form.duration |attr:"placeholder:##.#" |attr:"aria-describedby:duration-help duration-review" |add_class:"form-control" }}
-  <small id="duration-review" class="form-text text-muted" role="status" aria-live="polite" hidden></small>
-  <small id="duration-help" class="form-text text-muted">Hours to one decimal place, for example 1.5.</small>
-</div>
 <div class="mb-3 col-12 col-lg-6">
   <label class="form-label" for="route">Route</label>
   {{ form.route.errors }}
@@ -80,6 +73,13 @@
   {{ form.airport_choices }}{{ form.airport_choices.errors }}
   <div id="route-airport-feedback" class="mt-2" role="status" aria-live="polite" data-check-url="{% url 'route_airport_check' %}"></div>
   <small id="route-help" class="form-text text-muted">FAA, IATA, ICAO - ex. 1G3-IAH or KIAH-KLAX<br>Spaces are formatted automatically.</small>
+</div>
+<div class="mb-3 col-12 col-lg-6">
+  <label class="form-label" for="id_duration">Duration</label>
+  {{ form.duration.errors }}
+  {{ form.duration |attr:"placeholder:##.#" |attr:"aria-describedby:duration-help duration-review" |add_class:"form-control" }}
+  <small id="duration-review" class="form-text text-muted" role="status" aria-live="polite" hidden></small>
+  <small id="duration-help" class="form-text text-muted">Hours to one decimal place, for example 1.5.</small>
 </div>
 <div class="mb-3 col-12"><fieldset class="border rounded p-3 mb-0"><legend class="float-none w-auto px-1 fs-6">Role</legend><div class="d-flex flex-wrap" role="group" aria-label="Role and flight type" id="flight-role-fields" tabindex="-1">
 <div class="form-check">

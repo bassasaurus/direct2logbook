@@ -17,7 +17,7 @@ def invalidate_signed_record(user, endorsement, reason):
     event, created = EndorsementInvalidation.objects.get_or_create(
         endorsement=original, defaults={'actor_id': user.pk, 'reason': reason})
     if created:
-        if original.kind != 'LES':
+        if original.kind not in ('LES', 'GND'):
             for recipient in ('pilot', 'instructor'):
                 EndorsementInvalidationDelivery.objects.create(invalidation=event, recipient=recipient)
         from .endorsements import reset_corrected_reminder

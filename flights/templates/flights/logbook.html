@@ -1,7 +1,7 @@
 {% load flights_filters static %}
 <div class="table-responsive" role="region" aria-label="Logbook flights" tabindex="0">
       <table id="logbook" class="custom-table">
-        <thead class="custom-table">
+        <thead class="custom-table"><tr>
             <th class="ps-2 text-start">Date</th>
             <th class="text-start">Type</th>
             <th class="text-start">Reg</th>
@@ -21,7 +21,7 @@
             <th class="ps-3 text-end">Solo</th>
             <th class="ps-3 text-end">Sim</th>
             <th class="ps-3 text-center">Remarks</th>
-        </thead>
+        </tr></thead>
         <tbody>
 
           {% for flight in object_list %}
@@ -72,3 +72,5 @@
 </div>
 
 <script src="{% static 'js/logbook_rows.js' %}?v=remarks-links" defer></script>
+
+<script src="{% static 'js/logbook_header.js' %}?v=1" defer></script>

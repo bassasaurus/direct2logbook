@@ -42,7 +42,7 @@ class CatalogTests(TestCase):
         return EndorsementForm(self.data(kind,**changes),flight=self.flight if origin=='flight' else None,user=self.user,details_only=True,origin=origin)
 
     def test_every_reviewed_template_renders_without_unfilled_tokens_or_page_headers(self):
-        self.assertEqual(len(CATALOG),92)
+        self.assertEqual(len(CATALOG),93)
         self.assertEqual(CATALOG['A03']['group'],'solo')
         self.assertEqual(CATALOG['A77']['group'],'knowledge')
         for kind,entry in CATALOG.items():
@@ -54,7 +54,7 @@ class CatalogTests(TestCase):
                     self.assertNotIn(token,body)
                 self.assertIn('Pat Pilot',body)
                 self.assertTrue(body.endswith('.'))
-                if kind != 'LES':self.assertTrue(entry['reference'].startswith('FAA AC 61-65K A.'))
+                if kind not in ('LES', 'GND'):self.assertTrue(entry['reference'].startswith('FAA AC 61-65K A.'))
         for kind in ('A22','A40','A41','A95','A96'):self.assertNotIn(kind,CATALOG)
 
     def test_faa_titles_are_shared_by_forms_links_and_mobile_and_snapshot_titles_cannot_override_them(self):
@@ -375,6 +375,13 @@ class CatalogTests(TestCase):
         page=self.client.get(reverse('endorsement_new')+'?kind=A14')
         self.assertContains(page,'Document Description')
         self.assertContains(page,'Document Number (Optional')
+        html = page.content.decode()
+        student = html.split('endorsement-pilot-column', 1)[1].split('endorsement-instructor-column', 1)[0]
+        self.assertIn('id="id_detail_1"', student)
+        self.assertIn('id="id_detail_2"', student)
+        instructor = html.split('endorsement-instructor-column', 1)[1].split('endorsement-preview-column', 1)[0]
+        self.assertNotIn('id="id_detail_1"', instructor)
+        self.assertNotIn('id="id_detail_2"', instructor)
 
     def test_sport_recreational_airspace_expiration_uses_training_not_written_date(self):
         from .catalog_api import preview_response, catalog_response

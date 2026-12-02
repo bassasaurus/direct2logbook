@@ -1,2 +1,2 @@
 {% load endorsement_display %}
-<section class="card mt-3 mb-0 flex-grow-1"><div class="card-body"><h5>Review Endorsement</h5><p id="endorsement-preview" class="endorsement-body" aria-live="polite">{{ draft_preview.body|training_body:form.kind.value }}</p><p id="endorsement-credentials" class="mb-0">{{ draft_preview.credentials }}</p></div></section>
+<section class="card mt-3 mb-0 flex-grow-1"><div class="card-body"><h5>{% if form.kind.value == 'GND' %}Review Ground Training{% else %}Review Endorsement{% endif %}</h5><p id="endorsement-preview" class="endorsement-body" aria-live="polite">{{ draft_preview.body|training_body:form.kind.value }}</p><p id="endorsement-credentials" class="mb-0">{{ draft_preview.credentials }}</p></div></section>

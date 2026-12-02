@@ -9,5 +9,5 @@
 .map-share-dialog .modal-content { max-height: calc(100dvh - 2rem); }
 .map-share-dialog .modal-body { overflow: auto; }
 .map-share-preview { display: block; max-width: 100%; max-height: calc(100dvh - 285px); width: auto; height: auto; margin: auto; border-radius: .25rem; }
-.map-export-map { width: 1600px; height: 1200px; position: fixed; left: -20000px; top: 0; background: #fff; color: #212529; }
+.map-export-map { position: fixed; left: -20000px; top: 0; background: #fff; color: #212529; }
 .map-share-actions { display: flex; flex-wrap: wrap; gap: .5rem; }

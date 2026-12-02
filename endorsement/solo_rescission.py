@@ -96,7 +96,7 @@ def confirm_rescission(challenge):
 
 def status(endorsement, payload=None):
     event=getattr(endorsement,'invalidation',None)
-    if event and endorsement.kind == 'LES':return 'previous'
+    if event and endorsement.kind in ('LES', 'GND'):return 'previous'
     if event and event.source=='instructor_void':return 'rescinded'
     if event:return 'invalidated'
     data=(payload or endorsement.signed_data)['document']

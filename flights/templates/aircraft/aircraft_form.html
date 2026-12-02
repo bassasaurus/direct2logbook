@@ -4,12 +4,12 @@
   {{ form.classification_choices|json_script }}
   <div class="mb-3 col-12">
     <label class="form-label" for="{{ form.aircraft_category.id_for_label }}">Category</label>
-    {{ form.aircraft_category|add_class:"form-control" }}
+    {{ form.aircraft_category|add_class:"form-select" }}
     {% for error in form.aircraft_category.errors %}<div class="text-danger small">{% if error != 'Required' %}{{ error }}{% endif %}</div>{% endfor %}
   </div>
   <div class="mb-3 col-12" data-aircraft-class-field{% if form.class_not_applicable %} hidden{% endif %}>
     <label class="form-label" for="{{ form.aircraft_class.id_for_label }}">Class</label>
-    {{ form.aircraft_class|add_class:"form-control" }}
+    {{ form.aircraft_class|add_class:"form-select" }}
     {% for error in form.aircraft_class.errors %}<div class="text-danger small">{% if error != 'Required' %}{{ error }}{% endif %}</div>{% endfor %}
   </div>
   {% if form.classification_changed_warning %}<p class="small text-muted mb-2" data-classification-warning hidden>Changing Category or Class regroups this aircraft’s existing flights and totals.</p>{% endif %}
@@ -24,9 +24,9 @@
   <legend class="form-label fs-6">Engine</legend>
   <div class="d-flex flex-wrap gap-2">
     {% for radio in form.engine %}
-    <div class="record-choice">
+    <div class="form-check">
       {{ radio.tag }}
-      <label class="record-choice-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+      <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
     </div>
     {% endfor %}
   </div>
@@ -65,9 +65,9 @@
   <legend class="form-label fs-6">Wake Category</legend>
   <div class="d-flex flex-wrap gap-2">
     {% for radio in form.weight_category %}
-    <div class="record-choice">
+    <div class="form-check">
       {{ radio.tag }}
-      <label class="record-choice-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+      <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
     </div>
     {% endfor %}
   </div>

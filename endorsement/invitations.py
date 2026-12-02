@@ -80,7 +80,7 @@ def send_invitation(user, form, build_url, *, signing_method='email'):
             token_digest=token_digest(token), encrypted_data=encrypt_payload({'invitation': data}, user.pk),
             expires_at=now+timedelta(hours=24), last_sent_at=now if signing_method == 'email' else None,
             send_count=1 if signing_method == 'email' else 0)
-        if getattr(form, 'original', None) and form.original.kind != 'LES':
+        if getattr(form, 'original', None) and form.original.kind not in ('LES', 'GND'):
             from .custody import invalidate_signed_record
             invalidate_signed_record(user, form.original, form.cleaned_data['correction_reason'])
         from .models import EndorsementCorrectionRequest
@@ -148,9 +148,9 @@ def email_invitation(data, token, build_url, *, resent=False, flight=None):
     correction_url = public_base + correction_path if public_base else build_url(correction_path)
     from .email_presentation import action_email
     introduction = f"{data['pilot_name']} has requested your signature for {display_label(data['kind'])}."
-    if data['kind'] == 'LES':
+    if data['kind'] in ('LES', 'GND'):
         from logbook.date_formats import display_date
-        lesson = f'lesson {flight.logbook_number}' if flight else 'lesson'
+        lesson = 'ground training' if data['kind'] == 'GND' else f'lesson {flight.logbook_number}' if flight else 'lesson'
         introduction = f"{data['pilot_name']} has requested your signature for {lesson} on {display_date(data['completed_date'])}."
     html=action_email([introduction,
         'Review the details before signing. If anything needs correcting, request changes from the pilot.',
@@ -162,7 +162,7 @@ def email_invitation(data, token, build_url, *, resent=False, flight=None):
         f'If any details are incorrect, request a correction from the pilot: {correction_url}\n\n'
         'This private link expires in 24 hours. Do not forward it. No account is required. '
         'Review all details and sign only if you performed the stated training/check and are authorized to certify it.')
-    if data['kind'] == 'LES':
+    if data['kind'] in ('LES', 'GND'):
         plain = (introduction + '\n\n'
             'Review the details before signing. If anything needs correcting, request changes from the pilot.\n\n'
             'These private links expire in 24 hours. No account is required. Do not forward them.\n\n'

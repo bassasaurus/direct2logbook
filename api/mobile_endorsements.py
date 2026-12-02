@@ -77,7 +77,7 @@ class MobileTrainingEndorsementsView(MobileEndorsementsView):
     """Account-owned endorsements; a linked flight is optional."""
     def get(self, request):
         from django.core.paginator import Paginator
-        items = Endorsement.objects.filter(user=request.user,issuing_instructor=False).exclude(kind='LES').prefetch_related('deliveries').order_by('-completed_date', '-pk')
+        items = Endorsement.objects.filter(user=request.user,issuing_instructor=False).exclude(kind__in=('LES', 'GND')).prefetch_related('deliveries').order_by('-completed_date', '-pk')
         page = Paginator(items, 50).get_page(request.GET.get('page'))
         invitations = pending_endorsements(request.user,issuing=False)
         return Response({'endorsements': [snapshot(item) for item in page], 'invitations':invitations,
@@ -173,7 +173,7 @@ def pending_endorsements(user, *, issuing):
         changes = correction(row)
         if row.revoked_at and not changes: continue
         draft = decrypt_payload(row.encrypted_data,user.pk)['invitation']
-        if draft['kind']=='LES': continue
+        if draft['kind'] in ('LES', 'GND'): continue
         result.append({'id':row.pk,'kind':draft['kind'],'kind_label':short_label(draft['kind']),
             'pilot_name':draft['pilot_name'],'status':'Correction Requested' if changes else
                 'Expired' if row.expires_at<=timezone.now() else 'Awaiting Instructor Signature',

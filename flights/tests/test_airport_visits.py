@@ -1,0 +1,130 @@
+from datetime import date
+from types import SimpleNamespace
+from unittest.mock import patch
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+from flights.airport_visits import airport_key, aggregate_visits, airport_visit_statistics
+from flights.map_routes import flight_map_data
+from flights.models import Aircraft, TailNumber, Flight, MapData
+from flights.tests.factories import with_part_91_default
+
+
+class AirportVisitCountingTests(SimpleTestCase):
+    def test_only_matching_first_and_last_are_collapsed(self):
+        airports = {letter: SimpleNamespace(pk=index) for index, letter in enumerate('ABC', 1)}
+        targets = {airport_key(a) for a in airports.values()}
+        for route, expected in [('ABA', {'A':1,'B':1}), ('ABACA', {'A':2,'B':1,'C':1}),
+                                ('ABBCB', {'A':1,'B':3,'C':1}), ('A', {'A':1}),
+                                ('AA', {'A':1}), ('AAA', {'A':2})]:
+            with self.subTest(route=route):
+                result = aggregate_visits([(date(2026,1,1), [airports[code] for code in route])], targets)
+                self.assertEqual({code: result[airport_key(airports[code])]['total_visits'] for code in expected}, expected)
+
+    def test_overnight_stopover_is_one_visit_and_repeated_trips_remain_separate(self):
+        a, ogg, c = [SimpleNamespace(pk=i) for i in (1,2,3)]
+        targets = {airport_key(a), airport_key(ogg), airport_key(c)}
+        result = aggregate_visits([(date(2026,1,1),[a,ogg]), (date(2026,1,2),[ogg,a])], targets)
+        self.assertEqual(result[airport_key(ogg)], {'first_visit':'2026-01-01', 'last_visit':'2026-01-02', 'total_visits':1})
+        self.assertEqual(result[airport_key(a)]['total_visits'], 1)
+        result = aggregate_visits([(date(2026,1,1),[a,ogg]), (date(2026,1,2),[ogg,c]),
+                                  (date(2026,1,3),[c,ogg]), (date(2026,1,4),[ogg,a]),
+                                  (date(2026,2,1),[a,ogg]), (date(2026,2,2),[ogg,a])], targets)
+        self.assertEqual(result[airport_key(ogg)]['total_visits'], 3)
+        self.assertEqual(result[airport_key(c)]['total_visits'], 1)
+        self.assertEqual(result[airport_key(a)]['total_visits'], 2)
+
+    def test_unresolved_or_disconnected_routes_do_not_merge_unrelated_visits(self):
+        a, b, c = [SimpleNamespace(pk=i) for i in (1,2,3)]
+        for between in ([], [c]):
+            result = aggregate_visits([(date(2026,1,1),[a,b]), (date(2026,1,2),between),
+                                      (date(2026,1,3),[b,a])], {airport_key(b)})
+            self.assertEqual(result[airport_key(b)]['total_visits'], 2)
+
+    def test_first_and_last_dates_are_chronological_and_same_day_flights_count_separately(self):
+        a = SimpleNamespace(pk=1)
+        key = airport_key(a)
+        result = aggregate_visits([(date(2026,2,10), [a]), (date(2020,1,1), [a]),
+                                   (date(2026,2,10), [a]), (None,[a]), (date(2026,1,1),[])], {key})[key]
+        self.assertEqual(result, {'first_visit':'2020-01-01', 'last_visit':'2026-02-10', 'total_visits':3})
+
+    def test_resolved_airport_identity_survives_code_aliases_and_unknowns_do_not_become_visits(self):
+        first = SimpleNamespace(pk=1, icao='KAAA', iata='AAA')
+        alias = SimpleNamespace(pk=1, icao='KAAA', iata='OTHER')
+        key = airport_key(first)
+        result = aggregate_visits([(date(2026,1,1), [None, first, alias, None])], {key})
+        self.assertEqual(result[key]['total_visits'], 2)
+        self.assertEqual(airport_key(first), airport_key(alias))
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class AirportVisitHistoryTests(TestCase):
+    def setUp(self):
+        self.user = with_part_91_default(get_user_model().objects.create_user('airport-history'))
+        self.other = with_part_91_default(get_user_model().objects.create_user('airport-history-other'))
+        self.user.profile.free_access = True
+        self.user.profile.save(update_fields=['free_access'])
+        self.aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172')
+        self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N123A')
+        self.a = MapData.objects.create(icao='KAAA', iata='AAA', name='Airport A', country='United States', latitude=10, longitude=20)
+        self.b = MapData.objects.create(icao='KBBB', iata='BBB', name='Airport B', country='United States', latitude=30, longitude=40)
+
+    def flight(self, day, user=None, route='KAAA-KBBB-KAAA'):
+        user = user or self.user
+        aircraft = self.aircraft if user == self.user else Aircraft.objects.create(user=user, aircraft_type='C172')
+        tail = self.tail if user == self.user else TailNumber.objects.create(user=user, aircraft=aircraft, registration='N999Z')
+        return Flight.objects.create(user=user, aircraft_type=aircraft, registration=tail, date=day,
+                                     duration=1, route=route, pilot_in_command=True)
+
+    def test_history_uses_full_owner_logbook_excludes_simulators_and_future_and_streams_one_query(self):
+        self.flight(date(2020,1,1))
+        latest = self.flight(date(2026,1,15))
+        self.flight(date(2026,1,15))
+        sim = self.flight(date(2010,1,1))
+        Flight.objects.filter(pk=sim.pk).update(simulator=True, operating_rule='', legacy_device_metadata=True)
+        future = self.flight(date(2026,1,1))
+        Flight.objects.filter(pk=future.pk).update(date=date(2099,1,1))
+        self.flight(date(2000,1,1), user=self.other)
+        with patch('django.utils.timezone.localdate', return_value=date(2026,12,2)), self.assertNumQueries(1):
+            statistics = airport_visit_statistics(self.user, {airport_key(self.a), airport_key(self.b)})
+        self.assertEqual(statistics[airport_key(self.a)], {'first_visit':'2020-01-01', 'last_visit':'2026-01-15', 'total_visits':3})
+        self.assertEqual(statistics[airport_key(self.b)]['total_visits'], 3)
+        with patch('django.utils.timezone.localdate', return_value=date(2026,12,2)):
+            data = flight_map_data([latest], user=self.user)
+        self.assertEqual(set(data['routes']), {str(latest.pk)})
+        for feature in data['airports']['features']:
+            self.assertEqual(feature['properties']['first_visit'], '2020-01-01')
+            self.assertEqual(feature['properties']['total_visits'], 3)
+
+    def test_database_orders_old_arrival_before_new_departure_even_if_imported_in_reverse(self):
+        self.flight(date(2026,1,2), route='KBBB-KAAA')
+        self.flight(date(2026,1,1), route='KAAA-KBBB')
+        stats = airport_visit_statistics(self.user, {airport_key(self.b)})[airport_key(self.b)]
+        self.assertEqual(stats, {'first_visit':'2026-01-01','last_visit':'2026-01-02','total_visits':1})
+
+    def test_history_updates_after_route_edits_and_deletions_without_a_cached_counter(self):
+        earlier = self.flight(date(2020,1,1))
+        self.flight(date(2026,1,1))
+        self.assertEqual(airport_visit_statistics(self.user, {airport_key(self.b)})[airport_key(self.b)]['total_visits'],2)
+        earlier.route = 'KAAA'
+        earlier.save()
+        self.assertEqual(airport_visit_statistics(self.user, {airport_key(self.b)})[airport_key(self.b)]['first_visit'],'2026-01-01')
+        earlier.delete()
+        self.assertEqual(airport_visit_statistics(self.user, {airport_key(self.a)})[airport_key(self.a)]['total_visits'],1)
+        with self.assertNumQueries(0):
+            self.assertEqual(airport_visit_statistics(self.user, set()), {})
+
+    def test_date_filtered_route_and_flight_detail_popups_both_show_lifetime_counts(self):
+        self.flight(date(2020,1,1))
+        latest = self.flight(date(2026,1,15))
+        self.client.force_login(self.user)
+        for url in (reverse('flight_by_year', args=[2026]), reverse('flight_detail', args=[latest.pk]),
+                    reverse('aircraft_detail', args=[self.aircraft.pk]), reverse('tailnumber_detail', args=[self.tail.pk])):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code,200)
+                features = response.context['flight_map']['airports']['features']
+                self.assertTrue(features)
+                self.assertEqual(features[0]['properties']['first_visit'], '2020-01-01')
+                self.assertEqual(features[0]['properties']['last_visit'], '2026-01-15')
+                self.assertEqual(features[0]['properties']['total_visits'], 2)

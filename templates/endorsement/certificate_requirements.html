@@ -1,0 +1,95 @@
+<div aria-label="Part 61 {{ progress_category_name|default:'Airplane' }} Requirements">
+  <form method="get" class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <input type="hidden" name="tab" value="certificates">
+    <label for="progress-category" class="small">Category</label>
+    <select id="progress-category" name="category" class="form-select" style="width: 12rem; max-width: 100%">{% for value,label in progress_categories %}<option value="{{ value }}"{% if value == progress_category %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    {% if progress_class_choices %}<label for="progress-class" class="small">Class</label>
+    <select id="progress-class" name="aircraft_class" class="form-select" style="width: 12rem; max-width: 100%">{% for value,label in progress_class_choices %}<option value="{{ value }}"{% if value == progress_class %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}
+    {% if progress_path_choices %}<label for="progress-pathway" class="small">Experience Path</label>
+    <select id="progress-pathway" name="pathway" class="form-select" style="width: 20rem; max-width: 100%">{% for value,label in progress_path_choices %}<option value="{{ value }}"{% if value == progress_pathway %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}
+    <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+  </form>
+  {% if progress_category != 'A' %}
+    {% include 'endorsement/certificate_category_requirements.html' %}
+  {% else %}
+  <p class="small text-muted mb-3">Part 61 · Shared Airplane-Category Requirements · Detailed Flight Entries Only. Class-specific training and add-on ratings are not evaluated. Checkmarks indicate recorded time or route requirements met. Towered airports, paired takeoffs, and full-stop day landings are assumed where required. Distances use resolved route stops and great-circle estimates. Night full stops use their recorded count. VFR/IFR, training-purpose, and instructor qualifications require review where not recorded. Opening balances are excluded. Private Pilot night-route, night-pattern, solo-route, towered-operation, and recent-preparation items require your confirmation before a checkmark appears. Mark Completed records your own confirmation; it does not create an instructor endorsement.</p>
+
+  <details class="card lesson-history mb-2" id="certificate-private" {% if progress_open == 'private' %}open{% endif %}>
+    <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold d-inline-flex align-items-center gap-1">Private Pilot {% include 'endorsement/certificate_completion_icon.html' with certificate='private' complete=certificate_completion.private %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
+    <div class="card-body pt-0"><div class="row g-3"><div class="col-12 col-xl-7">
+      <h3 class="h6">Eligibility and Tests</h3>
+      <p>Age 17 or older; English proficiency; required ground and flight training, instructor endorsements, and successful knowledge and practical tests. Hold a student, sport, or recreational pilot certificate.</p>
+      <h3 class="h6">Flight Experience</h3>
+      <ul>
+        <li><strong>40 hours</strong> total flight time, including <strong>20 hours</strong> of instructor flight training and <strong>10 hours</strong> solo.</li>
+        <li><strong>3 hours</strong> cross-country flight training.</li>
+        <li><strong>3 hours</strong> night flight training, including a cross-country flight over <strong>100 NM</strong> total distance and <strong>10 takeoffs and 10 full-stop landings</strong> involving the traffic pattern.</li>
+        <li><strong>3 hours</strong> flight training solely by reference to instruments.</li>
+        <li><strong>3 hours</strong> practical-test preparation within the preceding <strong>2 calendar months</strong> from the month of the test.</li>
+        <li>Solo time includes <strong>5 hours</strong> cross-country; one <strong>150 NM</strong> cross-country with full-stop landings at three points and a segment over <strong>50 NM</strong> straight-line distance; and <strong>3 takeoffs and 3 full-stop landings</strong> involving the traffic pattern at an airport with an operating control tower.</li>
+      </ul>
+      <p class="small">Class-specific flight training requires separate verification. Night exceptions are addressed in § 61.110. Approved FFS/FTD credit is limited to 2.5 hours under the standard § 61.109(k)(1) provision.</p>
+      <p class="small mb-0">FAA Requirements: <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.103">§ 61.103</a> · <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.105">§ 61.105</a> · <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.107">§ 61.107</a> · <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.109">§ 61.109</a></p>
+    </div><div class="col-12 col-xl-5">{% include 'endorsement/certificate_progress_table.html' with rows=certificate_progress.private title='Private Pilot' %}</div></div></div>
+  </details>
+
+  <details class="card lesson-history mb-2" id="certificate-instrument" {% if progress_open == 'instrument' %}open{% endif %}>
+    <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold d-inline-flex align-items-center gap-1">Instrument Rating {% include 'endorsement/certificate_completion_icon.html' with certificate='instrument' complete=certificate_completion.instrument %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
+    <div class="card-body pt-0"><div class="row g-3"><div class="col-12 col-xl-7">
+      <h3 class="h6">Eligibility and Tests</h3>
+      <p>Hold, or concurrently apply for, a private pilot certificate with an airplane rating. Meet English proficiency, ground and flight training, endorsement, knowledge-test, and practical-test requirements. An existing instrument rating can affect the knowledge-test requirement.</p>
+      <h3 class="h6">Instrument-Airplane Experience</h3>
+      <ul>
+        <li><strong>50 hours</strong> cross-country as PIC, including <strong>10 hours in airplanes</strong>.</li>
+        <li><strong>40 hours</strong> actual or simulated instrument time, including <strong>15 hours</strong> from an authorized instructor holding an instrument-airplane rating.</li>
+        <li><strong>3 hours</strong> instrument flight training in an appropriate airplane within <strong>2 calendar months</strong> before the practical test.</li>
+        <li>An instructor-led IFR cross-country under a filed flight plan: <strong>250 NM</strong> along airways or ATC-directed routing, an instrument approach at each airport, and <strong>3 different kinds of approaches</strong> using navigation systems.</li>
+      </ul>
+      <h3 class="h6">Standard Device Credit</h3>
+      <p>FAA-approved devices and authorized instruction are required. Up to <strong>10 hours BATD</strong> or <strong>20 hours AATD</strong>; the standard combined limit for FFS, FTD, and ATD time is <strong>20 hours</strong>. Device time does not satisfy the airplane cross-country or recent airplane-training requirements.</p>
+      <p class="small">A combined Private Pilot and Instrument Rating application has the special cross-country credit in § 61.65(g).</p>
+      <p class="small mb-0">FAA Requirements: <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.65">§ 61.65(a)–(d), (g)–(j)</a></p>
+    </div><div class="col-12 col-xl-5">{% include 'endorsement/certificate_progress_table.html' with rows=certificate_progress.instrument title='Instrument Rating' %}</div></div></div>
+  </details>
+
+  <details class="card lesson-history mb-2" id="certificate-commercial" {% if progress_open == 'commercial' %}open{% endif %}>
+    <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold d-inline-flex align-items-center gap-1">Commercial Pilot {% include 'endorsement/certificate_completion_icon.html' with certificate='commercial' complete=certificate_completion.commercial %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
+    <div class="card-body pt-0"><div class="row g-3"><div class="col-12 col-xl-7">
+      <h3 class="h6">Eligibility and Tests</h3>
+      <p>Age 18 or older; English proficiency; at least a private pilot certificate unless a regulatory exception applies; required ground and flight training, instructor endorsements, and successful knowledge and practical tests. Without the appropriate instrument rating, commercial airplane privileges carry limitations under § 61.133(b)(1).</p>
+      <h3 class="h6">Flight Experience</h3>
+      <ul>
+        <li><strong>250 hours</strong> total pilot flight time, including <strong>100 hours in powered aircraft</strong> with at least <strong>50 hours in airplanes</strong>.</li>
+        <li><strong>100 hours PIC</strong>, including <strong>50 hours in airplanes</strong> and <strong>50 hours cross-country</strong>, with at least <strong>10 of the cross-country hours in airplanes</strong>.</li>
+        <li><strong>20 hours</strong> training in the required areas of operation, including <strong>10 hours instrument training using a view-limiting device</strong>.</li>
+        <li>One <strong>2-hour daytime</strong> and one <strong>2-hour nighttime</strong> cross-country training flight in an airplane, each more than <strong>100 NM</strong> straight-line distance from the original departure point.</li>
+        <li><strong>3 hours</strong> practical-test preparation in airplanes within the preceding <strong>2 calendar months</strong> from the month of the test.</li>
+        <li><strong>10 hours solo</strong> or <strong>10 hours performing PIC duties with an authorized instructor aboard</strong>, in airplanes. This includes a cross-country of at least <strong>300 NM</strong>, landings at three or more points, and a point at least <strong>250 NM</strong> straight-line distance from the original departure point; and <strong>5 hours night VFR</strong> with <strong>10 takeoffs and 10 landings</strong> involving the traffic pattern at an airport with an operating control tower. Hawaii has a 150 NM longest-segment exception.</li>
+      </ul>
+      <p class="small">Approved FFS/FTD credit is limited to 50 hours under the standard § 61.129(i)(1) provision and requires authorized instruction and the specified device approval.</p>
+      <p class="small mb-0">FAA Requirements: <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.123">§ 61.123</a> · <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.125">§ 61.125</a> · <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.127">§ 61.127</a> · <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.129">§ 61.129(a), (b), (i), (j)</a></p>
+    </div><div class="col-12 col-xl-5">{% include 'endorsement/certificate_progress_table.html' with rows=certificate_progress.commercial title='Commercial Pilot' %}</div></div></div>
+  </details>
+
+  <details class="card lesson-history mb-2" id="certificate-atp" {% if progress_open == 'atp' %}open{% endif %}>
+    <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold d-inline-flex align-items-center gap-1">Airline Transport Pilot (ATP) {% include 'endorsement/certificate_completion_icon.html' with certificate='atp' complete=certificate_completion.atp %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
+    <div class="card-body pt-0"><div class="row g-3"><div class="col-12 col-xl-7">
+      <h3 class="h6">Eligibility and Tests</h3>
+      <p>Age <strong>23 or older</strong> for an unrestricted ATP; English proficiency and good moral character. Normally hold a Commercial Pilot certificate and Instrument Rating; § 61.153(d) also provides military and qualifying foreign-license routes. Meet knowledge and practical-test requirements.</p>
+      <h3 class="h6">Airplane Experience — Unrestricted ATP</h3>
+      <ul>
+        <li><strong>1,500 hours</strong> total pilot time.</li>
+        <li><strong>500 hours</strong> cross-country.</li>
+        <li><strong>100 hours</strong> night flight time.</li>
+        <li><strong>75 hours</strong> actual or simulated instrument flight time, subject to device-credit limits.</li>
+        <li><strong>250 hours in airplanes</strong> as PIC, qualifying SIC performing PIC duties under PIC supervision, or a combination, including <strong>100 hours cross-country</strong> and <strong>25 hours night</strong>.</li>
+      </ul>
+      <p class="small">Device, night-landing substitution, qualifying SIC-program, and flight-engineer credits have specific conditions under § 61.159. Ordinary SIC time does not automatically satisfy the 250-hour PIC/PIC-duty requirement.</p>
+      <h3 class="h6">Restricted ATP — Part 61 Options</h3>
+      <p>Age <strong>21 or older</strong>. Under § 61.160(f), a multiengine applicant may qualify with <strong>1,500 total hours and 200 cross-country hours</strong>, while meeting the other applicable § 61.159 experience requirements. Qualifying U.S. military pilots may use the <strong>750-hour</strong> route under § 61.160(a), with required military documentation and the applicable remaining requirements. Restricted privileges continue until the unrestricted age and experience requirements are met.</p>
+      <p class="small mb-0">FAA Requirements: <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.153">§ 61.153</a> · <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.156">§ 61.156</a> · <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.159">§ 61.159</a> · <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.160">§ 61.160(a), (e), (f), (g)</a></p>
+    </div><div class="col-12 col-xl-5">{% include 'endorsement/certificate_progress_table.html' with rows=certificate_progress.atp title='ATP' %}</div></div></div>
+  </details>
+  {% endif %}
+  <p class="small text-muted mb-0">Reviewed December 2, 2026. Requirements can overlap; the listed hours are not all additive. Use the linked regulations with your instructor to confirm qualifying experience and endorsements. Medical eligibility and BasicMed depend on the operation under § 61.23.</p>
+</div>

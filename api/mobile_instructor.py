@@ -47,7 +47,7 @@ class MobileInstructorView(APIView):
         enabled = request.user.profile.cfi_features_enabled
         if request.query_params.get('availability')=='1' or not enabled:
             return Response({'enabled':enabled})
-        items = Endorsement.objects.filter(user=request.user,issuing_instructor=True).exclude(kind='LES').select_related(
+        items = Endorsement.objects.filter(user=request.user,issuing_instructor=True).exclude(kind__in=('LES', 'GND')).select_related(
             'test_result','replacement','invalidation').prefetch_related('deliveries').order_by('-completed_date','-pk')
         page = Paginator(items,50).get_page(request.query_params.get('page'))
         rows = []

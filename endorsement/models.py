@@ -228,3 +228,48 @@ class InstructorTestResultEvent(models.Model):
 
     class Meta:
         ordering = ['-recorded_at', '-pk']
+
+
+from .certificate_requirements import PROGRESS_CATEGORIES, MANUAL_CHOICES
+from flights.aircraft_classification import CLASS_CHOICES
+
+
+class CertificateRequirementCompletion(models.Model):
+    """Pilot-confirmed progress; separate from signed endorsements and flight data."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    aircraft_category = models.CharField(max_length=30, choices=PROGRESS_CATEGORIES)
+    aircraft_class = models.CharField(max_length=30, choices=CLASS_CHOICES, blank=True, default='')
+    pathway = models.CharField(max_length=20, choices=(('standard', 'Standard'), ('experienced', 'Prior Heavier-Than-Air Experience'), ('heated', 'Airborne Heater'), ('gas', 'Gas Balloon')), blank=True, default='')
+    requirement = models.CharField(max_length=80, choices=MANUAL_CHOICES)
+    completed_on = models.DateField()
+    recorded_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user','aircraft_category','aircraft_class','pathway','requirement'], name='certificate_requirement_scope_unique')]
+        verbose_name = 'Certificate Requirement Completion'
+        verbose_name_plural = 'Certificate Requirement Completions'
+
+
+class GroundTrainingRecord(models.Model):
+    """Ground hours only; subjects and identities live in the encrypted signed snapshot."""
+    endorsement = models.OneToOneField(Endorsement, primary_key=True, on_delete=models.CASCADE,
+        related_name='ground_training_record', limit_choices_to={'kind': 'GND'})
+    duration = models.DecimalField(max_digits=4, decimal_places=1)
+
+    class Meta:
+        verbose_name = 'Ground Training Record'
+        verbose_name_plural = 'Ground Training Records'
+        constraints = [models.CheckConstraint(condition=models.Q(duration__gt=0, duration__lte=60),
+            name='ground_training_duration_valid')]
+
+    def save(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        if not self._state.adding:
+            raise ValidationError('Signed ground training cannot be edited. Create a replacement.')
+        if self.endorsement.kind != 'GND' or self.endorsement.flight_id:
+            raise ValidationError('Use a separate signed ground training record.')
+        if str(self.duration) != self.endorsement.signed_data['document']['details']['detail_2']:
+            from decimal import Decimal
+            if Decimal(str(self.duration)) != Decimal(self.endorsement.signed_data['document']['details']['detail_2']):
+                raise ValidationError('Duration must match the signed ground training.')
+        super().save(*args, **kwargs)

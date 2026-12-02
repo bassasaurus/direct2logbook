@@ -2,20 +2,28 @@
   'use strict';
   var website = 'https://www.direct2logbook.com';
 
-  function watermark(canvas, scale) {
+  function watermark(canvas, scale, icon) {
     var context = canvas.getContext('2d');
     var text = 'www.direct2logbook.com';
     context.save();
     // html2canvas leaves its scale on the context; draw in output pixels.
     context.setTransform(1, 0, 0, 1, 0, 0);
-    context.font = '600 ' + (28 * scale) + 'px sans-serif';
+    var fontSize = 18 * scale;
+    context.font = '500 ' + fontSize + 'px sans-serif';
+    var iconSpace = icon ? 68 * scale : 0;
+    var available = canvas.width - 44 * scale - iconSpace, measured = context.measureText(text).width;
+    if (available > 0 && measured > available) {
+      context.font = '500 ' + (fontSize * available / measured) + 'px sans-serif';
+    }
     var padding = 10 * scale, x = 12 * scale, y = canvas.height - 40 * scale;
     context.fillStyle = '#202936';
+    context.globalAlpha = 0.5;
     context.shadowColor = 'rgba(255,255,255,0.9)';
-    context.shadowBlur = 3 * scale;
+    context.shadowBlur = 1.5 * scale;
     context.textAlign = 'left';
     context.textBaseline = 'alphabetic';
-    context.fillText(text, x + padding, y);
+    if (icon) context.drawImage(icon, x + padding, y - 36 * scale, 60 * scale, 60 * scale);
+    context.fillText(text, x + padding + iconSpace, y);
     context.restore();
     return canvas;
   }
@@ -29,23 +37,39 @@
     );
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = {watermark: watermark, payload: payload, ignored: ignored};
+  var renderer, brandIconPromise, imageUrl, file, generation = 0, renderSequence = 0, selectedDestination;
+  if (typeof module !== 'undefined' && module.exports) module.exports = {
+    watermark: watermark, payload: payload, ignored: ignored, snapshotView: snapshotView, captureMap: captureMap,
+  };
   if (!root.document) return;
   var document = root.document, source = document.currentScript.getAttribute('data-map-renderer');
-  var renderer, imageUrl, file, generation = 0, renderSequence = 0, selectedDestination;
+  var brandIconSource = document.currentScript.getAttribute('data-map-brand-icon');
+  function snapshotView(map, environment) {
+    environment = environment || root;
+    var size = map.getSize(), center = map.getCenter();
+    if (!(size.x > 0 && size.y > 0)) throw new Error('Map is not visible');
+    return {width: size.x, height: size.y, center: {lat: center.lat, lng: center.lng}, zoom: map.getZoom(),
+      scale: Math.max(1, Math.min(2, 1600 / Math.max(size.x, size.y))),
+      windowWidth: environment.innerWidth || size.x, windowHeight: environment.innerHeight || size.y};
+  }
 
-  async function captureMap(map, capture) {
+  async function captureMap(map, capture, options) {
+    options = options || {};
+    var environment = options.environment || root;
+    var view = options.view || snapshotView(map, environment);
+    var document = environment.document;
     // Render separately so changing export dimensions never moves the live map.
-    var L = root.L, host = document.createElement('div');
+    var L = environment.L, host = document.createElement('div');
     host.id = 'map-share-render-' + (++renderSequence); host.className = 'map-export-map';
+    host.style.width = view.width + 'px'; host.style.height = view.height + 'px';
     host.setAttribute('data-bs-theme', 'light'); host.setAttribute('aria-hidden', 'true');
     document.body.appendChild(host);
     var exported = L.map(host, {preferCanvas: true, zoomControl: false, zoomSnap: 0,
       minZoom: map.getMinZoom(), maxZoom: map.getMaxZoom(), attributionControl: true,
       dragging: false, scrollWheelZoom: false, fadeAnimation: false, zoomAnimation: false});
     try {
-      exported.setView(map.getCenter(), map.getZoom(), {animate: false});
-      var ready = [], airportBounds = L.latLngBounds([]), visible = map.getBounds();
+      exported.setView(view.center, view.zoom, {animate: false});
+      var ready = [];
       map.eachLayer(function (layer) {
         var options = Object.assign({}, layer.options, {interactive: false});
         delete options.renderer;
@@ -63,21 +87,32 @@
           L.polyline(layer.getLatLngs(), options).addTo(exported);
         } else if (layer instanceof L.Marker) {
           L.marker(layer.getLatLng(), options).addTo(exported);
-          if (layer.options.icon && layer.options.icon.options.className === 'airport-marker' && visible.contains(layer.getLatLng())) {
-            airportBounds.extend(layer.getLatLng());
-          }
         }
       });
-      if (airportBounds.isValid()) exported.fitBounds(airportBounds, {paddingTopLeft: [32, 40], paddingBottomRight: [32, 32], maxZoom: map.getZoom() + .75});
+      // Preserve the live center and zoom; export dimensions must not trigger
+      // a separate airport fit or add zoom to the user's chosen view.
       if (!ready.length) throw new Error('tiles');
       await Promise.all(ready);
       // Let Leaflet's canvas renderer paint the copied routes before capture.
-      await new Promise(function (resolve) { root.requestAnimationFrame(function () { root.requestAnimationFrame(resolve); }); });
-      return await capture(host, {useCORS: true, allowTaint: false, logging: false, scale: 1,
-        width: 1600, height: 1200, windowWidth: 1600, windowHeight: 1200,
+      await new Promise(function (resolve) { environment.requestAnimationFrame(function () { environment.requestAnimationFrame(resolve); }); });
+      return await capture(host, {useCORS: true, allowTaint: false, logging: false, scale: view.scale,
+        width: view.width, height: view.height, windowWidth: view.windowWidth, windowHeight: view.windowHeight,
         backgroundColor: '#fff', imageTimeout: 15000, ignoreElements: ignored,
         onclone: function (copy) { copy.getElementById(host.id).style.left = '0'; }});
     } finally { exported.remove(); host.remove(); }
+  }
+
+  function loadBrandIcon() {
+    if (!brandIconSource) return Promise.resolve(null);
+    if (!brandIconPromise) brandIconPromise = new Promise(function (resolve) {
+      var image = new root.Image();
+      image.crossOrigin = 'anonymous';
+      image.onload = function () { resolve(image); };
+      // A temporary image failure should not prevent sharing the map itself.
+      image.onerror = function () { brandIconPromise = null; resolve(null); };
+      image.src = brandIconSource;
+    });
+    return brandIconPromise;
   }
 
   function loadRenderer() {
@@ -137,11 +172,12 @@
       var current = ++generation;
       selectedDestination = destination;
       file = null; preview.hidden = true; share.hidden = true; download.hidden = true; copy.hidden = true; help.hidden = true;
+      var view = snapshotView(map);
       status.textContent = 'Preparing Map Image…'; modal.show();
       try {
-        var capture = await loadRenderer();
-        var canvas = await captureMap(map, capture);
-        watermark(canvas, 1);
+        var assets = await Promise.all([loadRenderer(), loadBrandIcon()]);
+        var canvas = await captureMap(map, assets[0], {view: view});
+        watermark(canvas, canvas.width / view.width, assets[1]);
         var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
         if (!blob) throw new Error('image');
         if (current !== generation) return;

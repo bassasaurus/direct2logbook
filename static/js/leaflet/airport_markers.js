@@ -66,6 +66,15 @@ var AirportDetailsPopup = L.Popup.extend({
   },
 });
 
+function airportVisitDate(value) {
+  var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+  if (!match) return '—';
+  // A flight has a calendar date, not a UTC timestamp. Local construction keeps
+  // US time zones from displaying the preceding day.
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).toLocaleDateString('en-US',
+    {month: 'short', day: 'numeric', year: 'numeric'});
+}
+
 // Shared airport styling for Leaflet maps. Render airport data as text, not HTML.
 function createAirportMarker(feature, latlng) {
   var airport = feature.properties || {};
@@ -107,6 +116,17 @@ function createAirportMarker(feature, latlng) {
   addLine('airport-details-location', [airport.city, airport.state, airport.country].filter(Boolean).join(', '));
   if (airport.elevation !== null && airport.elevation !== undefined && airport.elevation !== '') {
     addLine('airport-details-elevation', 'Elevation ' + airport.elevation + ' ft');
+  }
+  if (Number.isInteger(airport.total_visits)) {
+    var history = document.createElement('div');
+    history.className = 'airport-details-visits';
+    [['First Visit', airportVisitDate(airport.first_visit)], ['Last Visit', airportVisitDate(airport.last_visit)],
+      ['Total Visits', airport.total_visits.toLocaleString('en-US')]].forEach(function (item) {
+      var line = document.createElement('div');
+      line.textContent = item[0] + ': ' + item[1];
+      history.appendChild(line);
+    });
+    details.appendChild(history);
   }
   marker.bindPopup(new AirportDetailsPopup({
     className: 'airport-details-popup',

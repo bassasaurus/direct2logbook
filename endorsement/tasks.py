@@ -28,7 +28,7 @@ def queue_endorsement_delivery(pk):
 @shared_task(name='signature.tasks.deliver_endorsement', bind=True, max_retries=5)
 def deliver_endorsement(self, pk):
     endorsement = Endorsement.objects.filter(pk=pk).first()
-    if endorsement is None or endorsement.kind == 'LES':
+    if endorsement is None or endorsement.kind in ('LES', 'GND'):
         # Account deletion or explicit Admin test cleanup can precede a queued task.
         return
     payload = endorsement.signed_data
@@ -42,7 +42,7 @@ def deliver_endorsement(self, pk):
             delivery.attempts += 1
             delivery.last_attempt = timezone.now()
             try:
-                record = 'lesson record' if endorsement.kind == 'LES' else 'endorsement'
+                record = 'lesson record' if endorsement.kind in ('LES', 'GND') else 'endorsement'
                 from .correction_requests import public_url, review_path
                 review_note = ('\n\nReview the signed details or request a correction from the pilot: '
                                + public_url(review_path(endorsement=endorsement))
@@ -81,7 +81,7 @@ def deliver_endorsement(self, pk):
 @shared_task(name='signature.tasks.retry_pending_endorsements')
 def retry_pending_endorsements():
     cutoff = timezone.now() - timedelta(minutes=10)
-    ids = EndorsementDelivery.objects.filter(sent_at__isnull=True).exclude(endorsement__kind='LES').filter(
+    ids = EndorsementDelivery.objects.filter(sent_at__isnull=True).exclude(endorsement__kind__in=('LES', 'GND')).filter(
         Q(last_attempt__isnull=True) |
         Q(last_attempt__lt=cutoff)).values_list('endorsement_id', flat=True).distinct()[:100]
     for pk in ids:
@@ -93,7 +93,7 @@ def deliver_lesson_invalidation_warnings():
     """Sweep the transactional outbox; a failed recipient never blocks the other."""
     from .models import EndorsementInvalidationDelivery
     cutoff = timezone.now() - timedelta(minutes=1)
-    ids = list(EndorsementInvalidationDelivery.objects.filter(sent_at__isnull=True).exclude(invalidation__endorsement__kind='LES').filter(
+    ids = list(EndorsementInvalidationDelivery.objects.filter(sent_at__isnull=True).exclude(invalidation__endorsement__kind__in=('LES', 'GND')).filter(
         Q(last_attempt__isnull=True) | Q(last_attempt__lt=cutoff)
     ).order_by('pk').values_list('pk', flat=True)[:100])
     for pk in ids:
@@ -108,10 +108,10 @@ def deliver_lesson_invalidation_warnings():
                 event = delivery.invalidation
                 endorsement = event.endorsement
                 document = endorsement.signed_data['document']
-                record = 'Lesson Details' if endorsement.kind == 'LES' else 'Endorsement'
-                reference = f'Flight {endorsement.flight_index}' if endorsement.kind == 'LES' else f'{endorsement.get_kind_display()} {endorsement.pk}'
+                record = 'Lesson Details' if endorsement.kind in ('LES', 'GND') else 'Endorsement'
+                reference = f'Flight {endorsement.flight_index}' if endorsement.kind in ('LES', 'GND') else f'{endorsement.get_kind_display()} {endorsement.pk}'
                 message = EmailMessage(
-                    subject=endorsement_pdf_filename(endorsement)[:-4] + (f' - Flight {endorsement.flight_index}' if endorsement.kind == 'LES' else ''),
+                    subject=endorsement_pdf_filename(endorsement)[:-4] + (f' - Flight {endorsement.flight_index}' if endorsement.kind in ('LES', 'GND') else ''),
                     body=(f'Your signed {record} ({reference}) has been invalidated. '
                           f'Reason: {event.reason}\n\n'
                           'The original signed record is retained. Any corrected replacement requires '

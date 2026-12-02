@@ -151,7 +151,7 @@ class FlightArchive(LoginRequiredMixin, ProfileNotActiveMixin, ArchiveIndexView)
         context = super(FlightArchive, self).get_context_data(**kwargs)
         user = self.request.user
         object_list = self.object_list.filter(user=user)
-        context['flight_map'] = flight_map_data(object_list)
+        context['flight_map'] = flight_map_data(object_list, user=self.request.user)
         groups = {}
         for flight in object_list:
             groups.setdefault(str(flight.date.year), []).append(str(flight.pk))
@@ -183,7 +183,7 @@ class FlightArchiveYear(LoginRequiredMixin, ProfileNotActiveMixin, YearArchiveVi
         context = super(FlightArchiveYear, self).get_context_data(**kwargs)
         user = self.request.user
         object_list = self.object_list.filter(user=user)
-        context['flight_map'] = flight_map_data(object_list)
+        context['flight_map'] = flight_map_data(object_list, user=self.request.user)
         groups = {}
         for flight in object_list:
             groups.setdefault(flight.date.strftime('%m'), []).append(str(flight.pk))
@@ -214,7 +214,7 @@ class FlightArchiveMonth(LoginRequiredMixin, ProfileNotActiveMixin, MonthArchive
         context = super(FlightArchiveMonth, self).get_context_data(**kwargs)
         user = self.request.user
         # Reuse the owner-scoped date-filtered queryset that the template renders.
-        context['flight_map'] = flight_map_data(self.object_list)
+        context['flight_map'] = flight_map_data(self.object_list, user=self.request.user)
         groups = {}
         for flight in self.object_list:
             groups.setdefault(flight.date.isoformat(), []).append(str(flight.pk))
@@ -244,7 +244,7 @@ class FlightArchiveDay(LoginRequiredMixin, ProfileNotActiveMixin, DayArchiveView
         day = context['day']
         month = day.replace(day=1)
         context.update(
-            flight_map=flight_map_data(self.object_list),
+            flight_map=flight_map_data(self.object_list, user=self.request.user),
             month=month,
             years=self.get_queryset().dates('date', 'year'),
             title='D-> | Flights by Day',
@@ -580,7 +580,7 @@ class FlightDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, De
         queryset = Flight.objects.filter(user=user).filter(pk=self.object.pk)
 
         get_map_data(queryset, user)
-        context['flight_map'] = flight_map_data(queryset)
+        context['flight_map'] = flight_map_data(queryset, user=self.request.user)
 
         flight = Flight.objects.filter(user=user).get(pk=self.object.pk)
         earliest = Flight.objects.filter(user=user).earliest('date')
@@ -716,7 +716,7 @@ class AircraftDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, 
             user=self.request.user, aircraft_type=self.object)
         user = self.request.user
         get_map_data(flights, user)
-        context['flight_map'] = flight_map_data(flights)
+        context['flight_map'] = flight_map_data(flights, user=self.request.user)
         context['flights'] = flights
 
         if Imported.objects.filter(user=user).filter(aircraft_type=self.object).exists():
@@ -886,7 +886,7 @@ class TailNumberDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin
         context['child_name'] = tailnumber.aircraft
         context['child_link'] = reverse('aircraft_detail', args=[
                                         self.object.aircraft.pk])
-        context['flight_map'] = flight_map_data(flights)
+        context['flight_map'] = flight_map_data(flights, user=self.request.user)
         context['flights'] = flights
         return context
 

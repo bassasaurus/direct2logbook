@@ -5,7 +5,7 @@
   {% if group.entries %}
     <details class="mb-3"><summary class="fw-semibold d-flex align-items-center justify-content-between gap-2"><span>{{ group.label }}</span><span class="ion-ios-arrow-down endorsement-group-arrow" aria-hidden="true"></span></summary>
     <ul class="list-unstyled mb-0 mt-2">
-    {% for entry in group.entries %}<li class="mb-2"><a data-endorsement-kind="{{ entry.kind }}" href="{% if flight %}{% url 'endorsement_create' flight.pk %}{% else %}{% url 'endorsement_new' %}{% endif %}?kind={{ entry.kind }}">{{ entry.label }}<span class="d-block small text-muted">{{ entry.faa_designator }}</span></a></li>{% endfor %}
+    {% for entry in group.entries %}<li class="mb-2"><a data-endorsement-kind="{{ entry.kind }}" href="{% if flight %}{% url 'endorsement_create' flight.pk %}{% else %}{% url 'endorsement_new' %}{% endif %}?kind={{ entry.kind }}{% if instructor_mode %}&amp;issuing_instructor=1{% endif %}">{{ entry.label }}<span class="d-block small text-muted">{{ entry.faa_designator }}</span></a></li>{% endfor %}
     </ul>
     </details>
   {% endif %}

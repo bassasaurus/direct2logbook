@@ -68,3 +68,10 @@ test('instructor signing redirects to its list and hides the review notice after
  assert.equal(state.reviewNote.hidden,true);
  assert.deepEqual(state.navigations,['/training/?tab=cfi']);
 });
+test('ground signing confirms a ground record without promising emailed copies',async()=>{
+ const state=signing([response({signed:true})]);state.form.dataset.recordKind='GND';valid(state);
+ await state.events.submit(submit());
+ assert.equal(state.form.confirmation[0].textContent,'Ground Training Signed');
+ assert.match(state.form.confirmation[1].textContent,/record is saved/);
+ assert.doesNotMatch(state.form.confirmation[1].textContent,/emailed/);
+});

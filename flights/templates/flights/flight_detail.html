@@ -72,7 +72,7 @@
         <dt>Night Duration</dt><dd>{{ flight.night|default:'—' }}</dd>
         <dt>Day Landings</dt><dd>{{ flight.landings_day|default:'—' }}</dd>
         <dt>Night Landings</dt><dd>{{ flight.landings_night|default:'—' }}</dd>
-        <dt>Night Full Stops</dt><dd>{% if flight.night_full_stop_count != None %}{{ flight.night_full_stop_count }}{% else %}Not Recorded{% endif %}</dd>
+        <dt>Night Full Stops</dt><dd>{{ flight.night_full_stop_count|default_if_none:"—" }}</dd>
       </dl>
     </div></div>
   </section>

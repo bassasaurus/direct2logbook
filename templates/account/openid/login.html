@@ -1,6 +1,6 @@
 {% extends "openid/base.html" %}
 
-{% load i18n %}
+{% load i18n widget_tweaks %}
 
 {% block head_title %}OpenID Sign In{% endblock %}
 
@@ -11,8 +11,9 @@
 
 <form id="openid_login_form" class="openid_login" method="post" action="{% url 'openid_login' %}">
 {% csrf_token %}
-{{form.as_p}}
-<button type="submit">Sign In</button>
+{{ form.non_field_errors }}
+{% for field in form %}{% if field.is_hidden %}{{ field }}{% else %}<div class="mb-3">{{ field.label_tag }}{{ field|add_class:"form-control" }}{{ field.errors }}</div>{% endif %}{% endfor %}
+<button class="btn btn-primary" type="submit">Sign In</button>
 </form>
 
 {% endblock %}

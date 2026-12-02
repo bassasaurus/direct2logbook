@@ -144,3 +144,9 @@
 .airport-details-popup .leaflet-popup-tip-container[hidden] { display: none; }
 .leaflet-bar a.route-map-center { display: flex; align-items: center; justify-content: center; }
 .route-map-center svg { width: 18px; height: 18px; }
+
+.airport-details-visits {
+  margin-top: .5rem;
+  padding-top: .5rem;
+  border-top: 1px solid var(--bs-border-color, #dee2e6);
+}

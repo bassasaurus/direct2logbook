@@ -24,9 +24,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (reviewNote) reviewNote.hidden = true;
     if (result?.redirect_url) {window.location.replace(result.redirect_url);return;}
     const heading = document.createElement('h4');
-    heading.textContent = 'Endorsement Signed'; heading.tabIndex = -1;
+    heading.textContent = form.dataset.recordKind === 'GND' ? 'Ground Training Signed' : 'Endorsement Signed'; heading.tabIndex = -1;
     const message = document.createElement('p');
-    message.textContent = form.dataset.recordKind === 'LES' ? 'The signed lesson record is saved. You can close this page.' : 'The signed endorsement is saved. PDF copies will be emailed to you and the pilot. You can close this page.';
+    message.textContent = ['LES','GND'].includes(form.dataset.recordKind) ? 'The signed lesson record is saved. You can close this page.' : 'The signed endorsement is saved. PDF copies will be emailed to you and the pilot. You can close this page.';
     form.replaceChildren(heading, message);
     form.setAttribute('role', 'status');
     heading.focus();

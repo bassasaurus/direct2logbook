@@ -268,9 +268,9 @@ HoldingFormSet = inlineformset_factory(
 
 
 class AircraftForm(UserOwnedRelationsFormMixin, forms.ModelForm):
-    engine = forms.ChoiceField(required=False, widget=forms.RadioSelect,
+    engine = forms.ChoiceField(required=False, widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
         choices=ENGINE_CHOICES)
-    weight_category = forms.ChoiceField(required=False, widget=forms.RadioSelect,
+    weight_category = forms.ChoiceField(required=False, widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
         choices=WAKE_CHOICES, label='Wake Category')
     selection_groups = AIRCRAFT_SELECTIONS
 
@@ -366,7 +366,7 @@ class TailNumberForm(UserOwnedRelationsFormMixin, forms.ModelForm):
 
 
 class ImportedForm(UserOwnedRelationsFormMixin, forms.ModelForm):
-    operating_rules = forms.ChoiceField(required=True, widget=forms.RadioSelect, choices=OPERATING_RULE_CHOICES)
+    operating_rules = forms.ChoiceField(required=True, widget=forms.RadioSelect(attrs={'class': 'form-check-input'}), choices=OPERATING_RULE_CHOICES)
     last_flown = forms.DateField(required=False, input_formats=DATE_INPUT_FORMATS, widget=NamedDateInput(format='%b %d, %Y'))
     owned_relation_fields = ('aircraft_type',)
 
@@ -419,7 +419,7 @@ class AirportConfirmationForm(forms.Form):
                 choices.append((str(airport.pk), airport_choice_label(airport)))
             self.fields[f'airport_{item["position"]}'] = forms.ChoiceField(
                 label=f'Which airport did you mean for {item["code"]} (route position {item["position"] + 1})?',
-                choices=choices, widget=forms.RadioSelect,
+                choices=choices, widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
                 initial=str(item['airport'].pk) if item['confirmed'] else None,
             )
 
