@@ -1,6 +1,19 @@
 // Local-flight display radius: 10 statute miles, expressed in Leaflet meters.
 var localFlightRadiusMeters = 10 * 1609.344;
 
+// Size dedicated route maps before Leaflet's first fit, avoiding a post-load
+// collapse or a scroll-to-center jump. Detail-page maps keep their normal height.
+var routeMapElement = document.getElementById('mapid');
+function sizeRouteMap() {
+  if (!routeMapElement || !routeMapElement.hasAttribute('data-map-fit-window')) return;
+  var documentTop = routeMapElement.getBoundingClientRect().top + window.scrollY;
+  var preferred = Math.min(1000, window.innerHeight * .7);
+  var available = window.innerHeight - documentTop - 24;
+  routeMapElement.style.height = Math.max(180, Math.min(preferred, available)) + 'px';
+}
+sizeRouteMap();
+window.addEventListener('resize', sizeRouteMap);
+
 // map init
 var mymap = L.map('mapid', {
   preferCanvas: true,

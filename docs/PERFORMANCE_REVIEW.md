@@ -196,3 +196,7 @@ The combined UI release also keeps the wrapping years navigation below the
 navbar, removes automatic document scrolling on map date navigation, and allows
 regional maps to auto-fit without the old 4.5 zoom cap. Map framing and image
 preview were checked on localhost, including a 390-pixel viewport.
+
+Dedicated route maps now size to the available viewport below navigation before
+Leaflet initializes, keeping their bottom edge visible without a page scroll.
+Detail-page map heights remain unchanged.
