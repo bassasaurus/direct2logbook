@@ -100,12 +100,12 @@ function render(routes, groups, mileage, unit = 'nm') {
     changeUnits(value) { unit = value; unitChanged(); }, get viewChanges() { return viewChanges; }};
 }
 
-test('overview auto-fit uses tighter margins without forcing a zoom; individual flights retain close views', () => {
+test('overview auto-fit keeps airport-label clearance without forcing a zoom; individual flights retain close views', () => {
   const overview = render({'10': [[10, 20]], '11': [[30, 40]]}, {});
   assert.equal(overview.fitted.at(-1).maxZoom, 18);
   assert.equal(overview.zoom, undefined);
-  assert.equal(overview.fitted.at(-1).paddingTopLeft[1], 24);
-  assert.equal(overview.fitted.at(-1).paddingBottomRight[0], 20);
+  assert.equal(overview.fitted.at(-1).paddingTopLeft[1], 64);
+  assert.equal(overview.fitted.at(-1).paddingBottomRight[0], 64);
   const detail = render({'10': [[10, 20]]});
   assert.equal(detail.fitted.at(-1).maxZoom, 18);
 });

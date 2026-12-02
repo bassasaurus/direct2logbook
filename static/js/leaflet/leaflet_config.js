@@ -27,6 +27,30 @@ var mymap = L.map('mapid', {
   loadingControl: true,
 });
 
+// Each map renderer supplies the complete displayed route bounds.
+mymap.routeMapHomeBounds = null;
+if (mymap.zoomControl) {
+  var zoomContainer = mymap.zoomControl.getContainer();
+  var centerButton = L.DomUtil.create('a', 'route-map-center');
+  centerButton.href = '#';
+  centerButton.title = 'Center Map';
+  centerButton.setAttribute('role', 'button');
+  centerButton.setAttribute('aria-label', 'Center Map');
+  centerButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg>';
+  zoomContainer.insertBefore(centerButton, zoomContainer.querySelector('.leaflet-control-zoom-out'));
+  L.DomEvent.on(centerButton, 'click', function (event) {
+    L.DomEvent.stop(event);
+    if (mymap.routeMapHomeBounds && mymap.routeMapHomeBounds.isValid()) {
+      mymap.fitBounds(mymap.routeMapHomeBounds, {paddingTopLeft: [48, 64], paddingBottomRight: [64, 24], maxZoom: 18});
+    } else {
+      mymap.setView([20, 0], 2.1);
+    }
+  });
+  L.DomEvent.on(centerButton, 'keydown', function (event) {
+    if (event.key === ' ') { L.DomEvent.stop(event); centerButton.click(); }
+  });
+}
+
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     crossOrigin: true,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
