@@ -19,12 +19,26 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 }).addTo(mymap);
 
-// Keep the taller map centered below the fixed navbar after page navigation.
+// Keep year navigation visible while centering the map below the fixed navbar.
 window.addEventListener('load', function () {
+  var navbar = document.querySelector('.navbar.fixed-top');
+  var years = document.querySelector('[data-route-years]');
+  function navbarBottom() {
+    return navbar ? Math.max(0, navbar.getBoundingClientRect().bottom) : 0;
+  }
+  function positionYears() {
+    if (years) years.style.setProperty('--route-years-top', navbarBottom() + 'px');
+  }
+  positionYears();
+  // Account for wrapped years and for the mobile navbar opening or closing.
+  window.addEventListener('resize', positionYears);
+  if (years && typeof ResizeObserver !== 'undefined') {
+    var observer = new ResizeObserver(positionYears);
+    if (navbar) observer.observe(navbar);
+  }
   window.requestAnimationFrame(function () {
     var container = mymap.getContainer(), bounds = container.getBoundingClientRect();
-    var navbar = document.querySelector('.navbar.fixed-top');
-    var top = navbar ? navbar.getBoundingClientRect().bottom : 0;
+    var top = navbarBottom() + (years ? years.getBoundingClientRect().height : 0);
     var inset = top + Math.max(0, (window.innerHeight - top - bounds.height) / 2);
     window.scrollTo({top: Math.max(0, window.scrollY + bounds.top - inset), behavior: 'auto'});
   });

@@ -2,7 +2,7 @@
 {% load static %}
 {% block card_content %}
 
-<div class="row">
+<div class="row route-years" data-route-years role="navigation" aria-label="Flight years">
   <div class="col">
     {% for navigation_year in years reversed %}
       <a href="{% url 'flight_by_year' year=navigation_year|date:'Y' %}"{% if navigation_year.year == year.year %} class="fw-bold text-dark" aria-current="page"{% endif %}>{{ navigation_year|date:"Y" }}</a>

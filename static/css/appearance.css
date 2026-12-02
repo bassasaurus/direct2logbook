@@ -36,7 +36,7 @@
   html[data-bs-theme="dark"] :is(.text-dark,.text-black) { color: var(--bs-body-color) !important; }
   html[data-bs-theme="dark"] .text-muted { color: var(--bs-secondary-color) !important; }
   html[data-bs-theme="dark"] .btn-link { color: var(--bs-link-color); }
-  html[data-bs-theme="dark"] :is(.card,.modal-content,.dropdown-menu,.list-group-item,.page-link) { background-color: #191f29; color: var(--bs-body-color); border-color: var(--bs-border-color); }
+  html[data-bs-theme="dark"] :is(.card,.modal-content,.dropdown-menu,.list-group-item,.page-link,.route-years) { background-color: #191f29; color: var(--bs-body-color); border-color: var(--bs-border-color); }
   html[data-bs-theme="dark"] :is(.card-header,.card-footer,.modal-header,.modal-footer) { background-color: #202936; color: inherit; border-color: var(--bs-border-color); }
   html[data-bs-theme="dark"] :is(.bg-white,.bg-light) { background-color: #191f29 !important; }
   html[data-bs-theme="dark"] :is(.form-control,.form-select,.input-group-text,.select2-container--default .select2-selection--single,.select2-dropdown,.select2-search__field) { background-color: #191f29; color: var(--bs-body-color); border-color: var(--bs-border-color); }

@@ -105,6 +105,14 @@ a:link:active, a:visited:active {
 {#floated_div{display:none;}}
 
 #mapid { height: clamp(360px, 70vh, 1000px); width:100%; }
+.route-years {
+  position: sticky;
+  top: var(--route-years-top, 0px);
+  z-index: 1020;
+  background-color: var(--bs-card-bg, var(--bs-body-bg, #fff));
+  padding-block: 6px;
+  border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+}
 
 .custom-popup .leaflet-popup-content-wrapper {
   background:#2c3e50;
