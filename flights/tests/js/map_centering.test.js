@@ -11,7 +11,7 @@ function center({yearsHeight = 40, navbarBottom = 80, mapTop = 400} = {}) {
   const years = yearsHeight === null ? null : {style: {setProperty: (_name, value) => offsets.push(value)},
     getBoundingClientRect: () => ({height: yearsHeight})};
   vm.runInNewContext(source, {
-    window: {innerHeight: 1000, scrollY: 200, performance: {},
+    window: {innerHeight: 1000, scrollY: 200, performance: {navigation: {type: 0}},
       addEventListener: (name, callback) => { handlers[name] = callback; },
       requestAnimationFrame: callback => callback(), scrollTo: options => scrolls.push(options.top)},
     document: {querySelector: selector => selector === '.navbar.fixed-top' ? navbar : years},
