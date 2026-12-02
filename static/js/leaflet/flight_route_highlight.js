@@ -58,7 +58,7 @@
     data.routes[id].forEach(function (point) { bounds.extend(point); });
   });
   if (bounds.isValid()) {
-    mymap.fitBounds(bounds, {paddingTopLeft: [12, 24], paddingBottomRight: [20, 12], maxZoom: data.groups ? 4.5 : 11});
+    mymap.fitBounds(bounds, {paddingTopLeft: [12, 24], paddingBottomRight: [20, 12], maxZoom: 11});
   } else {
     mymap.setView([20, 0], 2.1);
   }
@@ -146,7 +146,7 @@
   });
   if (singleRoute) showLabels(routeIds[0]);
   if (bounds.isValid()) {
-    mymap.fitBounds(bounds, {paddingTopLeft: [12, 24], paddingBottomRight: [20, 12], maxZoom: data.groups ? 4.5 : 18});
+    mymap.fitBounds(bounds, {paddingTopLeft: [12, 24], paddingBottomRight: [20, 12], maxZoom: 18});
   } else {
     mymap.setView([20, 0], 2.1);
   }

@@ -20,29 +20,33 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(mymap);
 
 // Keep year navigation visible while centering the map below the fixed navbar.
-window.addEventListener('load', function () {
-  var navbar = document.querySelector('.navbar.fixed-top');
-  var years = document.querySelector('[data-route-years]');
-  function navbarBottom() {
-    return navbar ? Math.max(0, navbar.getBoundingClientRect().bottom) : 0;
-  }
-  function positionYears() {
-    if (years) years.style.setProperty('--route-years-top', navbarBottom() + 'px');
-  }
-  positionYears();
-  // Account for wrapped years and for the mobile navbar opening or closing.
-  window.addEventListener('resize', positionYears);
-  if (years && typeof ResizeObserver !== 'undefined') {
-    var observer = new ResizeObserver(positionYears);
-    if (navbar) observer.observe(navbar);
-  }
-  window.requestAnimationFrame(function () {
+(function () {
+  function positionMap() {
+    var navbar = document.querySelector('.navbar.fixed-top');
+    var years = document.querySelector('[data-route-years]');
+    function navbarBottom() {
+      return navbar ? Math.max(0, navbar.getBoundingClientRect().bottom) : 0;
+    }
+    function positionYears() {
+      if (years) years.style.setProperty('--route-years-top', navbarBottom() + 'px');
+    }
+    positionYears();
+    // Account for wrapped years and for the mobile navbar opening or closing.
+    window.addEventListener('resize', positionYears);
+    if (years && typeof ResizeObserver !== 'undefined') {
+      var observer = new ResizeObserver(positionYears);
+      if (navbar) observer.observe(navbar);
+    }
+    // Position as soon as the DOM is complete; waiting for map tiles/images
+    // makes the already-visible page jump after navigation.
     var container = mymap.getContainer(), bounds = container.getBoundingClientRect();
     var top = navbarBottom() + (years ? years.getBoundingClientRect().height : 0);
     var inset = top + Math.max(0, (window.innerHeight - top - bounds.height) / 2);
     window.scrollTo({top: Math.max(0, window.scrollY + bounds.top - inset), behavior: 'auto'});
-  });
-}, {once: true});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', positionMap, {once: true});
+  else positionMap();
+}());
 
 // reload on back button
 if(!!window.performance && window.performance.navigation.type == 2){

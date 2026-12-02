@@ -102,7 +102,7 @@ function render(routes, groups, mileage, unit = 'nm') {
 
 test('overview auto-fit uses tighter margins without forcing a zoom; individual flights retain close views', () => {
   const overview = render({'10': [[10, 20]], '11': [[30, 40]]}, {});
-  assert.equal(overview.fitted.at(-1).maxZoom, 4.5);
+  assert.equal(overview.fitted.at(-1).maxZoom, 18);
   assert.equal(overview.zoom, undefined);
   assert.equal(overview.fitted.at(-1).paddingTopLeft[1], 24);
   assert.equal(overview.fitted.at(-1).paddingBottomRight[0], 20);

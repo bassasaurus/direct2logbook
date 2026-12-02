@@ -14,12 +14,15 @@ function center({yearsHeight = 40, navbarBottom = 80, mapTop = 400} = {}) {
     window: {innerHeight: 1000, scrollY: 200, performance: {navigation: {type: 0}},
       addEventListener: (name, callback) => { handlers[name] = callback; },
       requestAnimationFrame: callback => callback(), scrollTo: options => scrolls.push(options.top)},
-    document: {querySelector: selector => selector === '.navbar.fixed-top' ? navbar : years},
+    document: {readyState: 'loading', addEventListener: (name, callback) => { handlers[name] = callback; },
+      querySelector: selector => selector === '.navbar.fixed-top' ? navbar : years},
     ResizeObserver: function (callback) { observers.push(callback); this.observe = () => {}; },
     L: {map: () => ({getContainer: () => ({getBoundingClientRect: () => ({top: mapTop, height: 700})})}),
       tileLayer: () => ({addTo() {}})},
   });
-  handlers.load();
+  assert.equal(scrolls.length, 0);
+  handlers.DOMContentLoaded();
+  assert.equal(handlers.load, undefined, 'tile/image load must not trigger a second centering jump');
   return {offsets, scrolls, resize: value => {navbarBottom = value; handlers.resize();},
     navbarChanged: value => {navbarBottom = value; observers[0]();}};
 }
