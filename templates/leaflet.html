@@ -11,7 +11,7 @@
 ></script>
 <script
   type="text/javascript"
-  src="{% static 'js/leaflet/leaflet_config.js' %}?v=quarter-step-zoom-1"
+  src="{% static 'js/leaflet/leaflet_config.js' %}?v=map-centering-3"
 ></script>
 <link rel="stylesheet" href="{% static 'js/leaflet/airport_markers.css' %}?v=instant-map-units-2" />
 <script src="{% static 'js/leaflet/airport_markers.js' %}"></script>
@@ -98,5 +98,7 @@
   {% include 'blocks/map_mileage.html' %}
   {{ flight_map|json_script:"flight-map-data" }}
   <script src="{% static 'js/leaflet/distance_units.js' %}?v=1"></script>
-  <script src="{% static 'js/leaflet/flight_route_highlight.js' %}?v=instant-units-2"></script>
+  <script src="{% static 'js/leaflet/flight_route_highlight.js' %}?v=tight-autofit-2"></script>
 {% endif %}
+<link rel="stylesheet" href="{% static 'css/map_share.css' %}?v=5">
+<script src="{% static 'js/leaflet/map_share.js' %}?v=9" data-map-renderer="{% static 'vendor/html2canvas/html2canvas.min.js' %}" defer></script>
