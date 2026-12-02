@@ -129,7 +129,10 @@ class SharedCSVFieldImportTests(TestCase):
         csv_import.run(self.request,content())
         flight=Flight.objects.get(user=self.user)
         self.assertEqual(flight.approach_set.get().approach_type,'')
-        self.assertContains(self.client.get(reverse('flight_detail',args=[flight.pk])),'Unspecified-2')
+        self.assertEqual(flight.approach_set.get().number, 2)
+        response = self.client.get(reverse('flight_detail', args=[flight.pk]))
+        self.assertContains(response, '<span class="flight-detail-wrap">Unspecified</span>', html=True)
+        self.assertContains(response, '<span>2</span>', html=True)
 
     def test_bad_approach_type_is_promoted_to_an_editable_row_field(self):
         errors=validate_rows(self.user,stage_rows(content([typed_row(types='bad type')])))
