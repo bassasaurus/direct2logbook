@@ -3,53 +3,53 @@
 
 {% block card_content %}
 
-<div class="row gx-2 align-items-center mt-3 mb-3">
-  <div class="col-12 col-md-6 col-lg-4">
-    <label class="visually-hidden" for="aircraft-filter">Filter by aircraft type or registration</label>
-    <div class="input-group">
-      <input type="search" id="aircraft-filter" class="form-control" placeholder="Aircraft type or registration" autocomplete="off" aria-controls="aircraft-filter-results">
-      <button type="button" id="aircraft-filter-clear" class="btn btn-link">Clear</button>
+<div class="aircraft-list-page">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="aircraft-list-search">
+      <label class="visually-hidden" for="aircraft-filter">Filter by aircraft type or registration</label>
+      <div class="input-group">
+        <input type="search" id="aircraft-filter" class="form-control" placeholder="Aircraft type or registration" autocomplete="off" aria-controls="aircraft-filter-results">
+        <button type="button" id="aircraft-filter-clear" class="btn btn-link">Clear</button>
+      </div>
     </div>
+    <span class="small text-muted">{{ aircraft_groups|length }} Aircraft · {{ tailnumbers|length }} Tailnumber{{ tailnumbers|length|pluralize }}</span>
   </div>
-</div>
-<p id="aircraft-filter-empty" class="mb-3" role="status" hidden>No matching aircraft or tailnumbers.</p>
-<div id="aircraft-filter-results">
-
-<hr>
-
-{% if imported %}
-  <div class="row flex-med-row>">
-    <div class="">
-    {% include 'table_imported.html' %}
-    </div>
-  </div>
-<hr>
-{% endif %}
-
-
-<form id="aircraft-default-settings" hidden>{% csrf_token %}</form>
-<p id="aircraft-default-status" class="small mb-2" role="status" aria-live="polite" hidden></p>
-<div id="aircraft-default-controls" data-url="{% url 'mobile_default_aircraft' %}" data-revision="{{ default_aircraft_record.revision }}">
-<div class="row">
-  {% for aircraft in aircraft_groups %}
-      <div class="col-12" data-aircraft-group>
-        <div class="d-flex align-items-center gap-3 mb-1">
-        <a class="text-dark"
-          href="{% url 'aircraft_detail' aircraft.grouper.pk %}">
-            <h4 class="mb-0" data-aircraft-type data-preserve-case>{{ aircraft.grouper }}</h4>
-          </a>
-          <span class="text-muted">{{ aircraft.list|length }} Tailnumber{{ aircraft.list|length|pluralize }}</span>
-
+  <p id="aircraft-filter-empty" class="mb-3 text-muted" role="status" hidden>No matching aircraft or tailnumbers.</p>
+  <form id="aircraft-default-settings" hidden>{% csrf_token %}</form>
+  <p id="aircraft-default-status" class="small mb-2" role="status" aria-live="polite" hidden></p>
+  <div id="aircraft-filter-results">
+    <div id="aircraft-default-controls" data-url="{% url 'mobile_default_aircraft' %}" data-revision="{{ default_aircraft_record.revision }}">
+    {% for aircraft in aircraft_groups %}
+      <section class="card aircraft-list-card mb-2" data-aircraft-group aria-labelledby="aircraft-heading-{{ aircraft.grouper.pk }}">
+        <div class="card-body">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <a class="text-dark"
+              href="{% url 'aircraft_detail' aircraft.grouper.pk %}">
+              <h4 class="h5 mb-0" id="aircraft-heading-{{ aircraft.grouper.pk }}" data-aircraft-type data-preserve-case>{{ aircraft.grouper }}</h4>
+            </a>
+            <span class="text-muted">{{ aircraft.list|length }} Tailnumber{{ aircraft.list|length|pluralize }}</span>
+          </div>
+          {% if aircraft.grouper.aircraft_category %}
+          <p class="small text-muted mt-1 mb-0">{{ aircraft.grouper.get_aircraft_category_display }}{% if aircraft.grouper.aircraft_class %} · {{ aircraft.grouper.class_display }}{% endif %}{% if aircraft.grouper.engine_type_required %}{% if aircraft.grouper.piston %} · Piston{% elif aircraft.grouper.turbine %} · Turbine{% elif aircraft.grouper.electric %} · Electric{% endif %}{% endif %}</p>
+          {% endif %}
+          <div class="aircraft-list-registrations mt-2 pt-2">
+            {% include 'tailnumbers/tailnumber_grid.html' with tailnumbers=aircraft.list %}
+          </div>
         </div>
-
-    {% include 'tailnumbers/tailnumber_grid.html' with tailnumbers=aircraft.list %}
-    <hr>
+      </section>
+    {% empty %}
+      <div class="card"><div class="card-body text-muted">No Aircraft Yet. <a href="{% url 'aircraft_create' %}">Add Aircraft</a></div></div>
+    {% endfor %}
+    </div>
   </div>
-  {% endfor %}
-
-</div>
-
-</div>
+  {% if imported %}
+    <section class="card mt-3" aria-labelledby="imported-balances-heading">
+      <div class="card-body">
+        <h2 class="h6 mb-2" id="imported-balances-heading">Imported Balances</h2>
+        <div class="table-responsive">{% include 'table_imported.html' %}</div>
+      </div>
+    </section>
+  {% endif %}
 </div>
 <script src="{% static 'js/aircraft_filter.js' %}?v=neutral-record-links" defer></script>
 

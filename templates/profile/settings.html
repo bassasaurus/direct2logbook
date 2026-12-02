@@ -2,6 +2,14 @@
 {% load static %}
 {% block content %}
 <div class="row row-cols-1 row-cols-lg-2 g-3 align-items-start">
+<div class="col">{% include 'profile/defaults_card.html' %}
+<section class="card record-form-card profile-section mx-auto mb-3" aria-labelledby="pilot-certificate-heading"><div class="card-body">
+<h5 id="pilot-certificate-heading">Pilot Certificate</h5>
+<form method="post" action="{% url 'settings' %}" data-save-state="true" data-save-errors="{% if pilot_certificate_form.errors %}true{% else %}false{% endif %}">
+{% csrf_token %}<input type="hidden" name="section" value="pilot_certificate">
+<div class="mb-3"><label class="form-label" for="{{ pilot_certificate_form.pilot_certificate_number.id_for_label }}">Pilot Certificate Number</label>{{ pilot_certificate_form.pilot_certificate_number }}{{ pilot_certificate_form.pilot_certificate_number.errors }}<div class="form-text lh-sm">{{ pilot_certificate_form.pilot_certificate_number.help_text }}<br>Prefills Endorsements You Request for Yourself.</div></div>
+<button class="btn btn-primary" type="submit" disabled>{% if pilot_certificate_form.errors %}Save{% else %}Saved{% endif %}</button>
+</form></div></section></div>
 <div class="col">
 
 <section class="card record-form-card profile-section mx-auto mb-3" aria-labelledby="cfi-features-heading">
@@ -25,14 +33,7 @@
   </div>
 </section>
 </div>
-<div class="col">{% include 'profile/defaults_card.html' %}
-<section class="card record-form-card profile-section mx-auto mb-3" aria-labelledby="pilot-certificate-heading"><div class="card-body">
-<h5 id="pilot-certificate-heading">Pilot Certificate</h5>
-<form method="post" action="{% url 'settings' %}" data-save-state="true" data-save-errors="{% if pilot_certificate_form.errors %}true{% else %}false{% endif %}">
-{% csrf_token %}<input type="hidden" name="section" value="pilot_certificate">
-<div class="mb-3"><label class="form-label" for="{{ pilot_certificate_form.pilot_certificate_number.id_for_label }}">Pilot Certificate Number</label>{{ pilot_certificate_form.pilot_certificate_number }}{{ pilot_certificate_form.pilot_certificate_number.errors }}<div class="form-text lh-sm">{{ pilot_certificate_form.pilot_certificate_number.help_text }}<br>Prefills Endorsements You Request for Yourself.</div></div>
-<button class="btn btn-primary" type="submit" disabled>{% if pilot_certificate_form.errors %}Save{% else %}Saved{% endif %}</button>
-</form></div></section></div>
+
 </div>
 <link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}">
 <script src="{% static 'js/endorsement_month.js' %}" defer></script>

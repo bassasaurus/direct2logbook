@@ -2,7 +2,7 @@
 {% if endorsements %}
 <div class="table-responsive">
   <table class="table table-hover align-middle mb-0" data-table-tracking="off">
-    <thead><tr><th>Completed</th><th>{% if is_lessons %}Lesson{% else %}Endorsement{% endif %}</th><th>{% if is_cfi %}Pilot / Student{% else %}Instructor{% endif %}</th><th>Aircraft</th><th>Flight Index</th><th>Copy</th>{% if is_cfi %}<th>Student Test Result</th><th>Retain Through</th><th><span class="visually-hidden">Test Result Lock</span></th>{% endif %}</tr></thead>
+    <thead><tr><th>Completed</th><th>{% if is_lessons %}Lesson{% else %}Endorsement{% endif %}</th><th>{% if is_cfi %}Pilot / Student{% else %}Instructor{% endif %}</th><th>Aircraft</th><th>Index</th><th>Copy</th>{% if is_cfi %}<th>Student Test Result</th><th>Retain Through</th><th><span class="visually-hidden">Test Result Lock</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for row in endorsements %}{% with item=row.endorsement %}
       <tr data-endorsement-id="{{ item.pk }}" data-endorsement-state="{{ row.status }}"{% if row.status == 'expired' or row.status == 'invalidated' %} class="endorsement-expired"{% elif row.status == 'rescinded' %} class="endorsement-rescinded"{% endif %}>
@@ -10,7 +10,7 @@
         <td>{% if item.lesson_number %}<span class="small text-muted">Lesson {{ item.lesson_number }}</span> · {% endif %}{% if row.status == 'expired' or row.status == 'invalidated' %}<span>{{ item.get_kind_display }} · {% if row.status == 'invalidated' %}Invalidated{% else %}Expired{% endif %}</span>{% else %}<a{% if row.status == 'rescinded' %} class="text-danger"{% endif %} href="{% url 'endorsement_detail' item.pk %}">{{ item.get_kind_display }}</a>{% if row.status == 'rescinded' %}<span class="text-danger"> · VOID - Rescinded</span>{% endif %}{% endif %}{% if row.status == 'previous' %}<span class="small text-muted"> · Previous Version</span>{% elif item.replacement %}<span class="small text-muted"> · Replaced</span>{% endif %}</td>
         <td>{% if is_cfi %}{{ row.document.pilot_name }}{% else %}{{ row.document.instructor_name }}{% endif %}</td>
         <td>{{ row.document.aircraft_model|default:'—' }}</td>
-        <td>{% if row.status == 'expired' or row.status == 'invalidated' %}{{ row.flight_reference|default:'—' }}{% elif item.flight_id %}<a href="{% url 'flight_detail' item.flight_id %}">{{ row.flight_reference }}</a>{% elif item.flight_index %}{{ row.flight_reference }} <span class="small text-muted">(entry removed)</span>{% else %}—{% endif %}</td>
+        <td>{% if row.status == 'expired' or row.status == 'invalidated' %}{% if row.flight_reference %}Index {{ row.flight_reference }}{% else %}—{% endif %}{% elif item.flight_id %}<a href="{% url 'flight_detail' item.flight_id %}">Index {{ row.flight_reference }}</a>{% elif item.flight_index %}Index {{ row.flight_reference }} <span class="small text-muted">(entry removed)</span>{% else %}—{% endif %}</td>
         <td>{% if row.status == 'expired' or row.status == 'invalidated' %}<span aria-disabled="true">—</span>{% else %}<a href="{% url 'endorsement_pdf' item.pk %}">PDF</a>{% endif %}</td>
         {% if is_cfi %}<td>{% if row.tracks_test_result %}{% include 'endorsement/cfi_test_result_controls.html' %}{% else %}—{% endif %}</td><td data-retain-until>{{ row.retain_until|date:'M j, Y' }}</td><td class="text-end">{% if row.tracks_test_result %}{% include 'endorsement/cfi_result_lock.html' %}{% endif %}</td>{% endif %}
       </tr>

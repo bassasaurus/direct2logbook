@@ -75,7 +75,7 @@ class EndorsementForm(forms.Form):
     pilot_email = forms.EmailField(label='Pilot Email')
     completed_date = forms.DateField(required=False, input_formats=DATE_INPUT_FORMATS,
         widget=NamedDateInput(format='%b %d, %Y'), label='Completion Date')
-    flight_index = forms.IntegerField(required=False, min_value=1, widget=forms.HiddenInput, label='Flight Index')
+    flight_index = forms.IntegerField(required=False, min_value=1, widget=forms.HiddenInput, label='Index')
     platform = forms.ChoiceField(required=False, choices=[('aircraft', 'Aircraft'), ('FFS', 'Full Flight Simulator'), ('FTD', 'Flight Training Device')], label='Training Platform')
     category = forms.ChoiceField(required=False, choices=[('', 'IPC Category'), *INSTRUMENT_CATEGORY_CHOICES], label='IPC Category')
     aircraft_model = forms.CharField(required=False, max_length=120, label='Aircraft Type')

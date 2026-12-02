@@ -131,7 +131,7 @@ def endorsement_pdf(endorsement):
     if endorsement.lesson_number:
         paragraph(f'Lesson {endorsement.lesson_number}', 'Normal')
     if endorsement.flight_index is not None:
-        paragraph(f"Logbook index: Flight {endorsement.flight_number or payload.get('flight_reference') or endorsement.flight_index} (correlation only)", 'Normal')
+        paragraph(f"Index {endorsement.flight_number or payload.get('flight_reference') or endorsement.flight_index} (correlation only)", 'Normal')
     paragraph('SHA-256: ' + endorsement.fingerprint, 'Code')
     for index in data.get('supporting_records', {}):
         paragraph(f'Supporting logbook index: Flight {index} (correlation only)', 'Normal')
