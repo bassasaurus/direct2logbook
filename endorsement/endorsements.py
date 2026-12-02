@@ -411,7 +411,10 @@ def _sign_endorsement(user, flight, form, *, invitation=None, signing_actor=None
     flight = form.selected_flight
     if flight is not None:
         from flights.models import Flight
-        flight = Flight.objects.select_for_update(of=('self',)).select_related('aircraft_type', 'registration').get(pk=flight.pk, user=user)
+        try:
+            flight = Flight.objects.select_for_update(of=('self',)).select_related('aircraft_type', 'registration').get(pk=flight.pk, user=user)
+        except Flight.DoesNotExist:
+            raise ValidationError('Linked training is no longer available. Ask the pilot for a new invitation.') from None
     if flight is not None and flight.user_id != user.pk:
         raise ValidationError('Flight does not belong to this account.')
     index = flight.pk if flight else None
