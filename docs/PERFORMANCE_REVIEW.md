@@ -147,3 +147,28 @@ snapshot is built and checked; at the normal 100-row download window the cold
 change was 0.669 → 0.747 ms. These are storage-read timings, not UI frame rates.
 The cache is bounded to four namespaces and remains owner-scoped. Durable
 outbox requests and generation/duplicate protections are unchanged.
+
+### Completed verification
+
+Focused runs passed 188 Django checks (including the two synthetic benchmark
+cases), 120 mobile logic/storage tests, and 38 web JavaScript tests. Coverage
+includes independently reconciled summary numbers, rolling boundaries, edits and
+deletions, ownership, API revisions, CSV batching/interruption/retries, currency,
+signatures and feature-asset ordering. Django checks, the migration-drift check,
+mobile ESLint, and iOS/Android Expo exports passed. These were focused runs, not
+the complete repository suites.
+
+On the dedicated iOS simulator, the actual app/API passed both flight creation
+and an offline-save/restart/reconnect/refresh scenario. The latter left zero
+server flights/receipts while offline and exactly one flight/receipt after sync
+and refresh; exact values and IDs were checked. The screen harness was corrected
+for shared test-only encryption keys, the inspected system password prompt,
+keyboard/viewport actions, local calendar-day expectations and grouped iOS
+accessibility labels. No production signing or encryption configuration changed.
+
+Both branches are committed locally for review. Production and the existing
+localhost:8000 UI work were preserved. Temporary databases and API/Metro
+listeners created for this verification were removed. The separate UI branch
+also edits maps/templates; reconcile those changes and rerun map-sharing/layout
+checks when preparing the combined release. Production concurrency, real-device
+memory/FPS, and complete browser load performance remain unmeasured.
