@@ -29,7 +29,7 @@ class CatalogSaveTests(TestCase):
     def _save(self,kind, historical=False):
         data=self.data(kind)
         flight=self.flight if kind=='LES' else None
-        form=EndorsementForm(data,user=self.user,flight=flight,details_only=True,origin=None if historical else 'flight' if flight else 'training')
+        form=EndorsementForm(data,user=self.user,flight=flight,details_only=True,origin=None if historical else 'ground' if kind=='GND' else 'flight' if flight else 'training')
         self.assertTrue(form.is_valid(),form.errors)
         expected=form.cleaned_data['expected_body']
         self.client.force_login(self.user)
@@ -44,24 +44,30 @@ class CatalogSaveTests(TestCase):
             # Fields may move under JavaScript, but must actually exist in the form.
             for field in field_specs(kind):
                 self.assertContains(page,'name="'+field['name']+'"')
-            mobile_catalog=self.api.get('/api/mobile/endorsements/catalog/'+(f'?flight_id={flight.pk}' if flight else '')).data
-            row=next(row for row in mobile_catalog['catalog'] if row['kind']==kind)
-            self.assertEqual(row['fields'],field_specs(kind))
-            self.assertEqual(row['date_label'],form.fields['completed_date'].label)
-            self.assertEqual(row['pilot_certificate_label'],form.fields['pilot_certificate'].label)
-            preview=self.api.post('/api/mobile/endorsements/catalog/',{**data,**({'origin_flight_id':flight.pk} if flight else {})},format='json')
-            self.assertEqual(preview.status_code,200,preview.data)
-            self.assertTrue(preview.data['valid'],preview.data)
-            self.assertEqual(preview.data['body'],expected)
+            if kind != 'GND':
+                mobile_catalog=self.api.get('/api/mobile/endorsements/catalog/'+(f'?flight_id={flight.pk}' if flight else '')).data
+                row=next(row for row in mobile_catalog['catalog'] if row['kind']==kind)
+                self.assertEqual(row['fields'],field_specs(kind))
+                self.assertEqual(row['date_label'],form.fields['completed_date'].label)
+                self.assertEqual(row['pilot_certificate_label'],form.fields['pilot_certificate'].label)
+                preview=self.api.post('/api/mobile/endorsements/catalog/',{**data,**({'origin_flight_id':flight.pk} if flight else {})},format='json')
+                self.assertEqual(preview.status_code,200,preview.data)
+                self.assertTrue(preview.data['valid'],preview.data)
+                self.assertEqual(preview.data['body'],expected)
             response=self.client.post(reverse('endorsement_create',args=[flight.pk]) if flight else reverse('endorsement_new'),data)
             self.assertEqual(response.status_code,302,getattr(response,'context',None))
             invitation=EndorsementInvitation.objects.get(user=self.user)
             self.assertEqual(Endorsement.objects.count(),0)
-            # Retry from the mobile entry point must resolve to the same invitation.
-            retry=self.api.post(f'/api/mobile/flights/{flight.pk}/endorsements/invite/' if flight else '/api/mobile/endorsements/invite/',data,format='json')
-            self.assertEqual(retry.status_code,200,retry.data)
-            self.assertEqual(retry.data['invitation_id'],invitation.pk)
-            self.assertEqual(EndorsementInvitation.objects.count(),1)
+            if kind == 'GND':
+                retry=self.client.post(reverse('endorsement_new'),data)
+                self.assertEqual(retry.status_code,302)
+                self.assertEqual(EndorsementInvitation.objects.count(),1)
+            else:
+                # Retry from the mobile entry point must resolve to the same invitation.
+                retry=self.api.post(f'/api/mobile/flights/{flight.pk}/endorsements/invite/' if flight else '/api/mobile/endorsements/invite/',data,format='json')
+                self.assertEqual(retry.status_code,200,retry.data)
+                self.assertEqual(retry.data['invitation_id'],invitation.pk)
+                self.assertEqual(EndorsementInvitation.objects.count(),1)
         token=re.search(r'/training/sign/([A-Za-z0-9_-]+)/',mail.outbox[-1].body).group(1)
         path=reverse('endorsement_sign_invitation',args=[token])
         instructor=Client()
@@ -79,8 +85,8 @@ class CatalogSaveTests(TestCase):
         self.assertEqual(item.signed_data['body'],expected)
         self.assertEqual(item.signed_data['document'],form.document())
         self.assertNotIn('Pat Pilot',item.encrypted_data)
-        self.assertEqual(item.deliveries.count(),0 if kind == 'LES' else 2)
-        if kind == 'LES':
+        self.assertEqual(item.deliveries.count(),0 if kind in ('LES', 'GND') else 2)
+        if kind in ('LES', 'GND'):
             self.queue.assert_not_called()
         else:
             self.queue.assert_called_once_with(item.pk)
