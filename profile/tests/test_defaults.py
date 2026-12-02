@@ -67,8 +67,9 @@ class DefaultsSettingsTests(TestCase):
 
     def test_settings_are_separate_from_profile_and_require_login(self):
         settings = self.client.get('/accounts/settings/')
-        self.assertContains(settings, 'id="appearance-heading"')
-        self.assertContains(settings, 'data-appearance-choice', count=3)
+        self.assertNotContains(settings, 'id="appearance-heading"')
+        self.assertNotContains(settings, 'data-appearance-choice')
+        self.assertContains(settings, 'appearance-system', count=2)
         profile = self.client.get('/accounts/profile/')
         self.assertNotContains(profile, 'id="defaults-heading"')
         self.assertNotContains(profile, 'id="appearance-heading"')

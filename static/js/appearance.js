@@ -7,17 +7,21 @@
   var preference = null;
   var system = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   function valid(value) { return value === 'dark' || value === 'light'; }
+  function nextPreference() { return !preference ? 'light' : preference === 'light' ? 'dark' : 'system'; }
   try { var saved = window.localStorage.getItem(key); if (valid(saved)) preference = saved; } catch (_) { /* Storage may be blocked. */ }
   function apply() {
     var mode = valid(forced) ? forced : preference || (system && system.matches ? 'dark' : 'light');
     root.setAttribute('data-bs-theme', mode);
+    root.setAttribute('data-appearance-mode', valid(forced) ? forced : preference || 'system');
     document.querySelectorAll('[data-appearance-choice]').forEach(function (input) {
       input.checked = input.value === (preference || 'system');
     });
     document.querySelectorAll('[data-appearance-toggle]').forEach(function (button) {
-      button.setAttribute('aria-label', mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
-      button.setAttribute('title', mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
-      button.setAttribute('aria-pressed', String(mode === 'dark'));
+      var selected = preference || 'system';
+      var label = 'Theme: ' + selected.charAt(0).toUpperCase() + selected.slice(1)
+        + '. Switch to ' + nextPreference().charAt(0).toUpperCase() + nextPreference().slice(1) + '.';
+      button.setAttribute('aria-label', label);
+      button.setAttribute('title', label);
     });
   }
   apply();
@@ -40,8 +44,12 @@
     });
     document.querySelectorAll('[data-appearance-toggle]').forEach(function (button) {
       button.addEventListener('click', function () {
-        preference = root.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
-        try { window.localStorage.setItem(key, preference); } catch (_) { /* Toggle still works for this page. */ }
+        var next = nextPreference();
+        preference = valid(next) ? next : null;
+        try {
+          if (preference) window.localStorage.setItem(key, preference);
+          else window.localStorage.removeItem(key);
+        } catch (_) { /* Toggle still works for this page. */ }
         apply();
       });
     });
