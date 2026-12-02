@@ -191,6 +191,7 @@
   <small id="remarks-help" class="form-text text-muted">500-character limit. Paste a URL to include a clickable link.</small>
 </div>
 </div>
+<script src="{% static 'js/jquery.formset.js' %}"></script>
 <script>
 $(function () {
   $('#approach_form tbody tr').formset({prefix: 'approach_set', formCssClass: 'approach-formset'});

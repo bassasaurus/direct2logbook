@@ -138,9 +138,31 @@ def default_instrument_category(user):
     return Reminder.objects.filter(user=user, kind='ipc').order_by('-ipc_completed_date', '-pk').values_list('ipc_category', flat=True).first() or ''
 
 
-def instrument_recency_categories(user):
-    return [snapshot for category in (*INSTRUMENT_CATEGORIES, '')
-            if (snapshot := instrument_recency(user, category=category))['instrument_applicable']]
+def instrument_recency_categories(user, *, initial=None):
+    """Evaluate only categories with logged instrument time or a past IPC."""
+    from types import SimpleNamespace
+    from django.utils import timezone
+    from flights.models import Imported
+    from profile.models import Reminder
+    today = timezone.localdate()
+    recorded = Flight.objects.filter(user=user, date__lte=today).filter(
+        Q(instrument__gt=0) | Q(simulated_instrument__gt=0)).order_by().values_list(
+            'aircraft_type__aircraft_category', 'aircraft_type__aircraft_class').distinct()
+    categories = {instrument_category_for_aircraft(SimpleNamespace(
+        aircraft_category=category, aircraft_class=klass)) for category, klass in recorded}
+    categories.update(Reminder.objects.filter(user=user, kind=Reminder.Kind.IPC,
+        ipc_completed_date__lte=today).values_list('ipc_category', flat=True))
+    if '' not in categories and Imported.objects.filter(user=user).filter(
+            Q(instrument__gt=0) | Q(simulated_instrument__gt=0)).exists():
+        categories.add('')
+    snapshots = []
+    for category in (*INSTRUMENT_CATEGORIES, ''):
+        if category not in categories:
+            continue
+        snapshot = initial if initial is not None and initial['instrument_category'] == category else instrument_recency(user, category=category)
+        if snapshot['instrument_applicable']:
+            snapshots.append(snapshot)
+    return snapshots
 
 
 def instrument_recency(user, *, ipc=None, category=None):

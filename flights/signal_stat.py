@@ -2,8 +2,6 @@ from flights.queryset_helpers import is_user_deletion
 from flights.models import Flight, Aircraft, Stat, Imported
 from django.db.models.signals import pre_save, pre_delete, post_save, post_delete
 from django.dispatch import receiver
-from flights.queryset_helpers import avoid_none, zero_if_none
-from flights.rolling_stats import assign_rolling_values
 from flights.summary_batch import defer_flight_summary
 
 
@@ -25,7 +23,6 @@ def stat_update(sender, instance, dispatch_uid="stat_update", **kwargs):
         return
 
     all_sessions = Flight.objects.filter(user=instance.user).filter(aircraft_type=instance.aircraft_type)
-    flight = all_sessions.exclude(simulator=True)
     imported = Imported.objects.filter(user=instance.user).filter(aircraft_type=instance.aircraft_type)
     # Recalculate only after deletion, while preserving historical summaries if
     # dated flights disappear but Imported balances still exist.
@@ -34,35 +31,11 @@ def stat_update(sender, instance, dispatch_uid="stat_update", **kwargs):
         return
     stat, _ = Stat.objects.get_or_create(user=instance.user, aircraft_type=str(instance.aircraft_type))
 
-    stat.total_time = avoid_none(flight, 'duration') + avoid_none(imported, 'total_time')
-
-    stat.pilot_in_command = avoid_none(flight.filter(pilot_in_command=True), 'duration') + avoid_none(imported, 'pilot_in_command')
-
-    stat.second_in_command = avoid_none(flight.filter(second_in_command=True), 'duration') + avoid_none(imported, 'second_in_command')
-
-    stat.cross_country = avoid_none(flight.filter(cross_country=True), 'duration') + avoid_none(imported, 'cross_country')
-
-    stat.instructor = avoid_none(flight.filter(instructor=True), 'duration') + avoid_none(imported, 'instructor')
-
-    stat.dual = avoid_none(flight.filter(dual=True), 'duration') + avoid_none(imported, 'dual')
-
-    stat.solo = avoid_none(flight.filter(solo=True), 'duration') + avoid_none(imported, 'solo')
-
-    stat.instrument = avoid_none(flight, 'instrument') + avoid_none(imported, 'instrument')
-
-    stat.simulated_instrument = avoid_none(flight, 'simulated_instrument') + avoid_none(imported, 'simulated_instrument')
-
-    stat.simulator = avoid_none(all_sessions.filter(simulator=True), 'duration') + avoid_none(imported, 'simulator')
-
-    stat.night = avoid_none(flight, 'night') + avoid_none(imported, 'night')
-
-    stat.landings_day = avoid_none(flight, 'landings_day') + avoid_none(imported, 'landings_day')
-
-    stat.landings_night = avoid_none(flight, 'landings_night') + avoid_none(imported, 'landings_night')
-
+    from flights.summary_values import summary_values
+    for field, value in summary_values(all_sessions, imported).items():
+        setattr(stat, field, value)
     stat.landings_stat = stat.landings_day + stat.landings_night
 
-    assign_rolling_values(stat, flight, imported)
     stat.save()
 
 

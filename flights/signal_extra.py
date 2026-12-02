@@ -3,9 +3,7 @@ from flights.models import Flight, TailNumber, Aircraft, Imported, AircraftAttri
 from django.db.models.signals import post_save, post_delete
 from django.db import transaction
 from django.db.models import Q, Sum
-from django.core.exceptions import ObjectDoesNotExist
 from django.dispatch import receiver
-from flights.queryset_helpers import avoid_none
 from flights.summary_batch import defer_flight_summary
 
 
@@ -23,12 +21,12 @@ def weight_update(sender, instance, dispatch_uid="weight_update", **kwargs):
 
     flight = Flight.objects.filter(user=instance.user).exclude(simulator=True)
     imported = Imported.objects.filter(user=instance.user)
-    for label, field in (('Small', 'small'), ('Large', 'large'), ('Heavy', 'heavy'), ('Super', 'superr')):
-        dated = flight.filter(**{'aircraft_type__' + field: True})
-        historical = imported.filter(**{'aircraft_type__' + field: True})
-        if dated.exists() or historical.exists():
-            Weight.objects.update_or_create(user=instance.user, weight=label, defaults={
-                'total': avoid_none(dated, 'duration') + avoid_none(historical, 'total_time')})
+    from flights.summary_values import attribute_values
+    fields = {'Small': 'small', 'Large': 'large', 'Heavy': 'heavy', 'Super': 'superr'}
+    conditions = {label: Q(**{'aircraft_type__'+field: True}) for label, field in fields.items()}
+    for label, count, total in attribute_values(flight, imported, conditions):
+        if count:
+            Weight.objects.update_or_create(user=instance.user, weight=label, defaults={'total': total})
         else:
             Weight.objects.filter(user=instance.user, weight=label).delete()
 
@@ -99,11 +97,17 @@ def power_update(sender, instance, dispatch_uid="power_update", **kwargs):
     imported = Imported.objects.filter(user=instance.user).exclude(
         Q(aircraft_type__aircraft_category='GL') | Q(aircraft_type__aircraft_category='LTA', aircraft_type__aircraft_class='BALLOON'))
     values = {role: {} for role in ('PIC', 'SIC', 'Total')}
+    conditions = {(label, engine): Q(**{'aircraft_type__'+engine: True, role: True})
+                  for engine in ENGINE_FIELDS for label, role in (('PIC', 'pilot_in_command'), ('SIC', 'second_in_command'))}
+    dated = flight.aggregate(**{label+'_'+engine: Sum('duration', filter=condition)
+                               for (label, engine), condition in conditions.items()})
+    historical = imported.aggregate(**{label+'_'+engine: Sum(role, filter=Q(**{'aircraft_type__'+engine: True}))
+        for engine in ENGINE_FIELDS for label, role in (('PIC', 'pilot_in_command'), ('SIC', 'second_in_command'))})
     for engine in ENGINE_FIELDS:
-        for label, role in (('PIC', 'pilot_in_command'), ('SIC', 'second_in_command')):
-            values[label][engine] = avoid_none(flight.filter(**{'aircraft_type__' + engine: True, role: True}), 'duration') + avoid_none(
-                imported.filter(**{'aircraft_type__' + engine: True}), role)
-        values['Total'][engine] = values['PIC'][engine] + values['SIC'][engine]
+        for label in ('PIC', 'SIC'):
+            key = label+'_'+engine
+            values[label][engine] = round(dated[key] or 0, 1)+round(historical[key] or 0, 1)
+        values['Total'][engine] = values['PIC'][engine]+values['SIC'][engine]
     for role, defaults in values.items():
         Power.objects.update_or_create(user=instance.user, role=role, defaults=defaults)
 
@@ -125,73 +129,14 @@ def endorsement_update(sender, instance, dispatch_uid="endorsement_update", **kw
     flight = Flight.objects.filter(user=user).exclude(simulator=True)
     imported = Imported.objects.filter(user=user)
 
-    simple_query = Q(aircraft_type__simple=True)
-    compleks_query = Q(aircraft_type__compleks=True)
-    high_performance_query = Q(aircraft_type__high_performance=True)
-    tailwheel_query = Q(aircraft_type__tailwheel=True)
-    type_rating_query = Q(aircraft_type__requires_type=True)
-
-    if not flight.filter(simple_query) and not imported.filter(simple_query):
-        try:
-            simple = AircraftAttributeTotal.objects.get(user=user, attribute="Simple")
-            simple.delete()
-
-        except ObjectDoesNotExist:
-            pass
-
-    else:
-        simple = AircraftAttributeTotal.objects.get_or_create(user=user, attribute="Simple")[0]
-        simple.total = avoid_none(flight.filter(simple_query), 'duration') + avoid_none(imported.filter(simple_query), 'total_time')
-        simple.save()
-
-    if not flight.filter(compleks_query) and not imported.filter(compleks_query):
-        try:
-            compleks = AircraftAttributeTotal.objects.get(user=user, attribute="Complex")
-            compleks.delete()
-
-        except ObjectDoesNotExist:
-            pass
-
-    else:
-        compleks = AircraftAttributeTotal.objects.get_or_create(user=user, attribute="Complex")[0]
-        compleks.total = avoid_none(flight.filter(compleks_query), 'duration') + avoid_none(imported.filter(compleks_query), 'total_time')
-        compleks.save()
-
-    if not flight.filter(high_performance_query) and not imported.filter(high_performance_query):
-        try:
-            high_performance = AircraftAttributeTotal.objects.get(user=user, attribute="High Performance")
-            high_performance.delete()
-
-        except ObjectDoesNotExist:
-            pass
-
-    else:
-        high_performance = AircraftAttributeTotal.objects.get_or_create(user=user, attribute="High Performance")[0]
-        high_performance.total = avoid_none(flight.filter(high_performance_query), 'duration') + avoid_none(imported.filter(high_performance_query), 'total_time')
-        high_performance.save()
-
-    if not flight.filter(tailwheel_query) and not imported.filter(tailwheel_query):
-        try:
-            tailwheel = AircraftAttributeTotal.objects.get(user=user, attribute="Tailwheel")
-            tailwheel.delete()
-
-        except ObjectDoesNotExist:
-            pass
-
-    else:
-        tailwheel = AircraftAttributeTotal.objects.get_or_create(user=user, attribute="Tailwheel")[0]
-        tailwheel.total = avoid_none(flight.filter(tailwheel_query), 'duration') + avoid_none(imported.filter(tailwheel_query), 'total_time')
-        tailwheel.save()
-
-    if not flight.filter(type_rating_query) and not imported.filter(type_rating_query):
-        try:
-            type_rating = AircraftAttributeTotal.objects.get(user=user, attribute="Type Rating")
-            type_rating.delete()
-
-        except ObjectDoesNotExist:
-            pass
-
-    else:
-        type_rating = AircraftAttributeTotal.objects.get_or_create(user=user, attribute="Type Rating")[0]
-        type_rating.total = avoid_none(flight.filter(type_rating_query), 'duration') + avoid_none(imported.filter(type_rating_query), 'total_time')
-        type_rating.save()
+    from flights.summary_values import attribute_values
+    fields = {'Simple': 'simple', 'Complex': 'compleks', 'High Performance': 'high_performance',
+              'Tailwheel': 'tailwheel', 'Type Rating': 'requires_type'}
+    conditions = {label: Q(**{'aircraft_type__'+field: True}) for label, field in fields.items()}
+    for label, count, total in attribute_values(flight, imported, conditions):
+        if count:
+            row, _ = AircraftAttributeTotal.objects.get_or_create(user=user, attribute=label)
+            row.total = total
+            row.save()
+        else:
+            AircraftAttributeTotal.objects.filter(user=user, attribute=label).delete()

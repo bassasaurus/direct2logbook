@@ -44,7 +44,7 @@ class HomeView(LoginRequiredMixin, ProfileNotActiveMixin, TemplateView):  # Prof
         context['pdf_request'] = PDFRequest.objects.filter(user=user).first()
 
         context['recent'] = Flight.objects.filter(
-            user=user).order_by('-date', '-pk')[:8]
+            user=user).select_related('aircraft_type').order_by('-date', '-pk')[:8]
 
         # Check all aircraft in one query instead of two lookups per aircraft.
         aircraft_list = list(Aircraft.objects.filter(user=user).annotate(
@@ -54,52 +54,17 @@ class HomeView(LoginRequiredMixin, ProfileNotActiveMixin, TemplateView):  # Prof
         if aircraft_list:
             context['aircraft_needs_tailnumber'] = aircraft_list
 
-        # cat/class vfr day, night currency
-        try:
-            Total.objects.filter(user=user).get(total="ASEL")
-            context['asel_total'] = Total.objects.filter(
-                user=user).get(total="ASEL")
-        except ObjectDoesNotExist:
-            context['asel_total'] = 0
-
-        try:
-            Total.objects.filter(user=user).get(total="AMEL")
-            context['amel_total'] = Total.objects.filter(
-                user=user).get(total="AMEL")
-        except ObjectDoesNotExist:
-            context['amel_total'] = 0
-
-        try:
-            Total.objects.filter(user=user).get(total="ASES")
-            context['ases_total'] = Total.objects.filter(
-                user=user).get(total="ASES")
-        except ObjectDoesNotExist:
-            context['ases_total'] = 0
-
-        try:
-            Total.objects.filter(user=user).get(total="AMES")
-            context['ames_total'] = Total.objects.filter(
-                user=user).get(total="AMES")
-        except ObjectDoesNotExist:
-            context['ames_total'] = 0
-
-        try:
-            Total.objects.filter(user=user).get(total="HELO")
-            context['helo_total'] = Total.objects.filter(
-                user=user).get(total="HELO")
-        except ObjectDoesNotExist:
-            context['helo_total'] = 0
-
-        try:
-            Total.objects.filter(user=user).get(total="GYRO")
-            context['gyro_total'] = Total.objects.filter(
-                user=user).get(total="GYRO")
-        except ObjectDoesNotExist:
-            context['gyro_total'] = 0
+        # One request-owned snapshot supplies legacy currency contexts and the
+        # Totals table. Never cache personal summaries across accounts/requests.
+        all_totals = list(Total.objects.filter(user=user))
+        totals_by_category = {row.total: row for row in all_totals}
+        for category in ('ASEL', 'AMEL', 'ASES', 'AMES', 'HELO', 'GYRO'):
+            context[category.lower()+'_total'] = totals_by_category.get(category, 0)
 
         # Share the same instrument counts with the mobile API.
-        context.update(instrument_recency(user))
-        context['instrument_categories'] = instrument_recency_categories(user)
+        instrument_snapshot = instrument_recency(user)
+        context.update(instrument_snapshot)
+        context['instrument_categories'] = instrument_recency_categories(user, initial=instrument_snapshot)
 
         from .pilot_time import pilot_time_report, report_context
         pilot_time = pilot_time_report(user)
@@ -160,7 +125,7 @@ class HomeView(LoginRequiredMixin, ProfileNotActiveMixin, TemplateView):  # Prof
 
         context['flights'] = Flight.objects.filter(user=user)
         from .pilot_time import SUMMARY_LABELS
-        context['totals'] = list(Total.objects.filter(user=user).filter(Q(total_time__gt=0) | Q(simulator__gt=0)))
+        context['totals'] = [row for row in all_totals if (row.total_time or 0) > 0 or (row.simulator or 0) > 0]
         for total in context['totals']:
             total.display_name = SUMMARY_LABELS.get(total.total, total.total)
             total.launch_counts = next((row for row in pilot_time['launches'] if row['code'] == total.total == 'GL'), None)

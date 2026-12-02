@@ -4,6 +4,7 @@
   if (!dataNode) return;
   var data = JSON.parse(dataNode.textContent);
   var layers = Object.create(null);
+  var geometries = Object.create(null);
   var routeLabels = Object.create(null);
   var labelLegs = Object.create(null);
   var activeLabels = null;
@@ -88,6 +89,11 @@
   }
 
   function showLabels(id) {
+    if (id && labelLegs[id] && !routeLabels[id]) {
+      routeLabels[id] = L.layerGroup(labelLegs[id].map(function (leg) {
+        return legLabel(leg.line, leg.start, leg.end);
+      }));
+    }
     var labels = routeLabels[id] || null;
     if (labels === activeLabels) return;
     if (activeLabels) mymap.removeLayer(activeLabels);
@@ -95,33 +101,48 @@
     activeLabels = labels;
   }
 
+  function geodesicSteps(start, end) {
+    // Mercator exaggerates polar curvature; retain the original detail for
+    // high-latitude or very wide arcs rather than simplifying those paths.
+    var longitudeSpan = Math.abs((end[1] - start[1] + 540) % 360 - 180);
+    if (Math.max(Math.abs(start[0]), Math.abs(end[0])) >= 55 || longitudeSpan >= 120) return 200;
+    var distance = L.latLng(start).distanceTo(end);
+    if (distance >= 5000000 || Math.abs(end[1] - start[1]) > 180) return 200;
+    var zoom = typeof mymap.getZoom === 'function' ? mymap.getZoom() : 4;
+    var segment = 150000 / Math.pow(2, Math.max(0, zoom - 4) / 2);
+    return Math.max(8, Math.min(200, Math.ceil(distance / segment)));
+  }
+
   routeIds.forEach(function (id) {
     var points = data.routes[id];
     if (!points.length) return;
-    var options = {color: '#496b8a', weight: 1.5, opacity: .85, interactive: false};
-    var layer;
-    if (points.length >= 2) {
-      options.steps = 200;
-      options.interactive = !singleRoute;
-      var legs = [];
-      var labels = [];
-      labelLegs[id] = [];
-      for (var i = 1; i < points.length; i += 1) {
-        var line = L.geodesic([[points[i - 1], points[i]]], options);
-        legs.push(line);
-        labelLegs[id].push({line: line, start: points[i - 1], end: points[i]});
-        labels.push(legLabel(line, points[i - 1], points[i]));
+    var key = JSON.stringify(points), geometry = geometries[key];
+    if (!geometry) {
+      var options = {color: '#496b8a', weight: 1.5, opacity: .85, interactive: false};
+      geometry = {ids: [], legs: []};
+      if (points.length >= 2) {
+        options.interactive = !singleRoute;
+        var legs = [];
+        for (var i = 1; i < points.length; i += 1) {
+          var start = points[i - 1], end = points[i];
+          var line = L.geodesic([[start, end]], Object.assign({}, options, {steps: geodesicSteps(start, end)}));
+          legs.push(line);
+          geometry.legs.push({line: line, start: start, end: end});
+        }
+        geometry.layer = L.featureGroup(legs);
+        geometry.layer.on('mouseover', function () { mapHover = geometry.ids[geometry.ids.length - 1]; updateHighlight(); });
+        geometry.layer.on('mouseout', function () { mapHover = null; updateHighlight(); });
+      } else {
+        options.radius = localFlightRadiusMeters;
+        geometry.layer = L.circle(points[0], options);
       }
-      layer = L.featureGroup(legs);
-      routeLabels[id] = L.layerGroup(labels);
-      layer.on('mouseover', function () { mapHover = id; updateHighlight(); });
-      layer.on('mouseout', function () { mapHover = null; updateHighlight(); });
-    } else {
-      options.radius = localFlightRadiusMeters;
-      layer = L.circle(points[0], options);
+      geometry.layer.addTo(mymap);
+      geometries[key] = geometry;
+      bounds.extend(geometry.layer.getBounds());
     }
-    layers[id] = layer.addTo(mymap);
-    bounds.extend(layer.getBounds());
+    geometry.ids.push(id);
+    labelLegs[id] = geometry.legs;
+    layers[id] = geometry.layer;
   });
   if (singleRoute) showLabels(routeIds[0]);
   if (bounds.isValid()) {
@@ -136,9 +157,11 @@
       ? (data.groups || {})[active.slice(6)] || [] : (Object.prototype.hasOwnProperty.call(data.routes, active) ? [active] : []);
     updateMileage(selectedIds.length ? selectedIds : mapHover ? [mapHover] : null);
     if (!selectedIds.some(function (id) { return !!layers[id]; })) active = null;
-    Object.keys(layers).forEach(function (id) {
-      var selected = selectedIds.indexOf(id) !== -1;
-      layers[id].setStyle({
+    var selectedSet = new Set(selectedIds);
+    Object.keys(geometries).forEach(function (key) {
+      var geometry = geometries[key];
+      var selected = geometry.ids.some(function (id) { return selectedSet.has(id); });
+      geometry.layer.setStyle({
         color: selected ? '#007bff' : '#496b8a',
         weight: selected ? 4 : 1.5,
         opacity: active && !selected ? .2 : (selected ? 1 : .85)
@@ -166,14 +189,30 @@
     setupDistanceUnits(document.getElementById('distance-unit-form'), function () {
       if (activeLabels) mymap.removeLayer(activeLabels);
       activeLabels = null;
-      Object.keys(labelLegs).forEach(function (id) {
-        routeLabels[id] = L.layerGroup(labelLegs[id].map(function (leg) {
-          return legLabel(leg.line, leg.start, leg.end);
-        }));
-      });
+      routeLabels = Object.create(null);
       if (singleRoute) showLabels(routeIds[0]);
       updateHighlight();
     });
   }
+  if (typeof mymap.on === 'function') mymap.on('zoomend', function () {
+    var changed = false;
+    Object.keys(geometries).forEach(function (key) {
+      geometries[key].legs.forEach(function (leg) {
+        var steps = geodesicSteps(leg.start, leg.end);
+        if (steps !== leg.line.options.steps) {
+          leg.line.options.steps = steps;
+          leg.line.setLatLngs([[leg.start, leg.end]]);
+          changed = true;
+        }
+      });
+    });
+    if (changed) {
+      if (activeLabels) mymap.removeLayer(activeLabels);
+      activeLabels = null;
+      routeLabels = Object.create(null);
+      if (singleRoute) showLabels(routeIds[0]);
+      else updateHighlight();
+    }
+  });
   updateMileage(null);
 }());
