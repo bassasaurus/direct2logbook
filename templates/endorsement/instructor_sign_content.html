@@ -13,6 +13,7 @@
 <h4>Invitation Needs Review</h4><p>The linked flight or endorsement details are no longer available. Ask the pilot to send a new invitation.</p>
 {% else %}
 <h4>{{ endorsement_title }}</h4>
+<hr class="endorsement-title-separator mt-2 mb-3">
 <p class="small text-muted">{{ endorsement_designator }}</p>
 <p class="endorsement-body">{{ body|training_body:document.kind }}</p>
 <p>{{ document.instructor_name }}{% if document.instructor_certificate %} · Certificate / Authorization {{ document.instructor_certificate }}{% endif %}{% if show_signer_date and document.instructor_end_date %}<br>{{ document.instructor_date_type }} {{ document.instructor_end_date|display_date }}{% endif %}</p>

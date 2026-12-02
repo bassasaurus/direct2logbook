@@ -558,9 +558,7 @@ def endorsement_status(request):
 @never_cache
 @require_http_methods(['GET', 'POST'])
 def instructor_test_result(request, pk):
-    from django.db import transaction
     from .instructor_records import InstructorTestResultForm, tracks_test_result
-    from .models import InstructorTestResult, InstructorTestResultEvent
     endorsement = get_object_or_404(Endorsement, pk=pk, user=request.user, issuing_instructor=True)
     if not tracks_test_result(endorsement):
         raise Http404('This endorsement does not track a test result.')
@@ -568,17 +566,8 @@ def instructor_test_result(request, pk):
     form = InstructorTestResultForm(request.POST or None, record=endorsement, initial={
         'outcome': current.outcome if current else 'pending', 'test_date': current.test_date if current else None, 'first_attempt': current.first_attempt if current else False})
     if request.method == 'POST' and form.is_valid():
-        with transaction.atomic():
-            # Serialize metadata updates; the signed endorsement is never changed.
-            Endorsement.objects.select_for_update().get(pk=endorsement.pk, user=request.user)
-            row, created = InstructorTestResult.objects.get_or_create(endorsement=endorsement,
-                defaults=form.cleaned_data)
-            if created or (row.outcome, row.test_date, row.first_attempt) != (form.cleaned_data['outcome'], form.cleaned_data['test_date'], form.cleaned_data['first_attempt']):
-                if not created:
-                    row.outcome = form.cleaned_data['outcome']; row.test_date = form.cleaned_data['test_date']
-                    row.first_attempt = form.cleaned_data['first_attempt']
-                    row.save(update_fields=['outcome', 'test_date', 'first_attempt', 'updated_at'])
-                InstructorTestResultEvent.objects.create(record=row, outcome=row.outcome, test_date=row.test_date, first_attempt=row.first_attempt)
+        from .instructor_records import save_test_result
+        save_test_result(endorsement,form.cleaned_data)
         if request.headers.get('Accept') == 'application/json':
             from .instructor_records import retention_until, test_result_summary, gold_seal_progress
             from logbook.date_formats import display_date

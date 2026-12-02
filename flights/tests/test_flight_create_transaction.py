@@ -53,6 +53,24 @@ class FlightCreateTransactionTests(TransactionTestCase):
         flight = Flight.objects.get(user=self.user)
         self.assertRedirects(response, reverse('endorsement_create', args=[flight.pk]), fetch_redirect_response=False)
         self.assertEqual(flight.approach_set.count(), 2)
+        self.assertTrue(flight.dual)
+
+    def test_dual_save_cannot_bypass_lesson_entry(self):
+        payload = self.payload()
+        payload.update(dual=True, after_save="detail")
+        response = self.client.post(self.url, payload)
+        flight = Flight.objects.get(user=self.user)
+        self.assertRedirects(response, reverse("endorsement_create", args=[flight.pk]), fetch_redirect_response=False)
+        self.assertTrue(flight.lesson_required)
+
+    def test_lesson_action_applies_dual_role_exclusivity_before_validation(self):
+        payload = self.payload()
+        payload.update(after_save="lesson", solo=True, instructor=True, second_in_command=True)
+        response = self.client.post(self.url, payload)
+        self.assertEqual(response.status_code, 302)
+        flight = Flight.objects.get(user=self.user)
+        self.assertTrue(flight.dual)
+        self.assertFalse(flight.solo or flight.instructor or flight.second_in_command)
 
     def test_enter_lesson_details_does_not_save_invalid_flight(self):
         payload = self.payload()
@@ -99,3 +117,19 @@ class FlightCreateTransactionTests(TransactionTestCase):
 
     def test_holding_failure_rolls_back_all_records_and_totals(self):
         self.assert_failed_save_rolls_back(HoldingFormSet, expected_holds=1)
+
+    def test_updated_dual_flight_returns_to_required_lesson_entry(self):
+        created = self.client.post(self.url, self.payload())
+        self.assertEqual(created.status_code, 302)
+        flight = Flight.objects.get(user=self.user)
+        payload = self.payload()
+        payload.update(dual=True)
+        payload['approach_set-INITIAL_FORMS'] = '2'
+        for index, approach in enumerate(flight.approach_set.order_by('pk')):
+            payload[f'approach_set-{index}-id'] = str(approach.pk)
+        payload['holding_set-INITIAL_FORMS'] = '1'
+        payload['holding_set-0-id'] = str(flight.holding_set.get().pk)
+        response = self.client.post(reverse('flight_update', args=[flight.pk]), payload)
+        self.assertRedirects(response, reverse('endorsement_create', args=[flight.pk]), fetch_redirect_response=False)
+        flight.refresh_from_db()
+        self.assertTrue(flight.dual)

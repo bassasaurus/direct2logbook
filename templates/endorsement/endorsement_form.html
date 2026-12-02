@@ -3,6 +3,7 @@
 {% block card_content %}
 <div class="row g-4">{% if not flight %}<aside class="col-12 col-lg-4 col-xl-3">{% include 'endorsement/endorsement_catalog_nav.html' %}</aside>{% endif %}<div class="{% if flight %}col-12{% else %}col-12 col-lg-8 col-xl-9{% endif %}">
 <h4 id="endorsement-title" tabindex="-1">{{ endorsement_title }}</h4>
+<hr class="endorsement-title-separator mt-2 mb-3">
 {% if flight %}<p class="small text-muted">Flight {{ flight.logbook_number }} · {{ flight.date }} · {{ flight.aircraft_type }} · {{ flight.route }}</p>{% endif %}
 <form method="post" data-unsaved-changes data-endorsement data-catalog-preview="{% url 'endorsement_preview' %}" data-origin-flight="{{ flight.pk|default:'' }}">
 {% csrf_token %}{{ form.non_field_errors }}

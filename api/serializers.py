@@ -124,6 +124,16 @@ class FlightApproachWriteSerializer(serializers.ModelSerializer):
 
 
 class FlightSerializer(FriendlyValidationSerializer):
+    lesson_required = serializers.BooleanField(read_only=True)
+    has_signed_lesson = serializers.BooleanField(read_only=True)
+    lesson_signature_pending = serializers.SerializerMethodField()
+
+    def get_lesson_signature_pending(self, obj):
+        if hasattr(obj, 'lesson_signature_pending'):
+            return obj.lesson_signature_pending
+        from flights.lesson_state import pending_lesson_invitations
+        return pending_lesson_invitations(obj.user_id, obj.pk).exists()
+
     distance_nm = serializers.FloatField(read_only=True, allow_null=True)
     validate_airports = serializers.BooleanField(write_only=True, required=False, default=False)
     route_airport_choices = serializers.JSONField(required=False)
@@ -131,7 +141,7 @@ class FlightSerializer(FriendlyValidationSerializer):
 
     class Meta:
         model = Flight
-        fields = ['id', 'logbook_number', 'user', 'date', 'aircraft_type', 'registration', 'route', 'duration', 'landings_day', 'landings_night',
+        fields = ['id', 'logbook_number', 'has_signed_lesson', 'lesson_signature_pending', 'lesson_required', 'user', 'date', 'aircraft_type', 'registration', 'route', 'duration', 'landings_day', 'landings_night',
                     'night', 'instrument', 'cross_country', 'second_in_command', 'pilot_in_command', 'simulated_instrument', 
                     'instructor', 'simulator', 'device_type', 'device_id', 'atd_type', 'instrument_credit_eligible', 'launch_method', 'dual', 'remarks', 'solo', 'hold', 'app_markers', 'app_polylines','approaches', 'holding', 'revision', 'route_airport_choices', 'validate_airports', 'distance_nm',
                     'night_landings_full_stop', 'night_full_stop_count', 'intercepting_tracking', 'training_program', 'operating_rule', 'legacy_operating_rules']

@@ -55,6 +55,12 @@ def send_invitation(user, form, build_url, *, signing_method='email'):
                 raise ValidationError('Hourly invitation limit reached (five per account). Try again after an earlier invitation is one hour old.')
             if recent.filter(created_at__gt=now-timedelta(seconds=60)).exists():
                 raise ValidationError('Wait one minute before sending another invitation.')
+        if form.cleaned_data.get('kind') == 'LES':
+            from flights.lesson_state import apply_lesson_dual
+            if form.selected_flight:
+                from flights.models import Flight
+                form.selected_flight = Flight.objects.select_for_update().get(pk=form.selected_flight.pk, user=user)
+                apply_lesson_dual(form.selected_flight)
         # Never send a signature, a preaccepted consent, or a reusable password.
         data = {name: value.isoformat() if hasattr(value, 'isoformat') else str(value) if name == 'submission_id' else value
                 for name, value in form.cleaned_data.items()

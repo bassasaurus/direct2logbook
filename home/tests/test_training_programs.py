@@ -31,7 +31,15 @@ class TrainingProgramTests(TestCase):
                 values.update(device_id='', legacy_device_metadata=True)
         else:
             values.update(device_type='', device_id='')
-        return Flight.objects.bulk_create([Flight(**values)])[0]
+        # Read-side tests must still exercise historical future-dated records.
+        # Create a valid record first; new writes correctly reject future dates.
+        requested_date = values['date']
+        values['date'] = min(requested_date, date.today())
+        flight = Flight.objects.bulk_create([Flight(**values)])[0]
+        if requested_date != values['date']:
+            Flight.objects.filter(pk=flight.pk).update(date=requested_date)
+            flight.date = requested_date
+        return flight
 
     def test_totals_match_records_exclude_other_users_future_and_aircraft(self):
         self.session('2.5', '121')

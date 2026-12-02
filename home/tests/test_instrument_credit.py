@@ -23,7 +23,15 @@ class InstrumentDeviceCreditTests(TestCase):
                       device_type='ATD' if kind in ('BATD','AATD') else kind,
                       atd_type=kind if kind in ('BATD','AATD') else '')
         values.update(kwargs)
-        return Flight.objects.bulk_create([Flight(**values)])[0]
+        # Read-side tests must still exercise historical future-dated records.
+        # Create a valid record first; new writes correctly reject future dates.
+        requested_date = values['date']
+        values['date'] = min(requested_date, date.today())
+        flight = Flight.objects.bulk_create([Flight(**values)])[0]
+        if requested_date != values['date']:
+            Flight.objects.filter(pk=flight.pk).update(date=requested_date)
+            flight.date = requested_date
+        return flight
 
     def test_device_limits_and_combined_cap_do_not_double_count(self):
         self.session('BATD', 15)

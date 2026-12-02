@@ -128,3 +128,18 @@ def gold_seal_progress(user, today=None):
     return {'total':total, 'passed':passed, 'passed_percent':format(percentage, 'f').rstrip('0').rstrip('.') if percentage is not None else None,
         'remaining':max(0, 10-total), 'performance_met':total >= 10 and passed * 5 >= total * 4,
         'start':start, 'end':today}
+
+
+def save_test_result(endorsement, cleaned_data):
+    """Shared web/native metadata update; never modify the signed document."""
+    from django.db import transaction
+    from .models import InstructorTestResult, InstructorTestResultEvent
+    with transaction.atomic():
+        Endorsement.objects.select_for_update().get(pk=endorsement.pk,user=endorsement.user_id)
+        row,created = InstructorTestResult.objects.get_or_create(endorsement=endorsement,defaults=cleaned_data)
+        if created or (row.outcome,row.test_date,row.first_attempt) != (cleaned_data['outcome'],cleaned_data['test_date'],cleaned_data['first_attempt']):
+            if not created:
+                row.outcome=cleaned_data['outcome']; row.test_date=cleaned_data['test_date']; row.first_attempt=cleaned_data['first_attempt']
+                row.save(update_fields=['outcome','test_date','first_attempt','updated_at'])
+            InstructorTestResultEvent.objects.create(record=row,outcome=row.outcome,test_date=row.test_date,first_attempt=row.first_attempt)
+    return row

@@ -18,7 +18,11 @@ def snapshot(item):
     payload = item.signed_data
     invalidation = getattr(item, 'invalidation', None)
     from endorsement.rendering import render_signature
-    return {'id': item.pk, 'submission_id': str(item.submission_id), 'flight_index': item.flight_index,
+    from endorsement.solo_rescission import status
+    record_status=status(item,payload)
+    return {'status':record_status,'can_open':record_status != 'expired','can_download_pdf':record_status != 'expired',
+            'status_label':{'signed':'Signed','expired':'Expired','rescinded':'Rescinded','invalidated':'Invalid','previous':'Previous Version'}[record_status],
+            'id': item.pk, 'submission_id': str(item.submission_id), 'flight_index': item.flight_index,
             'flight_reference': payload.get('flight_reference'), 'flight_id': item.flight_id, 'kind': item.kind, 'kind_label':item.get_kind_display(), 'completed_date': item.completed_date.isoformat(),
             'supersedes_id': item.supersedes_id, 'replaced_by_id': Endorsement.objects.filter(supersedes=item).values_list('pk', flat=True).first(),
             'invalidation': {'reason':invalidation.reason, 'source':invalidation.source, 'created_at':invalidation.created_at, 'actor_id':invalidation.actor_id} if invalidation else None,
@@ -73,19 +77,9 @@ class MobileTrainingEndorsementsView(MobileEndorsementsView):
     """Account-owned endorsements; a linked flight is optional."""
     def get(self, request):
         from django.core.paginator import Paginator
-        items = Endorsement.objects.filter(user=request.user).exclude(kind='LES').prefetch_related('deliveries').order_by('-completed_date', '-pk')
+        items = Endorsement.objects.filter(user=request.user,issuing_instructor=False).exclude(kind='LES').prefetch_related('deliveries').order_by('-completed_date', '-pk')
         page = Paginator(items, 50).get_page(request.GET.get('page'))
-        from endorsement.models import EndorsementInvitation
-        from endorsement.encryption import decrypt_payload
-        from endorsement.catalog import CATALOG,short_label
-        from django.utils import timezone
-        pending = EndorsementInvitation.objects.filter(user=request.user,consumed_at__isnull=True,revoked_at__isnull=True,expires_at__gt=timezone.now()).order_by('-created_at')
-        invitations = []
-        for row in pending:
-            kind=decrypt_payload(row.encrypted_data,request.user.pk)['invitation']['kind']
-            if kind == 'LES':
-                continue
-            invitations.append({'id':row.pk, 'kind':kind, 'kind_label':short_label(kind), 'status':'awaiting_instructor', 'expires_at':row.expires_at})
+        invitations = pending_endorsements(request.user,issuing=False)
         return Response({'endorsements': [snapshot(item) for item in page], 'invitations':invitations,
                          'page': page.number, 'pages': page.paginator.num_pages})
 
@@ -95,6 +89,9 @@ class MobileEndorsementPDFView(APIView):
     permission_classes = [IsAuthenticated]
     def get(self, request, pk):
         item = get_object_or_404(Endorsement, pk=pk, user=request.user)
+        from endorsement.solo_rescission import status
+        if status(item,item.signed_data)=='expired':
+            return Response({'detail':'This endorsement has expired. PDF viewing and sharing are unavailable.'},status=403)
         response = HttpResponse(endorsement_pdf(item), content_type='application/pdf')
         response['Content-Disposition'] = content_disposition_header(True, endorsement_pdf_filename(item))
         return response
@@ -160,3 +157,27 @@ class MobileEndorsementInvitationResendView(APIView):
         except Exception:
             return Response({'detail':'Email could not be sent. Try again.'},status=503)
         return Response({'status':'awaiting_instructor','invitation_id':row.pk,'expires_at':row.expires_at})
+
+
+def pending_endorsements(user, *, issuing):
+    """Django owns availability, correction state and invitation actions."""
+    from endorsement.models import EndorsementInvitation
+    from endorsement.encryption import decrypt_payload
+    from endorsement.catalog import short_label
+    from django.utils import timezone
+    from .mobile_lessons import correction
+    rows = EndorsementInvitation.objects.filter(user=user,issuing_instructor=issuing,
+        consumed_at__isnull=True,endorsement__isnull=True).select_related('correction_request').order_by('-created_at')
+    result = []
+    for row in rows:
+        changes = correction(row)
+        if row.revoked_at and not changes: continue
+        draft = decrypt_payload(row.encrypted_data,user.pk)['invitation']
+        if draft['kind']=='LES': continue
+        result.append({'id':row.pk,'kind':draft['kind'],'kind_label':short_label(draft['kind']),
+            'pilot_name':draft['pilot_name'],'status':'Correction Requested' if changes else
+                'Expired' if row.expires_at<=timezone.now() else 'Awaiting Instructor Signature',
+            'correction_reason':changes.reason if changes else '', 'can_edit':not row.flight_id,
+            'can_resend':not row.revoked_at and not row.account_signing,
+            'can_sign_here':not row.revoked_at and row.account_signing and row.expires_at>timezone.now()})
+    return result

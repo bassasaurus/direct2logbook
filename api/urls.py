@@ -1,6 +1,11 @@
 from api.device_sessions import DeviceSessionUpgradeView, DeviceLogoutView
+from api.mobile_endorsement_forms import MobileEndorsementFormView
+from api.mobile_instructor import MobileInstructorView, MobileInstructorResultView, MobileInstructorSigningView
 from api.instructor_settings import InstructorSettingsView
+from api.mobile_lessons import MobileFlightLessonsView, MobileLessonFormView, MobileTrainingLessonsView, MobileLessonRecordView
+from api.certificate_settings import PilotCertificateSettingsView
 from api.flight_defaults import FlightDefaultsView
+from api.flight_lesson_state import FlightLessonStatusView
 from api.mobile_reminders import MobileRegulatoryPreferencesView
 from api.mobile_reminders import (
     MobileMedicalPreferencesView, MobileMedicalWarningDismissView, MobileReminderDismissView, MobileRemindersView,
@@ -24,6 +29,16 @@ from api.mobile_sync import MobileSessionView, MobileFlightSyncView
 from .mobile_endorsements import MobileEndorsementInvitationResendView, MobileEndorsementCatalogView, MobileEndorsementInvitationView, MobileTrainingEndorsementsView, MobileEndorsementsView, MobileEndorsementPDFView, MobileEndorsementRetryView
 
 urlpatterns = [
+    path('mobile/instructor/', MobileInstructorView.as_view(), name='mobile_instructor'),
+    path('mobile/instructor/invitations/<int:pk>/sign/', MobileInstructorSigningView.as_view(), name='mobile_instructor_sign'),
+    path('mobile/instructor/<int:pk>/result/', MobileInstructorResultView.as_view(), name='mobile_instructor_result'),
+    path('mobile/endorsements/form/', MobileEndorsementFormView.as_view(), name='mobile_endorsement_form'),
+    path('mobile/lessons/', MobileTrainingLessonsView.as_view(), name='mobile_training_lessons'),
+    path('mobile/lessons/<int:pk>/', MobileLessonRecordView.as_view(), name='mobile_lesson_record'),
+    path('mobile/flights/<int:flight_id>/lessons/', MobileFlightLessonsView.as_view(), name='mobile_flight_lessons'),
+    path('mobile/flights/<int:flight_id>/lesson-form/', MobileLessonFormView.as_view(), name='mobile_lesson_form'),
+    path('mobile/certificate-settings/', PilotCertificateSettingsView.as_view(), name='mobile_certificate_settings'),
+    path('mobile/flights/lesson-status/', FlightLessonStatusView.as_view(), name='mobile_flight_lesson_status'),
     path('mobile/device-session/', DeviceSessionUpgradeView.as_view(), name='mobile_device_session'),
     path('mobile/logout/', DeviceLogoutView.as_view(), name='mobile_logout'),
     path('mobile/instructor-settings/', InstructorSettingsView.as_view(), name='mobile_instructor_settings'),
