@@ -4,9 +4,10 @@
     <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar-collapse" aria-controls="navbar-collapse" aria-expanded="false" aria-label="Toggle navigation">
       <span class="navbar-toggler-icon"></span>
     </button>
-    <button type="button" class="nav-link" data-appearance-toggle aria-label="Switch to dark mode" aria-pressed="false">
+    <button type="button" class="nav-link" data-appearance-toggle aria-label="Change Theme">
       <span class="ion-ios-moon-outline appearance-moon" aria-hidden="true"></span>
       <span class="ion-ios-sunny-outline appearance-sun" aria-hidden="true"></span>
+      <span class="appearance-system" aria-hidden="true"></span>
     </button>
   </div>
   {% if user.is_authenticated %}
@@ -28,9 +29,10 @@
         <li class="nav-item"><a class="nav-link" href="{% url 'account_signup' %}">Sign Up</a></li>
       {% endif %}
       <li class="nav-item d-none d-lg-flex">
-        <button type="button" class="nav-link" data-appearance-toggle aria-label="Switch to dark mode" aria-pressed="false">
+        <button type="button" class="nav-link" data-appearance-toggle aria-label="Change Theme">
           <span class="ion-ios-moon-outline appearance-moon" aria-hidden="true"></span>
           <span class="ion-ios-sunny-outline appearance-sun" aria-hidden="true"></span>
+          <span class="appearance-system" aria-hidden="true"></span>
         </button>
       </li>
       <li class="nav-item">

@@ -24,9 +24,9 @@ class RollingStatisticsTests(TestCase):
         self.tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N123A')
         self.as_of = date(2025, 1, 1)
         self.stat = Stat.objects.create(user=self.user, aircraft_type='C172', total_time=100,
-                                       pilot_in_command=75, last_30=99, ytd=99)
+                                       pilot_in_command=75, last_30=99, ytd=99, rolling_as_of=None)
         self.total = Total.objects.get(user=self.user, total='All')
-        Total.objects.filter(pk=self.total.pk).update(total_time=100, pilot_in_command=75, last_30=99, ytd=99)
+        Total.objects.filter(pk=self.total.pk).update(total_time=100, pilot_in_command=75, last_30=99, ytd=99, rolling_as_of=None)
 
     def flight(self, day, duration='2.5', user=None, aircraft=None, **kwargs):
         aircraft, tail = owned_aircraft_and_tail(user or self.user, aircraft or self.aircraft, self.tail)

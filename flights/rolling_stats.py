@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Max, Q, Sum
+from django.db.models.functions import Trim, Upper
 from django.utils import timezone
 
 from flights.models import Flight, Imported, Stat, Total
@@ -53,13 +54,16 @@ def assign_rolling_values(summary, flights, imported, as_of=None):
         setattr(summary, field, value)
 
 
-def refresh_rolling_stats(as_of=None, user_id=None, dry_run=False):
+def refresh_rolling_stats(as_of=None, user_id=None, dry_run=False, *, stale_only=False):
     as_of = as_of or timezone.localdate()
     stats = Stat.objects.all()
     totals = Total.objects.all()
     if user_id is not None:
         stats = stats.filter(user_id=user_id)
         totals = totals.filter(user_id=user_id)
+    if stale_only:
+        stats = stats.filter(Q(rolling_as_of__lt=as_of) | Q(rolling_as_of__isnull=True))
+        totals = totals.filter(Q(rolling_as_of__lt=as_of) | Q(rolling_as_of__isnull=True))
     counts = {'stats': 0, 'totals': 0, 'skipped_total_ids': []}
     users = stats.order_by().values_list('user_id', flat=True).union(
         totals.order_by().values_list('user_id', flat=True))
@@ -89,6 +93,25 @@ def refresh_rolling_stats(as_of=None, user_id=None, dry_run=False):
                         Imported.objects.filter(user_id=owner_id).filter(scope), as_of,
                     )
                     if not dry_run:
-                        model.objects.filter(pk=summary.pk).update(**values)
+                        model.objects.filter(pk=summary.pk).update(**values, rolling_as_of=as_of)
                     counts[label] += 1
     return counts
+
+
+def supported_totals(queryset):
+    # Preserve unsupported historical rows without repeatedly attempting them.
+    return queryset.annotate(_rolling_category=Upper(Trim('total'))).filter(
+        _rolling_category__in=[category.upper() for category in CATEGORY_FILTERS])
+
+
+def ensure_current_rolling_stats(user, as_of=None):
+    """Catch up only this owner's stale derived windows when daily cron is late."""
+    as_of = as_of or timezone.localdate()
+    stale = Q(rolling_as_of__lt=as_of) | Q(rolling_as_of__isnull=True)
+    stats = Stat.objects.filter(user=user).filter(stale).order_by().values_list('pk')
+    totals = supported_totals(Total.objects.filter(user=user)).filter(stale).order_by().values_list('pk')
+    if not stats.union(totals).exists():
+        return {'stats': 0, 'totals': 0, 'skipped_total_ids': []}
+    # The worker and requests lock the same user before rereading stale rows.
+    # A second request waits, then sees the first transaction's completed stamp.
+    return refresh_rolling_stats(as_of, user_id=user.pk, stale_only=True)

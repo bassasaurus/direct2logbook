@@ -1,0 +1,13 @@
+.map-share-control { display: flex; flex-direction: column; background: var(--bs-body-bg, #fff); }
+.map-share-control button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 8px; border: 0; background: transparent; color: var(--bs-body-color, #212529); cursor: pointer; }
+.map-share-control button:hover, .map-share-control button:focus-visible { background: var(--bs-secondary-bg, #eee); }
+.map-share-icon { display: block; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--map-share-icon) center / contain no-repeat; mask: var(--map-share-icon) center / contain no-repeat; }
+.map-share-icon--facebook { --map-share-icon: url('../vendor/bootstrap-icons/facebook.svg'); }
+.map-share-icon--instagram { --map-share-icon: url('../vendor/bootstrap-icons/instagram.svg'); }
+.map-share-icon--x { --map-share-icon: url('../vendor/bootstrap-icons/twitter-x.svg'); }
+.map-share-dialog { width: 96%; max-width: 1500px; margin-left: auto; margin-right: auto; }
+.map-share-dialog .modal-content { max-height: calc(100dvh - 2rem); }
+.map-share-dialog .modal-body { overflow: auto; }
+.map-share-preview { display: block; max-width: 100%; max-height: calc(100dvh - 285px); width: auto; height: auto; margin: auto; border-radius: .25rem; }
+.map-export-map { width: 1600px; height: 1200px; position: fixed; left: -20000px; top: 0; background: #fff; color: #212529; }
+.map-share-actions { display: flex; flex-wrap: wrap; gap: .5rem; }

@@ -8,7 +8,8 @@ from signature_pad import SignaturePadWidget
 class StrokeSignatureWidget(SignaturePadWidget):
     class Media:
         extend = False
-        js = (static('js/signature_strokes.js') + '?v=responsive-4',)
+        js = ('https://cdn.jsdelivr.net/npm/signature_pad@5.0.4/dist/signature_pad.umd.min.js',
+              static('js/signature_strokes.js') + '?v=responsive-4')
         css = {'all': ('signature_pad/css/signature_pad_widget.css',)}
 
 

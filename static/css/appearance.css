@@ -3,11 +3,19 @@
 [data-bs-theme="light"] .table-striped tbody > tr:nth-of-type(odd) > :first-child { background-color: #f2f2f2 !important; }
 [data-appearance-toggle] { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 [data-appearance-toggle] span { font-size: 30px; line-height: 1; }
-.appearance-sun { display: none; }
-[data-bs-theme="dark"] .appearance-sun { display: inline-block; }
-[data-bs-theme="dark"] .appearance-moon { display: none; }
+.appearance-sun, .appearance-moon, .appearance-system { display: none; }
+.appearance-system {
+  width: 20px;
+  height: 20px;
+  background-color: currentColor;
+  -webkit-mask: url('../vendor/bootstrap-icons/circle-half.svg') center / contain no-repeat;
+  mask: url('../vendor/bootstrap-icons/circle-half.svg') center / contain no-repeat;
+}
+[data-appearance-mode="light"] .appearance-sun,
+[data-appearance-mode="dark"] .appearance-moon,
+[data-appearance-mode="system"] .appearance-system { display: inline-block; }
 /* Keep the existing Spacial layout and use Bootstrap's color-mode hooks. */
-.navbar [data-appearance-toggle] { background: transparent; border: 0; font: inherit; cursor: pointer; }
+.navbar button.nav-link[data-appearance-toggle] { width: 44px; height: 44px; padding: 0; flex-shrink: 0; box-sizing: border-box; background: transparent; border: 0; font: inherit; cursor: pointer; }
 .navbar [data-appearance-toggle]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media screen {
   html[data-bs-theme="dark"] {
@@ -28,7 +36,7 @@
   html[data-bs-theme="dark"] :is(.text-dark,.text-black) { color: var(--bs-body-color) !important; }
   html[data-bs-theme="dark"] .text-muted { color: var(--bs-secondary-color) !important; }
   html[data-bs-theme="dark"] .btn-link { color: var(--bs-link-color); }
-  html[data-bs-theme="dark"] :is(.card,.modal-content,.dropdown-menu,.list-group-item,.page-link) { background-color: #191f29; color: var(--bs-body-color); border-color: var(--bs-border-color); }
+  html[data-bs-theme="dark"] :is(.card,.modal-content,.dropdown-menu,.list-group-item,.page-link,.route-years) { background-color: #191f29; color: var(--bs-body-color); border-color: var(--bs-border-color); }
   html[data-bs-theme="dark"] :is(.card-header,.card-footer,.modal-header,.modal-footer) { background-color: #202936; color: inherit; border-color: var(--bs-border-color); }
   html[data-bs-theme="dark"] :is(.bg-white,.bg-light) { background-color: #191f29 !important; }
   html[data-bs-theme="dark"] :is(.form-control,.form-select,.input-group-text,.select2-container--default .select2-selection--single,.select2-dropdown,.select2-search__field) { background-color: #191f29; color: var(--bs-body-color); border-color: var(--bs-border-color); }

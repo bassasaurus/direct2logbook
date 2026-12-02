@@ -247,12 +247,14 @@ class FlightSerializer(FriendlyValidationSerializer):
         return data
 
     def get_approaches(self, obj):
-        approach_queryset = Approach.objects.filter(flight_object=obj.pk)
+        from api.revisions import flight_related_records
+        approach_queryset = flight_related_records(obj, 'approaches')
         return ApproachSerializer(approach_queryset, many=True).data
 
 
     def get_holding(self, obj):
-        approach_queryset = Holding.objects.filter(flight_object=obj.pk)
+        from api.revisions import flight_related_records
+        approach_queryset = flight_related_records(obj, 'holding')
         return HoldingSerializer(approach_queryset, many=True).data
 
 

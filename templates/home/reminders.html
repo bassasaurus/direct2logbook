@@ -50,6 +50,7 @@
     {% endfor %}
   </div>
 </div>
+{% include 'blocks/jquery_ui.html' %}
 <script>
   const reminderKind = document.getElementById('id_kind');
   reminderKind.insertAdjacentElement('afterend', document.getElementById('reminder-kind-description'));

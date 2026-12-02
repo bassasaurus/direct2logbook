@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User, Group
 from django.db import transaction
+from django.db.models import Prefetch
 from django.db.models.functions import Lower
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -10,7 +11,7 @@ from rest_framework import viewsets
 from rest_framework import permissions
 from rest_framework.response import Response
 from api.serializers import UserSerializer, GroupSerializer, FlightSerializer, AircraftSerializer, TailNumberSerializer
-from flights.models import Flight, Aircraft, TailNumber
+from flights.models import Flight, Aircraft, TailNumber, Approach, Holding
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action, permission_classes, api_view, authentication_classes
 from rest_framework.authentication import TokenAuthentication
@@ -73,7 +74,13 @@ class FlightViewSet(OwnedRecordsViewSet):
 
         user = self.request.user
         from flights.lesson_state import with_lesson_state
-        return with_lesson_state(Flight.objects.filter(user=user))
+        queryset = with_lesson_state(Flight.objects.filter(user=user))
+        if getattr(self, 'action', None) in ('list', 'retrieve'):
+            queryset = queryset.select_related('aircraft_type', 'registration').prefetch_related(
+                Prefetch('approach_set', queryset=Approach.objects.order_by('pk'), to_attr='_api_approaches'),
+                Prefetch('holding_set', queryset=Holding.objects.order_by('pk'), to_attr='_api_holding'),
+            )
+        return queryset
 
 
 class ProtectedReferenceViewSet(OwnedRecordsViewSet):

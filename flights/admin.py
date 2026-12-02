@@ -188,12 +188,14 @@ class MapDataAdmin(admin.ModelAdmin):
                           for kind, codes in sorted(obj.identifiers.items())) or '—'
 
 class TotalAdmin(admin.ModelAdmin):
+    readonly_fields = ('rolling_as_of',)
     list_display = ('user', 'pk', 'total', 'total_time', 'pilot_in_command', 'second_in_command', 'cross_country', 'instructor', 'dual', 'solo', 'instrument', 'night', 'simulated_instrument', 'simulator', 'landings_day', 'landings_night', 'landings_total')
     empty_value_display = ''
 
     list_filter = ('user',)
 
 class StatAdmin(admin.ModelAdmin):
+    readonly_fields = ('rolling_as_of',)
     list_display = ('user', 'pk', 'aircraft_type', 'total_time')
     empty_value_display = ''
 

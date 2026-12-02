@@ -37,6 +37,8 @@ class MobileStatsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        from flights.rolling_stats import ensure_current_rolling_stats
+        ensure_current_rolling_stats(request.user)
         from home.training_programs import training_program_totals
         from home.instrument_credit import instrument_airplane_device_credit
         from home.pilot_time import pilot_time_report

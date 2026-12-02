@@ -11,6 +11,11 @@ function render(routes, groups, mileage, unit = 'nm') {
   let ready = false;
   let unitChanged;
   let viewChanges = 0;
+  let zoom = 4;
+  let forcedZoom;
+  let labelsCreated = 0;
+  const mapHandlers = {};
+  const fitted = [];
   const paths = [];
   const visibleLabels = new Set();
   const links = Object.keys(routes).map(function (id) {
@@ -46,6 +51,7 @@ function render(routes, groups, mileage, unit = 'nm') {
       },
       on: function () { return this; },
       getLatLngs: () => points,
+      setLatLngs: function (value) { this.points = value; this.refinements = (this.refinements || 0) + 1; },
       setStyle: function (style) { Object.assign(this.options, style); },
       bringToFront: function () {}
     };
@@ -56,11 +62,14 @@ function render(routes, groups, mileage, unit = 'nm') {
       divideBy: divisor => point(x / divisor, y / divisor)};
   }
   const map = {
+    getZoom: () => zoom,
+    on: (name, handler) => { mapHandlers[name] = handler; },
     project: ([lat, lng]) => point(lng, -lat),
     unproject: ({x, y}) => [-y, x],
     removeLayer: group => visibleLabels.delete(group),
-    fitBounds: function () { ready = true; viewChanges++; },
-    setView: function () { ready = true; viewChanges++; }
+    fitBounds: function (_bounds, options) { fitted.push(options); ready = true; viewChanges++; },
+    setView: function () { ready = true; viewChanges++; },
+    setZoom: function (value) { forcedZoom = zoom = value; viewChanges++; }
   };
   vm.runInNewContext(script, {
     document: {
@@ -81,12 +90,25 @@ function render(routes, groups, mileage, unit = 'nm') {
         distanceTo: ([endLat, endLng]) => Math.hypot(endLat - lat, endLng - lng) * 1852
       }),
       divIcon: options => options,
-      marker: (center, options) => ({center, options})
+      marker: (center, options) => { labelsCreated++; return {center, options}; }
     }
   });
-  return {paths, links, ready, visibleLabels, mileageValue, mileageExcluded,
+  return {paths, links, ready, visibleLabels, mileageValue, mileageExcluded, fitted,
+    get zoom() { return forcedZoom; },
+    get labelsCreated() { return labelsCreated; },
+    zoomTo(value) { zoom = value; mapHandlers.zoomend(); },
     changeUnits(value) { unit = value; unitChanged(); }, get viewChanges() { return viewChanges; }};
 }
+
+test('overview auto-fit uses tighter margins without forcing a zoom; individual flights retain close views', () => {
+  const overview = render({'10': [[10, 20]], '11': [[30, 40]]}, {});
+  assert.equal(overview.fitted.at(-1).maxZoom, 18);
+  assert.equal(overview.zoom, undefined);
+  assert.equal(overview.fitted.at(-1).paddingTopLeft[1], 24);
+  assert.equal(overview.fitted.at(-1).paddingBottomRight[0], 20);
+  const detail = render({'10': [[10, 20]]});
+  assert.equal(detail.fitted.at(-1).maxZoom, 18);
+});
 
 test('mileage overlay follows flight/group hover and focus, restores totals, and formats thousands', function () {
   const result = render({'10': [[10, 20]], '11': [[30, 40]], '12': []}, {'2025': ['10', '11'], '2024': ['12']}, {
@@ -201,4 +223,37 @@ test('changing units updates totals and leg labels without resetting map positio
   assert.equal(result.mileageValue.textContent, '100.0 NM');
   assert.match([...result.visibleLabels][0].markers[0].options.icon.html, /100 NM/);
   assert.equal(result.viewChanges, initialViewChanges);
+});
+
+
+test('1000 repeated routes share geometry while every flight keeps its own selection and mileage', () => {
+  const routes = {}, distances = {};
+  for (let id = 1; id <= 1000; id++) { routes[id] = [[0, 0], [0, 100]]; distances[id] = id; }
+  const result = render(routes, {}, {total_nm: 500500, unavailable: 0, distances});
+  assert.equal(result.paths.length, 1);
+  assert.equal(result.labelsCreated, 0, 'overview must not build hidden distance markers');
+  result.links[0].handlers.focus();
+  assert.equal(result.paths[0].options.weight, 4, 'shared geometry remains selected despite other owners');
+  assert.equal(result.mileageValue.textContent, '1.0 NM');
+  assert.equal(result.labelsCreated, 1);
+  result.links[0].handlers.blur();
+  result.links[999].handlers.focus();
+  assert.equal(result.mileageValue.textContent, '1,000.0 NM');
+  assert.equal(result.links[999].selected, true);
+  assert.equal(result.links[0].selected, false);
+  assert.equal(result.paths[0].options.weight, 4);
+});
+
+test('zooming refines unique geodesics and rebuilds visible distance labels only when necessary', () => {
+  const result = render({'1': [[0, 0], [0, 100]]});
+  const leg = result.paths[0].points[0];
+  assert.equal(leg.options.steps, 8);
+  assert.equal(result.labelsCreated, 1);
+  result.zoomTo(14);
+  assert.ok(leg.options.steps > 8 && leg.options.steps <= 200);
+  assert.equal(leg.refinements, 1);
+  assert.equal(result.labelsCreated, 2);
+  result.zoomTo(14);
+  assert.equal(leg.refinements, 1);
+  assert.equal(result.labelsCreated, 2);
 });
