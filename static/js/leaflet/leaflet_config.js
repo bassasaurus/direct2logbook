@@ -19,9 +19,9 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 }).addTo(mymap);
 
-// Keep year navigation visible while centering the map below the fixed navbar.
+// Keep year navigation visible below the fixed navbar without scrolling the page.
 (function () {
-  function positionMap() {
+  function prepareYearNavigation() {
     var navbar = document.querySelector('.navbar.fixed-top');
     var years = document.querySelector('[data-route-years]');
     function navbarBottom() {
@@ -40,8 +40,8 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     // Date navigation must not reposition the document after it is painted.
     // Route bounds are fitted independently inside the fixed-height map.
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', positionMap, {once: true});
-  else positionMap();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', prepareYearNavigation, {once: true});
+  else prepareYearNavigation();
 }());
 
 // reload on back button

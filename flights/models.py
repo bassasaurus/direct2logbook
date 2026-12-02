@@ -117,6 +117,8 @@ class Stat(models.Model):
     ytd = models.DecimalField(
         decimal_places=1, max_digits=6, null=True, blank=True, verbose_name='YDT')
 
+    rolling_as_of = models.DateField(null=True, blank=True, editable=False, verbose_name='Rolling Totals As Of')
+
     class Meta:
         constraints = [models.UniqueConstraint(fields=['user', 'aircraft_type'], name='stat_user_aircraft_unique')]
         ordering = ['user', '-last_flown']
@@ -172,6 +174,8 @@ class Total(models.Model):
         decimal_places=1, max_digits=6, null=True, blank=True, verbose_name='24')
     ytd = models.DecimalField(
         decimal_places=1, max_digits=6, null=True, blank=True, verbose_name='YDT')
+
+    rolling_as_of = models.DateField(null=True, blank=True, editable=False, verbose_name='Rolling Totals As Of')
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['user', 'total'], name='total_user_category_unique')]

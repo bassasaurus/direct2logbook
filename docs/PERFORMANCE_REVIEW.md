@@ -172,3 +172,27 @@ listeners created for this verification were removed. The separate UI branch
 also edits maps/templates; reconcile those changes and rerun map-sharing/layout
 checks when preparing the combined release. Production concurrency, real-device
 memory/FPS, and complete browser load performance remain unmeasured.
+
+### December 2 release additions
+
+Home and mobile stats downloads now check whether the signed-in owner's stored
+rolling summaries are current. Nullable, read-only `rolling_as_of` dates on Stat
+and Total record the day each row was successfully calculated. Missing or older
+stamps trigger recalculation only of that user's stale rolling windows, YTD and
+Last Flown. Lifetime totals and source flights are unchanged. Already-current
+rows cost one combined existence query on Home (42 queries in the earlier
+one-aircraft warmed fixture). Passenger and instrument currency still use live
+queries.
+
+The daily command skips current rows, supports `--force` for an explicit repair,
+and retains reporting for unsupported historical categories. Worker/request
+races use the same owner lock and recheck row freshness inside the transaction;
+failed transactions do not leave success stamps, and an older worker cannot
+replace a newer day's results. The freshness date is visible read-only in Admin.
+Migration 0102 adds two nullable columns; existing mobile response fields and
+schema version remain unchanged.
+
+The combined UI release also keeps the wrapping years navigation below the
+navbar, removes automatic document scrolling on map date navigation, and allows
+regional maps to auto-fit without the old 4.5 zoom cap. Map framing and image
+preview were checked on localhost, including a 390-pixel viewport.

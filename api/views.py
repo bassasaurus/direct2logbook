@@ -75,7 +75,7 @@ class FlightViewSet(OwnedRecordsViewSet):
         user = self.request.user
         from flights.lesson_state import with_lesson_state
         queryset = with_lesson_state(Flight.objects.filter(user=user))
-        if self.action in ('list', 'retrieve'):
+        if getattr(self, 'action', None) in ('list', 'retrieve'):
             queryset = queryset.select_related('aircraft_type', 'registration').prefetch_related(
                 Prefetch('approach_set', queryset=Approach.objects.order_by('pk'), to_attr='_api_approaches'),
                 Prefetch('holding_set', queryset=Holding.objects.order_by('pk'), to_attr='_api_holding'),

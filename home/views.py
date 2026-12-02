@@ -35,6 +35,8 @@ class HomeView(LoginRequiredMixin, ProfileNotActiveMixin, TemplateView):  # Prof
 
     def get_context_data(self, **kwargs):
         user = self.request.user
+        from flights.rolling_stats import ensure_current_rolling_stats
+        ensure_current_rolling_stats(user)
         context = super(HomeView, self).get_context_data(**kwargs)
 
         context['reminders'] = reminder_rows(user, include_saved=True, respect_dismissal=True, include_all_milestones=True)

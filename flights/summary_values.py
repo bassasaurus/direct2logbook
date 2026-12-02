@@ -40,6 +40,7 @@ def summary_values(sessions, imported, as_of=None):
     result.update({field: values[field] or Decimal('0.0') for field in windows})
     dates = [row['last_flown'] for row in (values, historical) if row['last_flown'] is not None]
     result['last_flown'] = max(dates) if dates else None
+    result['rolling_as_of'] = as_of
     return result
 
 

@@ -9,11 +9,12 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument('--dry-run', action='store_true', help='Calculate without saving summary fields.')
+        parser.add_argument('--force', action='store_true', help='Recalculate even rows already current for today.')
         parser.add_argument('--user-id', type=int, help='Refresh only this user (otherwise all users).')
 
     def handle(self, *args, **options):
         as_of = timezone.localdate()
-        counts = refresh_rolling_stats(as_of, user_id=options['user_id'], dry_run=options['dry_run'])
+        counts = refresh_rolling_stats(as_of, user_id=options['user_id'], dry_run=options['dry_run'], stale_only=not options['force'])
         if counts['skipped_total_ids']:
             ids = ', '.join(str(pk) for pk in counts['skipped_total_ids'][:30])
             self.stderr.write(self.style.WARNING(
