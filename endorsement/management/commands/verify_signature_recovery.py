@@ -11,7 +11,7 @@ from endorsement.endorsement_pdf import endorsement_pdf
 
 
 class Command(BaseCommand):
-    help = 'Read-only verification of backed-up keys against stored signatures, hashes and PDF exports. Never prints keys or signature contents.'
+    help = 'Read-only verification of backed-up keys against private profile fields, signatures, hashes and PDF exports. Never prints keys or private contents.'
 
     def add_arguments(self, parser):
         parser.add_argument('--key-file', required=True, help='Private restored key file (all historical keys, newest first).')
@@ -25,7 +25,14 @@ class Command(BaseCommand):
             with override_settings(SIGNATURE_ENCRYPTION_KEYS=[], SIGNATURE_ENCRYPTION_KEY_FILE=str(path)):
                 cipher()
                 count = 0
-                for item in Profile.objects.exclude(encrypted_signature='').iterator():
+                profiles = 0
+                # Loading every profile authenticates its encrypted fields too.
+                # A certificate/medical-only profile may require a historical key
+                # even when it has no reusable signature or signed endorsements.
+                for item in Profile.objects.iterator():
+                    profiles += 1
+                    if not item.encrypted_signature:
+                        continue
                     decrypt_payload(item.encrypted_signature, item.user_id)
                     if not item.rendered_signature:
                         raise ValueError('Signature rendering failed.')
@@ -41,4 +48,4 @@ class Command(BaseCommand):
         except Exception:
             # Exception details could contain secrets, user data, or key paths.
             raise CommandError('Recovery verification failed. Check the restored database and complete historical key set; no records were changed.') from None
-        self.stdout.write(f'Verified {count} encrypted signatures and {endorsements} endorsements (integrity and PDF exports). No records changed.')
+        self.stdout.write(f'Verified {count} encrypted signatures and {endorsements} endorsements (integrity and PDF exports); private fields checked on {profiles} profiles. No records changed.')
