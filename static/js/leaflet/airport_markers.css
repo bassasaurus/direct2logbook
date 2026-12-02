@@ -139,3 +139,8 @@
 }
 
 .mileage-units [data-distance-unit-status] { flex-basis: 100%; font-size: .75rem; color: var(--bs-danger-text-emphasis, #b02a37); }
+
+.airport-details { overflow-wrap: anywhere; }
+.airport-details-popup .leaflet-popup-tip-container[hidden] { display: none; }
+.leaflet-bar a.route-map-center { display: flex; align-items: center; justify-content: center; }
+.route-map-center svg { width: 18px; height: 18px; }
