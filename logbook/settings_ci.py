@@ -34,6 +34,15 @@ for _name, _value in _defaults.items():
 
 from .settings import *  # noqa: E402,F403
 
+# Synthetic user/password and signing-code fixtures need behavior checks, not
+# production hashing cost. Keep production algorithms available for compatibility
+# tests; logbook.settings and live accounts retain their normal hash policy.
+from django.conf import global_settings as _django_defaults
+PASSWORD_HASHERS = [
+    'django.contrib.auth.hashers.MD5PasswordHasher',
+    *_django_defaults.PASSWORD_HASHERS,
+]
+
 EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
 CELERY_BROKER_URL = 'memory://'
 CELERY_TASK_ALWAYS_EAGER = False

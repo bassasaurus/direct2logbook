@@ -22,13 +22,18 @@ files, and renamed files without a GitHub API changed-file pagination limit.
 The diff head must be the commit actually checked out (the PR merge commit in
 Actions); missing/invalid commit context fails the check instead of guessing.
 
-- Python changes run the affected app's tests and explicit related regressions.
-  Common flight view/form entry points have narrower CRUD/validation scopes so
-  UI work does not select unrelated model-migration audit tests.
-  For example, signing changes also exercise mobile signature/profile integration;
-  flight changes include currency, sync, and CSV field/airport regressions.
+- Reviewed Python entry points select explicit regression modules. Admin changes
+  exercise registration, permissions, account deletion and signed-lesson locking;
+  support access includes ownership and signing restrictions. Signing and invitation
+  services retain catalog, security, races, retry and mobile integration checks.
+  Common Home/Profile/flight view and form entry points select their rendering,
+  validation, ownership and integration checks. Files without a reviewed mapping
+  still run their whole app and related regressions.
 - Changed test modules run directly. Deleted test modules are not invoked.
-- Template changes select relevant rendering/form tests. Shared templates,
+- Certificate Progress templates select airplane/category progress tests; the
+  endorsement form selects catalog/form, ground-training and instructor rendering
+  tests. Unreviewed endorsement templates still run the whole endorsement app.
+  Other template changes select relevant rendering/form tests. Shared templates,
   styles, and JavaScript select a cross-page UI smoke set. The complete JavaScript
   suite remains cheap enough to run on every PR.
 - Models/migrations, dependencies, and unfamiliar code receive a broader cross-app
@@ -41,7 +46,9 @@ Actions); missing/invalid commit context fails the check instead of guessing.
 The job logs selected labels and reasons and puts the Python test scope in the
 Actions summary. Overlapping app/module labels are deduplicated. Update the maps
 in `deploy/ci_checks.py` when adding apps, integrations, or renaming mapped tests;
-a missing mapped test fails explicitly. An empty targeted selection is rejected
+a missing mapped test fails explicitly. Reviewed mappings are complete scopes and
+do not automatically add the generic whole-app related checks. Model/migration
+and unknown-code fallbacks remain conservative. An empty targeted selection is rejected
 so Django cannot interpret it as a request to run the whole suite.
 
 To inspect a selection locally without running tests (use full commit SHAs and
@@ -56,6 +63,33 @@ can first appear after merge; production remains blocked until master CI passes.
 New pushes to a PR cancel its obsolete in-progress check. Master runs are not
 cancelled in progress. The required check name stays **Django and JavaScript**;
 no branch-protection change or additional Actions permissions are needed.
+
+### Slow-test timings and progress
+
+Both PR and full-master runs pass `--durations 25 --timing` to Django. The test
+log lists the 25 slowest tests (including setup/teardown) plus database setup,
+teardown and total run time. Use these measurements before removing coverage or
+changing parallelism; a slow test is not automatically an unnecessary test.
+The Actions summary identifies the selected scope and notes where timing output appears.
+
+CI exposes configuration checks, the selected Django test run, and
+migration/static/JavaScript checks as separate steps. The required job name
+remains **Django and JavaScript**. No production checks, deployment CI reuse,
+full-master coverage or branch protections are weakened.
+
+### CI fixture performance
+
+`logbook.settings_ci` uses Django's fast MD5 hasher for synthetic user/password
+and signing-code fixtures. Production `logbook.settings` keeps its normal
+password policy. Production hash algorithms remain available as fallbacks in CI;
+a focused regression verifies that production-format passwords still validate
+and incorrect passwords fail. No password validators, access controls, encryption
+or signature-integrity checks are disabled. The complete master suite is retained.
+
+Use the timing report to measure the resulting master-run improvement. A focused
+before/after benchmark does not establish the full-suite speedup. Parallel execution
+remains a separate change: temporary media paths and subprocess/encryption state
+need isolation before enabling workers.
 
 ### Master: one full suite before deployment
 

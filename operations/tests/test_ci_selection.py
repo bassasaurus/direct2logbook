@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 from django.test import SimpleTestCase
 
 from deploy.ci_checks import (
-    APPS, BASELINE, DEPLOY_CHECKS, ROOT, TEMPLATE_CHECKS,
+    APPS, BASELINE, DEPLOY_CHECKS, FOCUSED_CHECKS, ROOT, SLOW_TEST_COUNT, TEMPLATE_CHECKS,
     changed_paths, compact_labels, main, run_tests, select_tests, test_plan,
 )
 
@@ -18,6 +18,69 @@ class CISelectionTests(SimpleTestCase):
         labels = select_tests(['profile/models.py'])['labels']
         for label in ('api.tests.test_mobile_signature','endorsement.tests','pdf_output.tests.test_pdf_rendering_security'):
             self.assertIn(label,labels)
+
+    def test_reviewed_admin_and_support_changes_do_not_select_whole_apps(self):
+        for path in ('accounts/admin.py', 'flights/admin.py', 'accounts/support_access.py'):
+            with self.subTest(path=path):
+                labels = set(select_tests([path])['labels'])
+                self.assertFalse(labels & APPS)
+                self.assertIn('accounts.tests.test_support_access', labels)
+        labels = select_tests(['flights/admin.py'])['labels']
+        self.assertIn('operations.tests.test_admin_registry', labels)
+        self.assertIn('accounts.tests.test_user_deletion', labels)
+        self.assertIn('endorsement.test_lesson_custody', labels)
+
+    def test_reviewed_signing_scopes_keep_security_and_retry_integrations(self):
+        labels = set(select_tests(['endorsement/endorsements.py'])['labels'])
+        self.assertFalse(labels & APPS)
+        for required in ('endorsement.test_signing_security', 'endorsement.test_signing_races',
+                         'endorsement.test_catalog_save', 'api.tests.test_mobile_signature',
+                         'accounts.tests.test_support_access'):
+            self.assertIn(required, labels)
+        labels = select_tests(['endorsement/invitations.py'])['labels']
+        self.assertIn('endorsement.test_resend', labels)
+        self.assertIn('api.tests.test_mobile_endorsement_retries', labels)
+        self.assertIn('api.tests.test_mobile_lessons', labels)
+
+    def test_reviewed_templates_are_focused_but_unknown_templates_stay_conservative(self):
+        for filename in ('certificate_requirements.html', 'certificate_category_requirements.html'):
+            with self.subTest(filename=filename):
+                labels = set(select_tests(['templates/endorsement/' + filename])['labels'])
+                self.assertFalse(labels & APPS)
+                self.assertIn('endorsement.test_certificate_progress', labels)
+                self.assertIn('endorsement.test_certificate_categories', labels)
+                self.assertNotIn('endorsement.test_signing_races', labels)
+        labels = select_tests(['templates/endorsement/endorsement_form.html'])['labels']
+        self.assertNotIn('endorsement', labels)
+        self.assertIn('endorsement.test_catalog_save', labels)
+        self.assertIn('endorsement', select_tests(['templates/endorsement/unreviewed.html'])['labels'])
+
+    def test_reviewed_view_scopes_keep_context_and_account_integration_checks(self):
+        labels = set(select_tests(['home/views.py', 'profile/views.py', 'accounts/urls.py'])['labels'])
+        self.assertFalse(labels & APPS)
+        for required in ('home.tests.test_dashboard_performance', 'home.tests.test_expanded_currency_misc',
+                         'api.tests.test_mobile_recency', 'profile.tests.test_billing_views',
+                         'api.tests.test_mobile_profile', 'flights.tests.test_form_ownership',
+                         'flights.tests.test_flights_CRUD', 'accounts.tests.test_urls',
+                         'accounts.tests.test_logout_security'):
+            self.assertIn(required, labels)
+
+    def test_support_release_replay_keeps_model_checks_without_six_whole_apps(self):
+        paths = ['accounts/models.py', 'accounts/migrations/0003_supportaccesssession.py',
+                 'logbook/settings.py', 'requirements.txt', 'templates/base.html',
+                 'accounts/tests/test_support_access.py', *FOCUSED_CHECKS]
+        labels = set(select_tests(paths)['labels'])
+        self.assertEqual(labels & APPS, {'accounts', 'logbook'})
+        self.assertIn('api.tests.test_mobile_sync', labels)
+        self.assertIn('csv_app.tests.test_atomic_import', labels)
+        self.assertIn('flights.tests.test_database_constraints', labels)
+
+    def test_every_reviewed_scope_has_existing_tests_and_a_selection_reason(self):
+        for path, expected in FOCUSED_CHECKS.items():
+            with self.subTest(path=path):
+                plan = select_tests([path])
+                self.assertTrue(expected <= set(plan['labels']))
+                self.assertEqual(plan['reasons'][path], 'reviewed file-specific regressions')
 
     def test_documentation_and_empty_diffs_have_explicit_nonempty_baseline(self):
         for paths in ([], ['docs/CI_CD.md'], ['README.md', '.gitignore']):
@@ -119,10 +182,13 @@ class CISelectionTests(SimpleTestCase):
         self.assertEqual(command[1:3], ['manage.py', 'test'])
         self.assertTrue(BASELINE <= set(command))
         self.assertEqual(command[-1], '--noinput')
+        self.assertIn('--timing', command)
+        self.assertEqual(command[command.index('--durations') + 1], str(SLOW_TEST_COUNT))
         runner.assert_called_once_with(command, cwd=ROOT, check=True)
         runner.reset_mock()
         run_tests(test_plan('push'), runner)
-        self.assertEqual(runner.call_args.args[0][1:], ['manage.py', 'test', '--noinput'])
+        self.assertEqual(runner.call_args.args[0][1:],
+                         ['manage.py', 'test', '--durations', str(SLOW_TEST_COUNT), '--timing', '--noinput'])
 
     def test_cli_reports_scope_and_only_plans_when_requested(self):
         plan = select_tests(['docs/CI_CD.md'])
@@ -133,6 +199,7 @@ class CISelectionTests(SimpleTestCase):
                 self.assertEqual(main(['--event', 'pull_request', '--plan-only']), 0)
             run.assert_not_called()
             self.assertIn('Python tests: targeted', summary.read_text())
+            self.assertIn('25 slowest tests', summary.read_text())
 
     def test_paths_cannot_escape_checkout(self):
         for path in ('/private/test.py', '../test.py', 'flights/../../test.py'):
