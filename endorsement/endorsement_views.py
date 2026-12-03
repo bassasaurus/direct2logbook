@@ -31,7 +31,8 @@ def endorsement_list(request):
                 'flight_reference':item.flight_number or signed.get('flight_reference') or item.flight_index})
         return rows
     rows = records(page)
-    cfi_page = Paginator(owned.filter(issuing_instructor=True).exclude(kind__in=('LES', 'GND')), 50).get_page(request.GET.get('cfi_page'))
+    from .instructor_records import retained_instructor_records
+    cfi_page = Paginator(retained_instructor_records(owned), 50).get_page(request.GET.get('cfi_page'))
     cfi_records = records(cfi_page)
     from .instructor_records import InstructorTestResultForm, retention_until, tracks_test_result, test_result_summary, gold_seal_progress
     for row in cfi_records:

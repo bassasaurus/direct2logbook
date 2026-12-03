@@ -1,5 +1,5 @@
 """Account-owned issuing-instructor records, separate from a pilot's endorsements."""
-from datetime import date
+from datetime import date, datetime, time, timezone as datetime_timezone
 from .models import Endorsement
 
 
@@ -20,6 +20,24 @@ def retention_until(record):
         return day.replace(year=day.year + 3)
     except ValueError:
         return date(day.year + 3, 2, 28)
+
+
+def retained_instructor_records(queryset=None, *, today=None):
+    """36-month Instructor Records window; signed documents are never removed."""
+    from django.db.models import Q
+    from django.utils import timezone
+    today = today or timezone.localdate()
+    # retention_until() keeps the entire anniversary date, including Feb 28
+    # for a Feb 29 signing. On a leap-day query, Feb 28 three years earlier
+    # has already completed its retention date, so the cutoff is March 1.
+    try:
+        cutoff = today.replace(year=today.year - 3)
+    except ValueError:
+        cutoff = date(today.year - 3, 3, 1)
+    cutoff = datetime.combine(cutoff, time.min, tzinfo=datetime_timezone.utc)
+    queryset = Endorsement.objects.all() if queryset is None else queryset
+    return queryset.filter(issuing_instructor=True).exclude(kind__in=('LES', 'GND')).filter(
+        Q(created_at__gte=cutoff) | Q(test_result__updated_at__gte=cutoff))
 
 
 def tracks_test_result(record):
