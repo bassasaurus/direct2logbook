@@ -332,3 +332,20 @@ HTTPS health check and read-only smoke tests are unchanged. The server still
 rejects deployment if master advances after the workflow was dispatched.
 
 API reference: https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-workflow
+
+## Full-suite parallel execution
+
+Master and reusable CI still discover every Django test, with no app or tag
+exclusions. The workflow requests four Django processes, each with an isolated
+PostgreSQL test database. Django distributes test classes among them; migration
+audits and concurrent import tests remain enabled. Targeted PR runs stay serial. PRs modifying the CI workflow, test runner, CI
+settings or CI dependency file run the full suite too, so runner changes are
+validated before becoming the master gate.
+`requirements-ci.txt` includes the exact production pins plus `tblib==3.2.2` so
+worker failures retain readable tracebacks. Production installs still use
+`requirements.txt` and do not install this CI-only helper.
+
+For a serial diagnostic run, omit `--full-suite-processes` (defaults to one).
+The allowed range is one through four. Slow-test and database/total timing
+reports remain enabled. The deployment gate still requires a successful complete
+master run for the exact deployed SHA.

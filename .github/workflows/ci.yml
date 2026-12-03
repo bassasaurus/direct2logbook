@@ -53,11 +53,10 @@ jobs:
           python -m venv "$RUNNER_TEMP/ci-tools"
           "$RUNNER_TEMP/ci-tools/bin/python" -m pip install 'uv==0.13.6'
           python -m venv .venv
-          "$RUNNER_TEMP/ci-tools/bin/uv" pip sync --python .venv/bin/python requirements.txt
+          "$RUNNER_TEMP/ci-tools/bin/uv" pip sync --python .venv/bin/python requirements-ci.txt
           "$RUNNER_TEMP/ci-tools/bin/uv" pip check --python .venv/bin/python
       - name: Check Django and migration consistency
         run: |
-          .venv/bin/python -m pip check
           .venv/bin/python manage.py check
           .venv/bin/python manage.py makemigrations --check --dry-run
       - name: Run selected tests and report slowest tests
@@ -66,7 +65,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CHECKOUT_SHA: ${{ github.sha }}
         run: |
-          .venv/bin/python deploy/ci_checks.py --event "$CI_EVENT" --base "$PR_BASE_SHA" --head "$CHECKOUT_SHA"
+          .venv/bin/python deploy/ci_checks.py --event "$CI_EVENT" --base "$PR_BASE_SHA" --head "$CHECKOUT_SHA" --full-suite-processes 4
       - name: Check migrations, static files and JavaScript
         run: |
           .venv/bin/python manage.py migrate --noinput

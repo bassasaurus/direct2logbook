@@ -1,0 +1,3 @@
+# CI-only traceback serialization for Django parallel test workers.
+-r requirements.txt
+tblib==3.2.2
