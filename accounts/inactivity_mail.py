@@ -17,7 +17,7 @@ def send_notice(user, state, stage, deadline):
         'reminder': '7 Days Until Your Direct2Logbook Account Is Deleted',
         'final': 'Final Notice: Your Direct2Logbook Account Is Scheduled for Deletion',
     }
-    intro = ('Your Direct2Logbook account has been inactive for six months and has no saved logbook or training records. '
+    intro = ('Your Direct2Logbook account has been inactive for one year and has no recorded flights, flight-time balances, or signed training records. '
              'You have at least 30 days to keep your account.' if stage == 'initial' else
              'This is a reminder about your inactive Direct2Logbook account.')
     paragraphs = [greeting, intro, f'Your account is scheduled for deletion at {when}.',

@@ -15,7 +15,7 @@ from accounts.inactivity_mail import send_notice
 
 
 class Command(BaseCommand):
-    help = 'Warn empty unpaid accounts after six inactive months; allow 30 days to return. Preview unless --apply.'
+    help = 'Warn empty unpaid accounts after one inactive year; allow 30 days to return. Preview unless --apply.'
 
     def add_arguments(self, parser):
         parser.add_argument('--apply', action='store_true')
@@ -26,7 +26,7 @@ class Command(BaseCommand):
             raise CommandError('Use a positive limit.')
         now = timezone.now()
         states = AccountActivity.objects.filter(
-            Q(last_seen_at__lte=now - relativedelta(months=6)) | Q(notice_sent_at__isnull=False)
+            Q(last_seen_at__lte=now - relativedelta(years=1)) | Q(notice_sent_at__isnull=False)
         ).order_by('last_seen_at', 'pk')
         notices = reminders = finals = deleted = canceled = failed = actionable = held = paused = untracked = 0
         for user_id in states.values_list('user_id', flat=True).iterator(chunk_size=100):

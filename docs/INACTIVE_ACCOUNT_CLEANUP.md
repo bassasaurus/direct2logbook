@@ -1,7 +1,10 @@
 # Inactive Empty Account Cleanup
 
-Only verified, active, unpaid accounts without saved data are eligible. Send an
-email after six **calendar months** without authenticated web or mobile use.
+Only enabled, unpaid accounts without saved logbook/training records are eligible.
+Send an email after one **calendar year** without authenticated web or mobile use.
+A valid current email is required for delivery; verification status alone does
+not block the one-year notice. The separate never-verified signup cleanup keeps
+its existing seven-day, never-logged-in rules.
 Set the deadline to the first calendar midnight at least 30 full days after the
 email provider accepts the notice. Use the last timezone supplied by the user
 through authenticated web/mobile use, falling back to UTC when unknown. Emails
@@ -12,7 +15,7 @@ impersonation does not count as the student's activity.
 
 Existing users are seeded from their latest available signup/login, device-use,
 or legacy-token creation timestamp. Existing empty, unpaid accounts already past
-six months receive notices on the first scheduled run after deployment; they
+one year receive notices on the first scheduled run after deployment; they
 still get a new full 30-day grace period. Historical persistent web-session
 activity is not available, so returning with any real authenticated request
 cancels their notice. New signups start immediately.
@@ -24,22 +27,25 @@ check.
 ## Protection
 
 Preserve staff, superusers, disabled accounts, nonstandard permissions/groups,
-any billing history/relationship, free access, saved profile/certificate/medical
-information, flights, aircraft, registrations, imported balances, nonzero
+active subscriptions/access, free access, reusable signatures, flights,
+imported balances, nonzero
 summaries, endorsements, lessons, invitations, progress confirmations, import
 history, PDFs, and sync receipts. Unknown related models protect by default.
-Default signup profiles, zero summaries, and reviewed identity/session metadata
-do not alone constitute a saved logbook. Inability to decrypt a profile preserves
+Profile preferences, medical/certificate prefills, zero summaries, and reviewed
+identity/session metadata do not alone constitute a saved logbook. Historical
+Stripe customer/subscription IDs, canceled or expired subscriptions/trials, and
+completed/failed billing setup do not block notices. Current paid periods, active
+access, and billing that is processing or has an uncertain outcome are protected. Inability to decrypt a profile preserves
 the account and reports a job failure.
 
 User identity defaults such as their name/email are retained until account
-removal; those fields are not evidence of logbook use. Presentation preferences
-that differ from profile defaults also conservatively protect the account.
+removal; those fields are not evidence of logbook use. Profile information is included in the account-information download; it is not
+itself a saved flight record.
 
 Cleanup locks each user and rechecks eligibility. It uses the existing deletion
 hooks. It does not delete individual endorsements or lessons. The older
 unverified-signup cleanup also explicitly protects all endorsement-app records.
-A changed verified email gets a new notice and a fresh 30-day period; mail failure
+A changed current email gets a new notice and a fresh 30-day period; mail failure
 never starts a deletion deadline. Email acceptance is not a delivery/open receipt.
 
 ## Operations
@@ -57,8 +63,8 @@ Reminders send seven days before the deadline, then a final notice one day
 before. Missed/failed final notices postpone deletion until at least a full day
 after successful sending. Notice processing is idempotent on routine retries.
 The final notice links to an authenticated, uncached JSON download of the empty
-account's identity, profile, linked identity/session metadata, activity, and zero
-totals. It excludes credentials and internal administrative audit records. If
+account's identity, profile, historical billing identifiers/status, linked identity/session metadata,
+activity, and zero totals. It excludes credentials and internal administrative audit records. If
 records have since been added, the account is protected and the download points
 the user to existing logbook/training exports rather than claiming to export them.
 There is no manually editable deletion deadline in Admin.
@@ -79,7 +85,7 @@ Do not run `--apply` against a restored or production database for testing.
   it with deletion unpaused, preserving the existing policy.
 
 Both controls protect the account from **both** automatic cleanup commands:
-never-verified signup cleanup and six-month inactive-account cleanup. They do
+never-verified signup cleanup and one-year inactive-account cleanup. They do
 not change manual account deletion or processing of external-resource cleanup
 for accounts already deleted. Notices/reminders/final notices continue normally.
 
@@ -100,3 +106,29 @@ allows a subsequent cleanup run to delete accounts whose full notice periods
 have already elapsed, provided eligibility is still satisfied. No cron or worker
 service changes are needed. Neither control is exposed to mobile or ordinary
 user settings/API forms.
+
+
+## Legacy Accounts and Provider Verification
+
+Unused aircraft and registration definitions alone do not block the one-year
+notice. Actual flights, imported balances, signed/pending training records,
+nonzero summaries, previously used logbook sequences, and reusable signatures
+remain protected. Definitions and zero summary records are included in the
+account-information download.
+
+For old billing records, read Stripe subscription and customer subscription
+status without updating Profile or Stripe. Only confirmed canceled,
+incomplete-expired, or missing resources permit cleanup. Active, trialing,
+past-due, unpaid, paused, incomplete, and unrecognized statuses protect the
+account. A provider/network error preserves the account and fails the monitored
+job. Recorded future paid periods remain protected without a provider lookup.
+Old Profile Active flags can therefore be superseded by confirmed ended/missing
+Stripe subscriptions. An active flag without provider identifiers remains a
+manual-review case. Recheck billing before every notice/removal, including after
+the 30-day grace period.
+
+A legacy account missing Profile can still log in: the User-save receiver repairs
+the missing default row without provisioning Stripe. A returning account cancels
+its notice. The download also handles a missing Profile safely. Account export
+includes existing profile settings and billing history, excluding credentials and
+internal operational details.

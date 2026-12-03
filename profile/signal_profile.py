@@ -38,5 +38,14 @@ def create_user_profile(sender, instance, created, **kwargs):
 
 
 @receiver(post_save, sender=User)
-def save_user_profile(sender, instance, **kwargs):
-    instance.profile.save()
+def save_user_profile(sender, instance, raw=False, using='default', **kwargs):
+    if raw:
+        return
+    try:
+        profile = instance.profile
+    except Profile.DoesNotExist:
+        # Legacy accounts can lack the one-to-one row. A successful login must
+        # still save last_login, restore a default Profile, and cancel deletion.
+        profile, _ = Profile.objects.using(using).get_or_create(user=instance)
+        instance._state.fields_cache['profile'] = profile
+    profile.save(using=using)
