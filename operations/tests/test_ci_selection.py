@@ -190,6 +190,33 @@ class CISelectionTests(SimpleTestCase):
         self.assertEqual(runner.call_args.args[0][1:],
                          ['manage.py', 'test', '--durations', str(SLOW_TEST_COUNT), '--timing', '--noinput'])
 
+    def test_parallel_full_runs_preserve_complete_discovery_and_prs_stay_serial(self):
+        runner = Mock()
+        run_tests(test_plan('push'), runner, full_suite_processes=4)
+        command = runner.call_args.args[0]
+        self.assertEqual(command[-2:], ['--parallel', '4'])
+        self.assertEqual(command[1:3], ['manage.py', 'test'])
+        self.assertFalse(set(command) & APPS)
+        self.assertNotIn('--exclude-tag', command)
+        runner.reset_mock()
+        run_tests(select_tests(['docs/CI_CD.md']), runner, full_suite_processes=4)
+        self.assertNotIn('--parallel', runner.call_args.args[0])
+
+    def test_test_infrastructure_changes_validate_the_whole_suite_on_prs(self):
+        for path in ('.github/workflows/ci.yml', 'deploy/ci_checks.py',
+                     'logbook/settings_ci.py', 'requirements-ci.txt'):
+            with self.subTest(path=path), patch('deploy.ci_checks.changed_paths', return_value=[path]):
+                self.assertEqual(test_plan('pull_request')['mode'], 'full')
+        with patch('deploy.ci_checks.changed_paths', return_value=['accounts/admin.py']):
+            self.assertEqual(test_plan('pull_request')['mode'], 'targeted')
+
+    def test_invalid_parallelism_fails_before_invoking_runner(self):
+        runner = Mock()
+        for processes in (0, -1, 5, '4'):
+            with self.subTest(processes=processes), self.assertRaises(ValueError):
+                run_tests(test_plan('push'), runner, full_suite_processes=processes)
+        runner.assert_not_called()
+
     def test_cli_reports_scope_and_only_plans_when_requested(self):
         plan = select_tests(['docs/CI_CD.md'])
         with tempfile.TemporaryDirectory() as directory:

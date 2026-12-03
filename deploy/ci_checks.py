@@ -260,16 +260,28 @@ def select_tests(paths, root=ROOT):
 def test_plan(event, base=None, head=None, root=ROOT):
     if event != 'pull_request':
         return {'mode': 'full', 'labels': [], 'reasons': {'event': 'full master/reusable CI'}}
-    return select_tests(changed_paths(base, head, root), root)
+    paths = changed_paths(base, head, root)
+    # Test infrastructure must prove that the complete suite works before it
+    # becomes the master gate. Ordinary application PRs remain targeted.
+    full_suite_changes = {'.github/workflows/ci.yml', 'deploy/ci_checks.py',
+                          'logbook/settings_ci.py', 'requirements-ci.txt'}
+    if full_suite_changes.intersection(paths):
+        return {'mode': 'full', 'labels': [],
+                'reasons': {'infrastructure': 'validate complete suite after test-runner changes'}}
+    return select_tests(paths, root)
 
 
-def run_tests(plan, runner=subprocess.run):
+def run_tests(plan, runner=subprocess.run, full_suite_processes=1):
     if (plan['mode'] not in ('targeted', 'full')
             or (plan['mode'] == 'targeted' and not plan['labels'])
             or (plan['mode'] == 'full' and plan['labels'])):
         raise ValueError('Refusing an empty or invalid PR test plan.')
+    if not isinstance(full_suite_processes, int) or not 1 <= full_suite_processes <= 4:
+        raise ValueError('Full-suite processes must be between 1 and 4.')
     command = [sys.executable, 'manage.py', 'test', *plan['labels'],
                '--durations', str(SLOW_TEST_COUNT), '--timing', '--noinput']
+    if plan['mode'] == 'full' and full_suite_processes > 1:
+        command.extend(['--parallel', str(full_suite_processes)])
     return runner(command, cwd=ROOT, check=True)
 
 
@@ -279,6 +291,8 @@ def main(argv=None):
     parser.add_argument('--base')
     parser.add_argument('--head')
     parser.add_argument('--plan-only', action='store_true')
+    parser.add_argument('--full-suite-processes', type=int, choices=range(1, 5), default=1,
+                        help='Isolated Django workers for full runs only; PR checks stay serial.')
     args = parser.parse_args(argv)
     try:
         plan = test_plan(args.event, args.base, args.head)
@@ -287,9 +301,11 @@ def main(argv=None):
             with open(summary, 'a') as target:
                 target.write(f"## Python tests: {plan['mode']}\n\n")
                 target.write('\n'.join(f'- `{label}`' for label in plan['labels']) if plan['labels'] else 'Full Django suite.')
+                processes = args.full_suite_processes if plan['mode'] == 'full' else 1
+                target.write(f'\n\nDjango processes: {processes}. Separate test database per worker.\n')
                 target.write(f'\n\nThe test log reports the {SLOW_TEST_COUNT} slowest tests and database/total timings.\n')
         if not args.plan_only:
-            run_tests(plan)
+            run_tests(plan, full_suite_processes=args.full_suite_processes)
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         print(f'CI selection/checks failed: {error}', file=sys.stderr)
         return 1
