@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from accounts.inactivity import deletion_deadline, eligible, recipient_digest
 from accounts.models import AccountActivity
+from accounts.automatic_deletion import deletion_blocker
 from accounts.inactivity_mail import send_notice
 
 
@@ -27,7 +28,7 @@ class Command(BaseCommand):
         states = AccountActivity.objects.filter(
             Q(last_seen_at__lte=now - relativedelta(months=6)) | Q(notice_sent_at__isnull=False)
         ).order_by('last_seen_at', 'pk')
-        notices = reminders = finals = deleted = canceled = failed = actionable = 0
+        notices = reminders = finals = deleted = canceled = failed = actionable = held = paused = untracked = 0
         for user_id in states.values_list('user_id', flat=True).iterator(chunk_size=100):
             if actionable >= options['limit']:
                 break
@@ -80,6 +81,12 @@ class Command(BaseCommand):
                                 state.reminder_sent_at = now
                                 state.save(update_fields=['reminder_sent_at'])
                         elif state.final_notice_sent_at and now >= max(deadline, state.final_notice_sent_at + timedelta(days=1)):
+                            blocker = deletion_blocker(user.pk, using=user._state.db or 'default')
+                            if blocker:
+                                held += blocker == 'held'
+                                paused += blocker == 'paused'
+                                untracked += blocker == 'untracked'
+                                continue
                             actionable += 1
                             if options['apply']:
                                 user.delete()  # existing transactional deletion hooks
@@ -92,6 +99,6 @@ class Command(BaseCommand):
                 # logging addresses, private data, or mail-provider credentials.
                 failed += 1
         mode = 'Applied' if options['apply'] else 'Preview only'
-        self.stdout.write(f'{mode}: notices={notices}, reminders={reminders}, finals={finals}, deletions={deleted}, canceled={canceled}, failures={failed}.')
+        self.stdout.write(f'{mode}: notices={notices}, reminders={reminders}, finals={finals}, deletions={deleted}, canceled={canceled}, failures={failed}, held={held}, paused={paused}, untracked={untracked}.')
         if failed:
             raise CommandError(f'{failed} account cleanup operation(s) failed safely; accounts preserved.')
