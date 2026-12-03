@@ -5,12 +5,15 @@ from django.utils.crypto import constant_time_compare
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 from api.models import DeviceSession
+from accounts.activity import record_activity
 
 
 class DeviceTokenAuthentication(TokenAuthentication):
     def authenticate_credentials(self, key):
         if not key.startswith('d2l_'):
-            return super().authenticate_credentials(key)
+            user, token = super().authenticate_credentials(key)
+            record_activity(user)
+            return user, token
         digest = hashlib.sha256(key.encode()).hexdigest()
         now = timezone.now()
         record = DeviceSession.objects.select_related('user').filter(token_digest=digest).first()
@@ -23,4 +26,5 @@ class DeviceTokenAuthentication(TokenAuthentication):
             updated = DeviceSession.objects.filter(pk=record.pk, revoked_at__isnull=True, expires_at__gt=now).update(last_seen_at=now)
             if not updated:
                 raise AuthenticationFailed('Session expired. Sign in again.')
+        record_activity(record.user)
         return record.user, record

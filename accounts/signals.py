@@ -61,3 +61,13 @@ def google_connected_email(sender, request, sociallogin, **kwargs):
 def prepare_deleted_user(sender, instance, using, **kwargs):
     from .deletion import prepare_account_deletion
     prepare_account_deletion(instance, using)
+
+
+from django.db.models.signals import post_save
+
+
+@receiver(post_save, sender=settings.AUTH_USER_MODEL, dispatch_uid='accounts.start_activity_clock')
+def start_activity_clock(sender, instance, created, raw=False, using='default', **kwargs):
+    if created and not raw:
+        from .models import AccountActivity
+        AccountActivity.objects.using(using).get_or_create(user_id=instance.pk)

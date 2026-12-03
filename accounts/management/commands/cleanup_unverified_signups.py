@@ -32,6 +32,12 @@ def candidates(cutoff):
         BillingProvisioning.objects.filter(user_id=OuterRef('pk')),
         Profile.objects.filter(user_id=OuterRef('pk')).exclude(encrypted_signature=''),
     ]
+    # Training records must never be removed by abandoned-signup cleanup,
+    # including invitations and signed documents created before verification.
+    for relation in get_user_model()._meta.related_objects:
+        if relation.related_model._meta.app_config.name == 'endorsement':
+            protected.append(relation.related_model._base_manager.filter(
+                **{relation.field.attname: OuterRef('pk')}))
     protected.extend(model.objects.filter(user_id=OuterRef('pk')) for model in (
         Aircraft, Flight, Imported, TailNumber, Reminder,
         CSVImportBatch, PDFRequest, MobileSyncReceipt,

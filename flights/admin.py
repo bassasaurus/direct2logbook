@@ -34,13 +34,19 @@ class MyUserChangeForm(EmailRequiredMixin, UserChangeForm):
 class EmailRequiredUserAdmin(UserAdmin):
     def get_readonly_fields(self, request, obj=None):
         fields = tuple(super().get_readonly_fields(request, obj))
-        return fields + ('support_access_link',) if request.user.is_superuser and obj else fields
+        return fields + ('support_access_link', 'account_deletion_status') if request.user.is_superuser and obj else fields
 
     def get_fieldsets(self, request, obj=None):
         fields = super().get_fieldsets(request, obj)
         if request.user.is_superuser and obj:
-            fields = tuple(fields) + (('Support', {'fields': ('support_access_link',)}),)
+            fields = tuple(fields) + (('Support', {'fields': ('support_access_link', 'account_deletion_status')}),)
         return fields
+
+    @admin.display(description='Account Deletion Status')
+    def account_deletion_status(self, obj):
+        from accounts.models import AccountActivity
+        activity = AccountActivity.objects.filter(user=obj).first()
+        return activity.deletion_status if activity else 'Not Scheduled'
 
     @admin.display(description='Read-Only Support Access')
     def support_access_link(self, obj):

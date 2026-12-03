@@ -33,3 +33,31 @@ class SupportAccessSession(models.Model):
     class Meta:
         ordering = ['-started_at']
         verbose_name = 'Support Access Session'
+
+
+class AccountActivity(models.Model):
+    """Reliable activity clock and delivered inactivity-warning deadline."""
+    user = models.OneToOneField('auth.User', on_delete=models.CASCADE, related_name='account_activity')
+    last_seen_at = models.DateTimeField(default=timezone.now, db_index=True)
+    timezone_name = models.CharField(max_length=100, default='UTC')
+    notice_sent_at = models.DateTimeField(null=True, blank=True)
+    reminder_sent_at = models.DateTimeField(null=True, blank=True)
+    final_notice_sent_at = models.DateTimeField(null=True, blank=True)
+    delete_after = models.DateTimeField(null=True, blank=True, db_index=True)
+    notice_email_digest = models.CharField(max_length=64, blank=True, editable=False)
+
+    class Meta:
+        verbose_name_plural = 'Account Activity'
+
+    @property
+    def deletion_status(self):
+        if self.final_notice_sent_at and self.delete_after:
+            from zoneinfo import ZoneInfo
+            from flights.local_dates import valid_zone
+            day = self.delete_after.astimezone(ZoneInfo(valid_zone(self.timezone_name)))
+            return f'Final {day:%b %d, %Y}'
+        if self.reminder_sent_at:
+            return 'Reminder 7'
+        if self.notice_sent_at:
+            return 'Notified 30'
+        return 'Not Scheduled'
