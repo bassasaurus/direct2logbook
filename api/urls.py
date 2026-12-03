@@ -1,3 +1,5 @@
+from .mobile_certificate_progress import MobileCertificateProgressView
+from .mobile_ground_training import MobileGroundTrainingView, MobileGroundTrainingRecordView
 from api.device_sessions import DeviceSessionUpgradeView, DeviceLogoutView
 from api.mobile_endorsement_forms import MobileEndorsementFormView
 from api.mobile_instructor import MobileInstructorView, MobileInstructorResultView, MobileInstructorSigningView
@@ -29,6 +31,9 @@ from api.mobile_sync import MobileSessionView, MobileFlightSyncView
 from .mobile_endorsements import MobileEndorsementInvitationResendView, MobileEndorsementCatalogView, MobileEndorsementInvitationView, MobileTrainingEndorsementsView, MobileEndorsementsView, MobileEndorsementPDFView, MobileEndorsementRetryView
 
 urlpatterns = [
+    path('mobile/certificate-progress/', MobileCertificateProgressView.as_view()),
+    path('mobile/ground-training/', MobileGroundTrainingView.as_view()),
+    path('mobile/ground-training/<int:pk>/', MobileGroundTrainingRecordView.as_view()),
     path('mobile/instructor/', MobileInstructorView.as_view(), name='mobile_instructor'),
     path('mobile/instructor/invitations/<int:pk>/sign/', MobileInstructorSigningView.as_view(), name='mobile_instructor_sign'),
     path('mobile/instructor/<int:pk>/result/', MobileInstructorResultView.as_view(), name='mobile_instructor_result'),

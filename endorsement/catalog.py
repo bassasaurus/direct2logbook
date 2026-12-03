@@ -42,7 +42,26 @@ PRACTICAL_TESTS = {
 }
 
 
+TITLE_PREFIXES = {
+    'A15': 'Student Pilot (Sport or Recreational)',
+    'A16': 'Student Pilot (Sport or Recreational)',
+    'A23': 'Sport Pilot',
+    'A35': 'Recreational Pilot',
+    'A49': 'Flight Instructor',
+    'A58': 'Sport Pilot Flight Instructor',
+}
+
+TITLE_CLARIFIERS = {
+    'A09': 'Training and Proficiency',
+    'A10': 'Specific Flight Approval',
+}
+
+
 def short_label(kind):
+    if kind in TITLE_PREFIXES:
+        return f"{TITLE_PREFIXES[kind]} - {title_case(CATALOG[kind]['label'])}"
+    if kind in TITLE_CLARIFIERS:
+        return f"{title_case(CATALOG[kind]['label'])} - {TITLE_CLARIFIERS[kind]}"
     if kind in PRACTICAL_TESTS:
         return PRACTICAL_TESTS[kind][1]
     if kind in KNOWLEDGE_CERTIFICATES:
@@ -68,7 +87,34 @@ def display_label(kind):
 
 CHOICES = [(key,row['label']) for key,row in CATALOG.items()]
 FORM_CHOICES = [(key,display_label(key)) for key in CATALOG]
-GROUPS = {'solo':'Solo Endorsements', 'knowledge':'Knowledge Tests', 'practical':'Practical Tests', 'other':'Other Endorsements', 'lesson':'Lesson Details'}
+GROUPS = {
+    'solo': 'Solo Endorsements',
+    'knowledge': 'Knowledge Tests',
+    'practical': 'Practical Tests',
+    'reviews': 'Reviews and Checks',
+    'privileges': 'Aircraft and Operating Privileges',
+    'instructor': 'Instructor Qualifications',
+    'administrative': 'Administrative',
+    'lesson': 'Lesson Details',
+}
+# Presentation only: retain the catalog's regulatory/test classifications.
+REVIEW_KINDS = frozenset(('A18', 'A19', 'A33', 'A64', 'A68', 'BFR', 'A70', 'IPC'))
+INSTRUCTOR_KINDS = frozenset(('A49', 'A50', 'A53', 'A54', 'A57', 'A58', 'A59', 'A63', 'A67', 'A90'))
+ADMINISTRATIVE_KINDS = frozenset(('A14', 'A87'))
+
+
+def navigation_group(kind):
+    group = CATALOG[kind]['group']
+    if group != 'other':
+        return group
+    if kind in REVIEW_KINDS:
+        return 'reviews'
+    if kind in INSTRUCTOR_KINDS:
+        return 'instructor'
+    if kind in ADMINISTRATIVE_KINDS:
+        return 'administrative'
+    return 'privileges'
+
 VERSION = 'FAA-61-65K-2025-11-14-catalog-v2'
 ISSUERS = {
     'faa_asi':'FAA Aviation Safety Inspector',
@@ -212,8 +258,8 @@ def available_for_new(kind):
 
 
 def serialized_catalog(origin):
-    return [{**row, 'fields':field_specs(key), 'issuer_label':ISSUERS[row['issuer']]} for key,row in CATALOG.items() if origin in row['origins'] and available_for_new(key)]
+    return [{**row, 'group':navigation_group(key), 'fields':field_specs(key), 'issuer_label':ISSUERS[row['issuer']]} for key,row in CATALOG.items() if origin in row['origins'] and available_for_new(key)]
 
 
 def catalog_groups(origin):
-    return [{'key':key,'label':label,'entries':[{**row,'label':navigation_label(kind),'faa_designator':faa_designator(kind)} for kind,row in CATALOG.items() if row['group']==key and origin in row['origins'] and available_for_new(kind)]} for key,label in GROUPS.items()]
+    return [{'key':key,'label':label,'entries':[{**row,'group':navigation_group(kind),'label':navigation_label(kind),'faa_designator':faa_designator(kind)} for kind,row in CATALOG.items() if navigation_group(kind)==key and origin in row['origins'] and available_for_new(kind)]} for key,label in GROUPS.items()]

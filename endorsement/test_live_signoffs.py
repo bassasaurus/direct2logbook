@@ -61,7 +61,7 @@ class LiveSignoffTests(TestCase):
         self.assertContains(response, '>Endorsements</button>')
         self.assertContains(response, 'id="training-certificates-tab"')
         self.assertContains(response, '>Certificate Progress</button>')
-        self.assertContains(response, '>Lessons</button>')
+        self.assertContains(response, '>Flight Training</button>')
         html = response.content.decode()
         self.assertLess(html.index('id="training-endorsements-tab"'), html.index('id="training-lessons-tab"'))
         self.assertLess(html.index('id="training-lessons-tab"'), html.index('id="training-certificates-tab"'))

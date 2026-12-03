@@ -1,5 +1,5 @@
 """The same server-side field schema and validation for web and mobile."""
-from .catalog import CATALOG, field_specs, ISSUERS, GROUPS, short_label, faa_designator, navigation_label, presentation
+from .catalog import CATALOG, field_specs, ISSUERS, GROUPS, short_label, faa_designator, navigation_label, navigation_group, presentation
 from .endorsements import EndorsementForm
 from django.utils import timezone
 
@@ -13,7 +13,7 @@ def catalog_response(user, flight=None, include_kind=None):
         choices.append((include_kind, short_label(include_kind)))
     for kind, label in choices:
         entry = CATALOG[kind]
-        rows.append({**entry, **presentation(kind), 'label':short_label(kind), 'navigation_label':navigation_label(kind), 'faa_designator':faa_designator(kind), 'fields':field_specs(kind), 'issuer_label':ISSUERS[entry['issuer']],
+        rows.append({**entry, **presentation(kind), 'group':navigation_group(kind), 'label':short_label(kind), 'navigation_label':navigation_label(kind), 'faa_designator':faa_designator(kind), 'fields':field_specs(kind), 'issuer_label':ISSUERS[entry['issuer']],
                      'needs_pilot_certificate':kind in ('BFR','IPC') or '{pilot_certificate}' in entry['body'],
                      'needs_aircraft':kind=='IPC' or '{aircraft_model}' in entry['body'],
                      'needs_instructor_date':entry['issuer']=='flight_instructor',
