@@ -79,6 +79,79 @@ class CatalogTests(TestCase):
         self.assertEqual(next(row for row in knowledge['entries'] if row['kind']=='A36')['label'],'Private Pilot')
         self.assertNotIn('Private Pilot — Knowledge Test',page.content.decode())
 
+    def test_solo_cross_country_titles_distinguish_training_from_trip_approval(self):
+        from .catalog import short_label, navigation_label
+        expected = {
+            'A09': 'Solo Cross-Country Flight - Training and Proficiency',
+            'A10': 'Solo Cross-Country Flight - Specific Flight Approval',
+        }
+        self.client.force_login(self.user)
+        entries = {row['kind']: row for row in self.api.get('/api/mobile/endorsements/catalog/').data['catalog']}
+        for kind, title in expected.items():
+            with self.subTest(kind=kind):
+                self.assertEqual(short_label(kind), title)
+                self.assertEqual(navigation_label(kind), title)
+                self.assertEqual(entries[kind]['label'], title)
+                self.assertEqual(entries[kind]['navigation_label'], title)
+                schema = self.api.get('/api/mobile/endorsements/form/', {'kind': kind})
+                self.assertEqual(schema.status_code, 200)
+                self.assertEqual(schema.data['title'], title)
+                page = self.client.get(reverse('endorsement_new'), {'kind': kind})
+                self.assertContains(page, title)
+                self.assertEqual(CATALOG[kind]['label'], 'Solo cross-country flight')
+
+    def test_ambiguous_airspace_and_spin_titles_identify_the_pilot_or_instructor(self):
+        from .catalog import short_label, navigation_label
+        prefixes = {
+            'A15': 'Student Pilot (Sport or Recreational)',
+            'A16': 'Student Pilot (Sport or Recreational)',
+            'A23': 'Sport Pilot', 'A35': 'Recreational Pilot',
+            'A49': 'Flight Instructor', 'A58': 'Sport Pilot Flight Instructor',
+        }
+        self.client.force_login(self.user)
+        entries = {row['kind']: row for row in self.api.get('/api/mobile/endorsements/catalog/').data['catalog']}
+        for kind, prefix in prefixes.items():
+            with self.subTest(kind=kind):
+                title = short_label(kind)
+                self.assertTrue(title.startswith(prefix + ' - '))
+                self.assertEqual(navigation_label(kind), title)
+                self.assertEqual(entries[kind]['label'], title)
+                self.assertEqual(entries[kind]['navigation_label'], title)
+                schema = self.api.get('/api/mobile/endorsements/form/', {'kind': kind})
+                self.assertEqual(schema.status_code, 200)
+                self.assertEqual(schema.data['title'], title)
+                self.assertContains(self.client.get(reverse('endorsement_new'), {'kind': kind}), title)
+        for first, second in [('A23','A35'), ('A49','A58'), ('A12','A15'), ('A13','A16')]:
+            self.assertNotEqual(short_label(first), short_label(second))
+
+    def test_seven_navigation_groups_match_web_and_mobile_without_changing_test_rules(self):
+        from .catalog import catalog_groups, available_for_new, navigation_group
+        groups = [group for group in catalog_groups('training') if group['entries']]
+        expected = ['solo', 'knowledge', 'practical', 'reviews', 'privileges', 'instructor', 'administrative']
+        self.assertEqual([group['key'] for group in groups], expected)
+        grouped = [row['kind'] for group in groups for row in group['entries']]
+        available = {kind for kind, row in CATALOG.items() if 'training' in row['origins'] and available_for_new(kind)}
+        self.assertEqual(set(grouped), available)
+        self.assertEqual(len(grouped), len(available))
+        mobile = self.api.get('/api/mobile/endorsements/catalog/').data
+        self.assertEqual({row['kind']: row['group'] for row in mobile['catalog']},
+                         {row['kind']: group['key'] for group in groups for row in group['entries']})
+        self.assertNotIn('other', mobile['groups'])
+        self.client.force_login(self.user)
+        page = self.client.get(reverse('training'))
+        for group in groups:
+            self.assertContains(page, group['label'])
+        self.assertNotContains(page, 'Other Endorsements')
+        for kind, group in {'BFR':'reviews', 'IPC':'reviews', 'A19':'reviews', 'A72':'privileges',
+                            'A23':'privileges', 'A49':'instructor', 'A59':'instructor', 'A14':'administrative'}.items():
+            self.assertEqual(navigation_group(kind), group)
+            self.assertEqual(CATALOG[kind]['group'], 'other')
+        self.assertEqual(CATALOG['A03']['group'], 'solo')
+        self.assertEqual(CATALOG['A77']['group'], 'knowledge')
+        self.assertEqual(CATALOG['A37']['group'], 'practical')
+        self.assertNotIn('LES', grouped)
+        self.assertNotIn('GND', grouped)
+
     def test_template_specific_fields_are_required_and_choices_are_constrained(self):
         for kind in CATALOG:
             for spec in field_specs(kind):
