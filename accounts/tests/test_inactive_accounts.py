@@ -21,18 +21,24 @@ from accounts.inactivity import deletion_deadline, eligible
 from accounts.models import AccountActivity
 from api.authentication import DeviceTokenAuthentication
 from api.device_sessions import issue_device_session
-from flights.models import Aircraft, Total
+from flights.models import Aircraft, Total, TailNumber, Flight
 from payments.models import BillingProvisioning
 
 
 @override_settings(SIGNATURE_ENCRYPTION_KEYS=['c2lnbmF0dXJlLXRlc3Qta2V5LW9ubHktMzItYnl0ZXM='])
 class InactiveAccountTests(TestCase):
     def setUp(self):
+        retrieve_patch = patch('accounts.inactivity_billing.stripe.Subscription.retrieve', return_value={'status':'canceled'})
+        list_patch = patch('accounts.inactivity_billing.stripe.Subscription.list', return_value=SimpleNamespace(auto_paging_iter=lambda: iter([{'status':'canceled'}])))
+        self.stripe_retrieve = retrieve_patch.start()
+        self.stripe_list = list_patch.start()
+        self.addCleanup(retrieve_patch.stop)
+        self.addCleanup(list_patch.stop)
         self.now = datetime(2026, 12, 3, 12, tzinfo=dt_timezone.utc)
         self.user = self.make_user('empty')
 
     def make_user(self, name):
-        old = self.now - relativedelta(months=7)
+        old = self.now - relativedelta(months=13)
         user = get_user_model().objects.create_user(username=name, email=f'{name}@example.com')
         get_user_model().objects.filter(pk=user.pk).update(date_joined=old, last_login=old)
         AccountActivity.objects.filter(user=user).update(last_seen_at=old)
@@ -73,16 +79,16 @@ class InactiveAccountTests(TestCase):
             self.assertIn('deletions=1', self.run_cleanup(now=deletion_deadline(self.now, 'UTC')))
         self.assertFalse(get_user_model().objects.filter(pk=self.user.pk).exists())
 
-    def test_calendar_month_boundary_and_recent_login(self):
-        boundary = self.now - relativedelta(months=6)
+    def test_calendar_year_boundary_and_recent_login(self):
+        boundary = self.now - relativedelta(years=1)
         AccountActivity.objects.filter(user=self.user).update(last_seen_at=boundary + timedelta(seconds=1))
         self.assertIn('notices=0', self.run_cleanup())
         AccountActivity.objects.filter(user=self.user).update(last_seen_at=boundary)
         self.assertIn('notices=1', self.run_cleanup())
         get_user_model().objects.filter(pk=self.user.pk).update(last_login=self.now)
         self.assertIn('canceled=1', self.run_cleanup())
-        leap_now = datetime(2024, 8, 31, tzinfo=dt_timezone.utc)
-        self.assertEqual((leap_now - relativedelta(months=6)).day, 29)
+        leap_now = datetime(2024, 2, 29, tzinfo=dt_timezone.utc)
+        self.assertEqual((leap_now - relativedelta(years=1)).day, 28)
 
     def test_failed_or_unaccepted_email_never_starts_grace(self):
         for result in (RuntimeError('Mail unavailable'), 0):
@@ -111,7 +117,7 @@ class InactiveAccountTests(TestCase):
     def test_mobile_activity_both_device_and_legacy_tokens(self):
         auth = DeviceTokenAuthentication()
         for device in (False, True):
-            AccountActivity.objects.filter(user=self.user).update(last_seen_at=self.now - relativedelta(months=7))
+            AccountActivity.objects.filter(user=self.user).update(last_seen_at=self.now - relativedelta(months=13))
             self.run_cleanup()
             key = issue_device_session(self.user, {})['token'] if device else Token.objects.create(user=self.user).key
             auth.authenticate_credentials(key)
@@ -128,10 +134,8 @@ class InactiveAccountTests(TestCase):
         self.assertEqual(mail.outbox[-1].to, ['changed@example.com'])
         self.assertEqual(AccountActivity.objects.get(user=self.user).delete_after, deletion_deadline(later, 'UTC'))
 
-    def test_billing_staff_and_entered_profile_data_protect_accounts(self):
-        for field, value in (('active', True), ('customer_id', 'cus_test'), ('subscription_id', 'sub_test'),
-                             ('free_access', True), ('expired', True), ('company', 'Example'),
-                             ('pilot_certificate_number', '1234567'), ('first_class', True)):
+    def test_current_access_staff_and_uncertain_billing_protect_accounts(self):
+        for field, value in (('active', True), ('free_access', True), ('monthly', True), ('yearly', True)):
             user = self.make_user(field)
             setattr(user.profile, field, value)
             user.profile.save()
@@ -141,12 +145,51 @@ class InactiveAccountTests(TestCase):
             setattr(user, field, True)
             self.assertFalse(eligible(user, user.account_activity, self.now))
             get_user_model().objects.filter(pk=user.pk).update(**{field: True})
-        BillingProvisioning.objects.create(user=self.user)
+        BillingProvisioning.objects.create(user=self.user, status='processing')
         self.assertIn('notices=0', self.run_cleanup())
 
-    def test_saved_aircraft_and_nonzero_totals_protect_account_even_after_notice(self):
+    def test_historical_billing_and_profile_settings_do_not_prevent_notices(self):
+        profile = self.user.profile
+        profile.customer_id = 'cus_old'
+        profile.subscription_id = 'sub_canceled'
+        profile.canceled = profile.expired = profile.trial = profile.trial_expiring = True
+        profile.end_date = self.now.date() - timedelta(days=400)
+        profile.company = 'Former Company'
+        profile.pilot_certificate_number = '1234567'
+        profile.first_class = True
+        profile.save()
+        BillingProvisioning.objects.create(user=self.user, status='completed', stripe_customer_id='cus_old', stripe_subscription_id='sub_canceled')
+        self.assertTrue(eligible(self.user, self.user.account_activity, self.now))
+        self.assertIn('notices=1', self.run_cleanup())
+        self.assertIn('one year', mail.outbox[0].body)
+        self.assertIsNotNone(AccountActivity.objects.get(user=self.user).delete_after)
+
+    def test_unverified_address_can_receive_notice_but_invalid_address_cannot(self):
+        EmailAddress.objects.filter(user=self.user).update(verified=False)
+        self.assertTrue(eligible(self.user, self.user.account_activity, self.now))
+        self.assertIn('notices=1', self.run_cleanup())
+        self.user.email = 'not-an-address'
+        self.assertFalse(eligible(self.user, self.user.account_activity, self.now))
+
+    def test_current_paid_period_and_uncertain_billing_protect_even_if_active_flag_is_false(self):
+        profile = self.user.profile
+        profile.subscription_id = 'sub_current'
+        profile.end_date = self.now.date() + timedelta(days=10)
+        profile.save()
+        self.assertFalse(eligible(self.user, self.user.account_activity, self.now))
+        profile.end_date = self.now.date() - timedelta(days=1)
+        profile.save()
+        provision = BillingProvisioning.objects.create(user=self.user, status='failed', outcome_uncertain=True)
+        self.assertFalse(eligible(self.user, self.user.account_activity, self.now))
+        provision.outcome_uncertain = False
+        provision.save()
+        self.assertTrue(eligible(self.user, self.user.account_activity, self.now))
+
+    def test_saved_flights_and_nonzero_totals_protect_account_even_after_notice(self):
         self.run_cleanup()
         aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172', aircraft_category='A', aircraft_class='SEL', piston=True, small=True)
+        tail = TailNumber.objects.create(user=self.user, aircraft=aircraft, registration='N123', is_91=True)
+        Flight.objects.create(user=self.user, aircraft_type=aircraft, registration=tail, date=self.now.date(), duration=1, pilot_in_command=True, route='KAAA-KBBB', operating_rule='91')
         self.assertIn('canceled=1', self.run_cleanup(now=self.now + timedelta(days=31)))
         self.assertTrue(Aircraft.objects.filter(pk=aircraft.pk).exists())
         aircraft.delete()
@@ -219,7 +262,7 @@ class InactiveAccountTests(TestCase):
         with flight_date_timezone('America/Chicago'):
             record_activity(self.user)
         self.assertEqual(AccountActivity.objects.get(user=self.user).timezone_name, 'America/Chicago')
-        AccountActivity.objects.filter(user=self.user).update(last_seen_at=self.now - relativedelta(months=7))
+        AccountActivity.objects.filter(user=self.user).update(last_seen_at=self.now - relativedelta(months=13))
         self.run_cleanup()
         self.assertIn('midnight (12:00 AM) at the start of', mail.outbox[-1].body)
         self.assertIn('(America/Chicago)', mail.outbox[-1].body)
@@ -292,8 +335,100 @@ class InactiveAccountTests(TestCase):
         self.assertNotContains(response, 'auth_hash')
 
     @override_settings(SECURE_SSL_REDIRECT=False)
-    def test_information_download_refuses_to_imply_complete_export_after_saved_records(self):
+    def test_information_download_includes_unused_aircraft_records(self):
         from django.urls import reverse
         self.client.force_login(self.user)
         Aircraft.objects.create(user=self.user, aircraft_type='C172', aircraft_category='A', aircraft_class='SEL', piston=True, small=True)
-        self.assertEqual(self.client.get(reverse('account_information_download')).status_code, 409)
+        response = self.client.get(reverse('account_information_download'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['aircraft'][0]['aircraft_type'], 'C172')
+
+    def test_between_six_months_and_one_year_is_not_eligible(self):
+        recent = self.now - relativedelta(months=9)
+        AccountActivity.objects.filter(user=self.user).update(last_seen_at=recent)
+        self.assertIn('notices=0', self.run_cleanup())
+
+    @override_settings(SECURE_SSL_REDIRECT=False)
+    def test_account_download_includes_profile_and_old_billing_without_internal_credentials(self):
+        from django.urls import reverse
+        profile = self.user.profile
+        profile.customer_id = 'cus_old'
+        profile.subscription_id = 'sub_old'
+        profile.canceled = True
+        profile.pilot_certificate_number = '1234567'
+        profile.save()
+        BillingProvisioning.objects.create(user=self.user, status='completed',
+            stripe_customer_id='cus_old', stripe_subscription_id='sub_old', customer_request_key='private-operation-key')
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('account_information_download'))
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload['profile']['pilot_certificate_number'], '1234567')
+        self.assertEqual(payload['billing_history'][0]['stripe_subscription_id'], 'sub_old')
+        self.assertNotContains(response, 'private-operation-key')
+
+    def test_free_access_prevents_notices_and_cancels_an_existing_deletion_queue_entry(self):
+        profile = self.user.profile
+        profile.customer_id = 'cus_old'
+        profile.subscription_id = 'sub_old'
+        profile.canceled = True
+        profile.free_access = True
+        profile.save()
+        self.assertIn('notices=0', self.run_cleanup())
+        profile.free_access = False
+        profile.save()
+        self.run_cleanup()
+        state = AccountActivity.objects.get(user=self.user)
+        self.assertIsNotNone(state.delete_after)
+        profile.free_access = True
+        profile.save()
+        self.assertIn('canceled=1', self.run_cleanup(now=state.delete_after))
+        state.refresh_from_db()
+        self.assertIsNone(state.delete_after)
+        self.assertTrue(get_user_model().objects.filter(pk=self.user.pk).exists())
+
+    def test_aircraft_and_registration_definitions_without_flights_can_receive_notice(self):
+        aircraft = Aircraft.objects.create(user=self.user, aircraft_type='A320', aircraft_category='A', aircraft_class='MEL', turbine=True, large=True)
+        TailNumber.objects.create(user=self.user, aircraft=aircraft, registration='N123', is_91=True)
+        self.assertTrue(eligible(self.user, self.user.account_activity, self.now))
+        self.assertIn('notices=1', self.run_cleanup())
+
+    def test_live_stripe_state_resolves_old_active_flag_without_changing_profile(self):
+        p = self.user.profile
+        p.active = True
+        p.customer_id = 'cus_legacy'
+        p.subscription_id = 'sub_legacy'
+        p.end_date = self.now.date() - timedelta(days=400)
+        p.save()
+        self.assertTrue(eligible(self.user, self.user.account_activity, self.now))
+        p.refresh_from_db()
+        self.assertTrue(p.active)  # Provider inspection is read-only.
+        self.stripe_retrieve.return_value = {'status':'active'}
+        self.assertFalse(eligible(self.user, self.user.account_activity, self.now))
+
+    def test_provider_failure_preserves_account_and_does_not_start_notice(self):
+        import stripe
+        p=self.user.profile
+        p.subscription_id='sub_unavailable'
+        p.save()
+        self.stripe_retrieve.side_effect=stripe.APIConnectionError('Unavailable')
+        with self.assertRaises(CommandError):
+            self.run_cleanup()
+        self.assertIsNone(AccountActivity.objects.get(user=self.user).notice_sent_at)
+        self.assertTrue(get_user_model().objects.filter(pk=self.user.pk).exists())
+
+    @override_settings(SECURE_SSL_REDIRECT=False)
+    def test_legacy_account_without_profile_can_log_in_cancel_notice_and_download(self):
+        from profile.models import Profile
+        from django.urls import reverse
+        self.run_cleanup()
+        Profile.objects.filter(user=self.user).delete()
+        self.user.refresh_from_db()
+        self.client.force_login(self.user)
+        self.assertTrue(Profile.objects.filter(user=self.user).exists())
+        response=self.client.get(reverse('account_information_download'))
+        self.assertEqual(response.status_code,200)
+        self.assertIsNone(AccountActivity.objects.get(user=self.user).delete_after)
+        # Also handle an already-signed-in session whose Profile was removed.
+        Profile.objects.filter(user=self.user).delete()
+        self.assertEqual(self.client.get(reverse('account_information_download')).status_code,200)

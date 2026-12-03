@@ -101,6 +101,21 @@ class AccountDeletionPolicyAdmin(SuperuserDeletionControlsAdmin):
     list_display = ('__str__', 'pause_automatic_deletions')
     fields = ('pause_automatic_deletions',)
 
+    def changelist_view(self, request, extra_context=None):
+        from django.core.exceptions import PermissionDenied
+        from django.shortcuts import redirect
+        from django.urls import reverse
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        if AccountDeletionPolicy.objects.filter(pk=1).exists():
+            return redirect(reverse('admin:accounts_accountdeletionpolicy_change', args=[1]))
+        return redirect(reverse('admin:accounts_accountdeletionpolicy_add'))
+
+    def changeform_view(self, request, object_id=None, form_url='', extra_context=None):
+        context = dict(extra_context or {})
+        context.update(title='Automatic Account Deletion Controls', subtitle=None)
+        return super().changeform_view(request, object_id, form_url, context)
+
     def has_add_permission(self, request):
         return self.has_module_permission(request) and not AccountDeletionPolicy.objects.exists()
 

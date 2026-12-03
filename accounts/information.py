@@ -23,21 +23,29 @@ def download(request):
     from allauth.account.models import EmailAddress
     from allauth.socialaccount.models import SocialAccount
     from api.models import DeviceSession
-    from flights.models import Total, LogbookSequence
+    from flights.models import Total, LogbookSequence, Aircraft, TailNumber, Stat, Power, Regs, Weight, AircraftAttributeTotal
     from .models import AccountActivity
-    profile = user.profile
+    from payments.models import BillingProvisioning
+    from profile.models import Profile
+    profile = Profile.objects.filter(user=user).first()
     data = {
         'account': {name: getattr(user, name) for name in ('id', 'username', 'first_name', 'last_name', 'email', 'date_joined', 'last_login', 'is_active')},
         'profile': {field.name: getattr(profile, field.name) for field in profile._meta.concrete_fields
-                    if field.name not in ('id', 'user', 'encrypted_signature')},
+                    if field.name not in ('id', 'user', 'encrypted_signature')} if profile else None,
         'email_addresses': list(EmailAddress.objects.filter(user=user).values('email', 'verified', 'primary')),
         'connected_accounts': list(SocialAccount.objects.filter(user=user).values('provider', 'uid', 'last_login', 'date_joined')),
         'device_sessions': list(DeviceSession.objects.filter(user=user).values('id', 'device_model', 'platform', 'os_version', 'app_version', 'created_at', 'last_seen_at', 'expires_at', 'revoked_at')),
         'activity': list(AccountActivity.objects.filter(user=user).values('last_seen_at', 'timezone_name', 'notice_sent_at', 'reminder_sent_at', 'final_notice_sent_at', 'delete_after')),
+        'aircraft': list(Aircraft.objects.filter(user=user).values()),
+        'registrations': list(TailNumber.objects.filter(user=user).values()),
+        'summary_records': {model._meta.model_name:list(model.objects.filter(user=user).values())
+                            for model in (Stat, Power, Regs, Weight, AircraftAttributeTotal)},
         'totals': list(Total.objects.filter(user=user).values()),
         'logbook_sequence': list(LogbookSequence.objects.filter(user=user).values()),
         'groups': list(user.groups.values_list('name', flat=True)),
-        'note': 'Passwords, authentication tokens, private signing keys, and internal administrator audit records are not included.',
+        'billing_history': list(BillingProvisioning.objects.filter(user=user).values(
+            'status', 'created_at', 'updated_at', 'stripe_customer_id', 'stripe_subscription_id')),
+        'note': 'Passwords, authentication tokens, private signing keys, and internal operational/audit records are not included.',
     }
     response = JsonResponse(data, json_dumps_params={'indent': 2})
     response['Content-Disposition'] = 'attachment; filename="Direct2Logbook - Account Information.json"'

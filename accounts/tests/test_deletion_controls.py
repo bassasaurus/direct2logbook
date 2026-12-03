@@ -206,3 +206,22 @@ class AutomaticDeletionControlsTests(TestCase):
             self.assertEqual(self.client.post(reverse(f'admin:accounts_{model}_delete', args=[key]), {'post': 'yes'}).status_code, 403)
         self.assertTrue(AccountDeletionPolicy.objects.filter(pk=1).exists())
         self.assertTrue(AccountActivity.objects.filter(user=self.user).exists())
+
+    def test_global_controls_link_opens_singleton_form_directly_with_its_title(self):
+        operator = get_user_model().objects.create_superuser('operator', 'operator@example.com', 'test-pass')
+        self.client.force_login(operator)
+        url = reverse('admin:accounts_accountdeletionpolicy_changelist')
+        target = reverse('admin:accounts_accountdeletionpolicy_change', args=[1])
+        self.assertRedirects(self.client.get(url), target)
+        response = self.client.get(target)
+        self.assertEqual(response.context['title'], 'Automatic Account Deletion Controls')
+        self.assertIsNone(response.context['subtitle'])
+        self.assertContains(response, 'Pause Automatic Deletions')
+
+    def test_missing_controls_link_opens_creation_form_without_creating_on_get(self):
+        operator = get_user_model().objects.create_superuser('operator', 'operator@example.com', 'test-pass')
+        self.client.force_login(operator)
+        AccountDeletionPolicy.objects.all().delete()
+        self.assertRedirects(self.client.get(reverse('admin:accounts_accountdeletionpolicy_changelist')),
+                             reverse('admin:accounts_accountdeletionpolicy_add'))
+        self.assertFalse(AccountDeletionPolicy.objects.exists())
