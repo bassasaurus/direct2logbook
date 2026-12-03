@@ -45,14 +45,68 @@ class SupportAccessSessionAdmin(ReadOnlyRecordAdmin):
 from .models import AccountActivity
 
 
+class SuperuserDeletionControlsAdmin(admin.ModelAdmin):
+    actions = None
+
+    def has_module_permission(self, request):
+        return bool(request and request.user.is_active and request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(AccountActivity)
-class AccountActivityAdmin(ReadOnlyRecordAdmin):
-    list_display = ('user', 'deletion_status', 'last_seen_at', 'timezone_name', 'notice_sent_at', 'delete_after')
+class AccountActivityAdmin(SuperuserDeletionControlsAdmin):
+    list_display = ('user', 'hold_deletion', 'deletion_status', 'last_seen_at', 'timezone_name', 'notice_sent_at', 'delete_after')
+    list_filter = ('hold_deletion',)
     search_fields = ('user__username', 'user__email')
     exclude = ('notice_email_digest',)
 
-    def get_readonly_fields(self, request, obj=None):
-        return super().get_readonly_fields(request, obj) + ('deletion_status',)
+    def has_add_permission(self, request):
+        return False
 
-    def has_view_permission(self, request, obj=None):
-        return request.user.is_active and request.user.is_superuser
+    def get_readonly_fields(self, request, obj=None):
+        return tuple(field.name for field in self.model._meta.fields
+                     if field.name not in (*self.exclude, 'hold_deletion', 'deletion_hold_reason')) + ('deletion_status',)
+
+    def save_model(self, request, obj, form, change):
+        from django.contrib.auth import get_user_model
+        from django.core.exceptions import PermissionDenied
+        from django.db import transaction
+        if not self.has_change_permission(request, obj):
+            raise PermissionDenied
+        database = obj._state.db or 'default'
+        with transaction.atomic(using=database):
+            if not get_user_model().objects.using(database).select_for_update().filter(pk=obj.user_id).exists():
+                raise PermissionDenied('This account no longer exists.')
+            # Update only administrator-owned controls, never stale activity or
+            # notice fields. The user lock serializes this with cleanup.
+            if not AccountActivity.objects.using(database).filter(pk=obj.pk).update(
+                hold_deletion=obj.hold_deletion, deletion_hold_reason=obj.deletion_hold_reason,
+            ):
+                raise PermissionDenied('This activity record no longer exists.')
+
+
+from .models import AccountDeletionPolicy
+
+
+@admin.register(AccountDeletionPolicy)
+class AccountDeletionPolicyAdmin(SuperuserDeletionControlsAdmin):
+    list_display = ('__str__', 'pause_automatic_deletions')
+    fields = ('pause_automatic_deletions',)
+
+    def has_add_permission(self, request):
+        return self.has_module_permission(request) and not AccountDeletionPolicy.objects.exists()
+
+    def save_model(self, request, obj, form, change):
+        from django.core.exceptions import PermissionDenied
+        if not self.has_change_permission(request, obj):
+            raise PermissionDenied
+        obj.pk = 1
+        super().save_model(request, obj, form, change)

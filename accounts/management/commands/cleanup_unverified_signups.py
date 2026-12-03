@@ -8,6 +8,7 @@ from django.db.models import Exists, OuterRef
 from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 
+from accounts.automatic_deletion import deletion_blocker
 from api.models import MobileSyncReceipt
 from csv_app.models import CSVImportBatch
 from flights.models import Aircraft, Flight, Imported, TailNumber
@@ -61,6 +62,7 @@ class Command(BaseCommand):
         cutoff = timezone.now() - timedelta(days=options['days'])
         ids = list(candidates(cutoff).order_by('pk').values_list('pk', flat=True)[:options['limit']])
         if options['dry_run']:
+            ids = [pk for pk in ids if self.preview_allowed(pk)]
             self.stdout.write(f'Would remove {len(ids)} unverified signup(s) older than {options["days"]} days. No changes made.')
             return
         deleted = skipped = 0
@@ -73,6 +75,9 @@ class Command(BaseCommand):
                     if user is None or not candidates(cutoff).filter(pk=user_id).exists():
                         skipped += 1
                         continue
+                    if deletion_blocker(user.pk, using=user._state.db or 'default'):
+                        skipped += 1
+                        continue
                     # Use the existing deletion hooks for tokens, confirmations,
                     # sessions and owned rows; never bypass them with raw SQL.
                     user.delete()
@@ -80,3 +85,9 @@ class Command(BaseCommand):
             except ProtectedError:
                 skipped += 1
         self.stdout.write(f'Removed {deleted} unverified signup(s); skipped {skipped}. Grace period: {options["days"]} days.')
+
+    @staticmethod
+    def preview_allowed(user_id):
+        with transaction.atomic():
+            user = get_user_model().objects.select_for_update().filter(pk=user_id).first()
+            return user is not None and deletion_blocker(user.pk, using=user._state.db or 'default') is None

@@ -47,8 +47,9 @@ never starts a deletion deadline. Email acceptance is not a delivery/open receip
 `python manage.py cleanup_inactive_accounts` previews notices/deletions without
 sending mail or changing accounts. Add `--apply` to act. Default limit is 100
 notices/deletions per run. It reports counts without private account information.
-Admin > Accounts > Account Activity exposes the activity/notice/deadline read-only
-to superusers. The user Admin record also shows the read-only deletion status:
+Admin > Accounts > Account Activity exposes activity, notice timestamps, and the
+deletion deadline read-only to superusers. Only Hold Deletion and its optional
+reason can be edited. The user Admin record also shows the read-only deletion status:
 Notified 30, Reminder 7, or Final <date>. These reflect successfully sent notices.
 Ordinary users have no access to these Admin views.
 
@@ -66,3 +67,36 @@ The reviewed monitored crontab catalog installs this job at **03:55 UTC daily**
 on deployment via the existing installer. Its failures/recovery use existing
 app-managed job monitoring and alerts; no new worker, Beat, or service is added.
 Do not run `--apply` against a restored or production database for testing.
+
+
+## Superuser Deletion Controls
+
+- **Per account:** Admin > Accounts > Account Activity > select the account >
+  Hold Deletion. An optional reason explains the hold. The User admin's Account
+  Deletion Status links directly to these controls and indicates when held.
+- **Global:** Admin > Accounts > Automatic Account Deletion Controls > Pause
+  Automatic Deletions. There is exactly one controls row. The migration creates
+  it with deletion unpaused, preserving the existing policy.
+
+Both controls protect the account from **both** automatic cleanup commands:
+never-verified signup cleanup and six-month inactive-account cleanup. They do
+not change manual account deletion or processing of external-resource cleanup
+for accounts already deleted. Notices/reminders/final notices continue normally.
+
+Holds survive web/mobile sign-ins even when the pending notice is canceled.
+Activity, notice timestamps, and deadlines cannot be forged through the hold form.
+Django's Admin change log records the operator and changed control fields. Staff
+without superuser status cannot view or change these controls, even with explicit
+model permissions. Individual activity/policy deletion through Admin is blocked.
+
+Deletion checks run under a transaction immediately before removal, using the
+same user/activity lock order as Admin holds. The global controls are reread and
+locked for each removal, so changing the pause also affects the remainder of an
+ongoing batch. Missing controls or activity rows prevent automatic deletion.
+Controls cannot undo an account deletion that has already committed.
+
+Pausing/holding does not reset existing notice deadlines. Releasing a control
+allows a subsequent cleanup run to delete accounts whose full notice periods
+have already elapsed, provided eligibility is still satisfied. No cron or worker
+service changes are needed. Neither control is exposed to mobile or ordinary
+user settings/API forms.

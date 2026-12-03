@@ -46,7 +46,12 @@ class EmailRequiredUserAdmin(UserAdmin):
     def account_deletion_status(self, obj):
         from accounts.models import AccountActivity
         activity = AccountActivity.objects.filter(user=obj).first()
-        return activity.deletion_status if activity else 'Not Scheduled'
+        if activity is None:
+            return 'Not Scheduled'
+        from django.utils.html import format_html
+        label = f'Held · {activity.deletion_status}' if activity.hold_deletion else activity.deletion_status
+        return format_html('{} · <a href="{}">Deletion Controls</a>', label,
+            reverse('admin:accounts_accountactivity_change', args=[activity.pk]))
 
     @admin.display(description='Read-Only Support Access')
     def support_access_link(self, obj):
@@ -68,10 +73,11 @@ class EmailRequiredUserAdmin(UserAdmin):
         # Account deletion is a separate authorized cascade with its own billing
         # and external-resource checks; read-only views block individual deletion.
         from operations.admin_utils import ReadOnlyRecordAdmin
+        from accounts.models import AccountActivity
         if self.has_delete_permission(request):
             permissions.difference_update(
                 model._meta.verbose_name for model, model_admin in self.admin_site._registry.items()
-                if isinstance(model_admin, ReadOnlyRecordAdmin)
+                if isinstance(model_admin, ReadOnlyRecordAdmin) or model is AccountActivity
             )
         for user in objs:
             try:
