@@ -10,8 +10,12 @@ from accounts.models import AccountDeletionCleanup
 
 
 class LegacyAccountMigrationTests(TransactionTestCase):
+    def setUp(self):
+        super().setUp()
+        self.latest_targets = MigrationExecutor(connection).loader.graph.leaf_nodes()
+
     def tearDown(self):
-        MigrationExecutor(connection).migrate([('accounts', '0002_ensure_deletion_cleanup_table')])
+        MigrationExecutor(connection).migrate(self.latest_targets)
         super().tearDown()
 
     def test_legacy_initial_history_without_cleanup_table_is_repaired(self):
@@ -22,6 +26,8 @@ class LegacyAccountMigrationTests(TransactionTestCase):
         with self.assertRaisesMessage(CommandError, 'accounts_accountdeletioncleanup'):
             call_command('check_database_schema', stdout=StringIO())
         MigrationExecutor(connection).migrate([('accounts', '0002_ensure_deletion_cleanup_table')])
+        self.assertIn(AccountDeletionCleanup._meta.db_table, connection.introspection.table_names())
+        MigrationExecutor(connection).migrate(self.latest_targets)
         call_command('check_database_schema', stdout=StringIO())
         job = AccountDeletionCleanup.objects.create(customer_ids=['cus_test'])
         self.assertTrue(AccountDeletionCleanup.objects.filter(pk=job.pk).exists())
