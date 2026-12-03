@@ -23,6 +23,7 @@ django-celery-beat==2.8.1
 django-columns==0.1.0
 django-extensions==4.1
 django-extra-views==0.16.0
+django-impersonate==1.9.5
 django-picklefield==3.3
 django-recaptcha==4.1.0
 django-signature-pad==0.7.0

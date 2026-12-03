@@ -5,7 +5,12 @@ from .views import (
     PasswordResetFromKeyView, AllauthPasswordResetFromKeyDoneView
 )
 
+from . import support_access
+
 urlpatterns = [
+    path('support/view-as/<int:user_id>/', support_access.start, name='support_access_start'),
+    path('support/exit/', support_access.stop, name='support_access_stop'),
+    path('support/exit/', support_access.stop, name='impersonate-stop'),
     path('accounts/session-token/', login_session_token, name='login_session_token'),
     path('accounts/user/update/<int:pk>/',
          UserUpdateView.as_view(), name='user_update'),

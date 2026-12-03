@@ -90,7 +90,7 @@ class ProfileView(LoginRequiredMixin, TemplateView):
         context['passed_end_date'] = billing_period_expired(profile)
         context['cancellation_scheduled'] = cancellation_scheduled(profile)
 
-        context['checkout_request'] = signing.dumps(
+        context['checkout_request'] = '' if getattr(user, 'is_impersonate', False) else signing.dumps(
             {'user': user.pk, 'nonce': uuid.uuid4().hex}, salt=SALT)
 
         signature = profile if profile.encrypted_signature else None

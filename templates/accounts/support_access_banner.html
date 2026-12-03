@@ -1,0 +1,7 @@
+{% if request.support_access %}
+<div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 sticky-top" style="top: 100px; z-index: 1040" role="status">
+<div><strong>Read-Only Support — Viewing as {{ request.user.get_full_name|default:request.user.username }}</strong>
+<div class="small">Signing and changes are blocked. Expires at {{ request.support_access.expires_at|date:'H:i T' }}.</div></div>
+<form method="post" action="{% url 'support_access_stop' %}" class="mb-0" data-support-exit>{% csrf_token %}<button class="btn btn-dark" type="submit">Exit Support Access</button></form>
+</div>
+{% endif %}
