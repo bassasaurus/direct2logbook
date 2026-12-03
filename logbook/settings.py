@@ -112,6 +112,7 @@ INSTALLED_APPS = [
     'errors',
     'profile',
     'accounts',
+    'impersonate',
     'flights',
     'pdf_output',
     'csv_app',
@@ -203,6 +204,7 @@ MIDDLEWARE = [
     'flights.local_dates.FlightDateTimezoneMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'accounts.support_access.SupportAccessMiddleware',
     'allauth.account.middleware.AccountMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -486,3 +488,16 @@ AIRPORT_SYNC_REPORT_DIR = config(
 
 # Existing production log/lock directory; restored local databases cannot run maintenance.
 APP_TASK_LOG_DIR = config('APP_TASK_LOG_DIR', default='/home/blakepowell/logs')
+
+# Support access: custom start/stop endpoints enforce CSRF, reason and audit.
+IMPERSONATE = {
+    'REQUIRE_SUPERUSER': True,
+    'ALLOW_SUPERUSER': False,
+    'READ_ONLY': True,
+    'MAX_DURATION': 15 * 60,
+    'CUSTOM_USER_QUERYSET': 'accounts.support_access.targets',
+    'REDIRECT_URL': '/home/',
+    # Our audit records reason, expiry and non-explicit termination as well.
+    # Avoid the package log's storage of raw Django session keys.
+    'DISABLE_LOGGING': True,
+}

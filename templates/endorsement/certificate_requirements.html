@@ -15,8 +15,9 @@
   <p class="small text-muted mb-3">Part 61 · Shared Airplane-Category Requirements · Detailed Flight Entries Only. Class-specific training and add-on ratings are not evaluated. Checkmarks indicate recorded time or route requirements met. Towered airports, paired takeoffs, and full-stop day landings are assumed where required. Distances use resolved route stops and great-circle estimates. Night full stops use their recorded count. VFR/IFR, training-purpose, and instructor qualifications require review where not recorded. Opening balances are excluded. Private Pilot night-route, night-pattern, solo-route, towered-operation, and recent-preparation items require your confirmation before a checkmark appears. Mark Completed records your own confirmation; it does not create an instructor endorsement.</p>
 
   <details class="card lesson-history mb-2" id="certificate-private" {% if progress_open == 'private' %}open{% endif %}>
-    <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold d-inline-flex align-items-center gap-1">Private Pilot {% include 'endorsement/certificate_completion_icon.html' with certificate='private' complete=certificate_completion.private %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
+    <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold fs-5 d-inline-flex align-items-center gap-1">Private Pilot {% include 'endorsement/certificate_completion_icon.html' with certificate='private' complete=certificate_completion.private %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
     <div class="card-body pt-0"><div class="row g-3"><div class="col-12 col-xl-7">
+      <hr class="mt-0 mb-2">
       <h3 class="h6">Eligibility and Tests</h3>
       <p>Age 17 or older; English proficiency; required ground and flight training, instructor endorsements, and successful knowledge and practical tests. Hold a student, sport, or recreational pilot certificate.</p>
       <h3 class="h6">Flight Experience</h3>
@@ -34,8 +35,9 @@
   </details>
 
   <details class="card lesson-history mb-2" id="certificate-instrument" {% if progress_open == 'instrument' %}open{% endif %}>
-    <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold d-inline-flex align-items-center gap-1">Instrument Rating {% include 'endorsement/certificate_completion_icon.html' with certificate='instrument' complete=certificate_completion.instrument %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
+    <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold fs-5 d-inline-flex align-items-center gap-1">Instrument Rating {% include 'endorsement/certificate_completion_icon.html' with certificate='instrument' complete=certificate_completion.instrument %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
     <div class="card-body pt-0"><div class="row g-3"><div class="col-12 col-xl-7">
+      <hr class="mt-0 mb-2">
       <h3 class="h6">Eligibility and Tests</h3>
       <p>Hold, or concurrently apply for, a private pilot certificate with an airplane rating. Meet English proficiency, ground and flight training, endorsement, knowledge-test, and practical-test requirements. An existing instrument rating can affect the knowledge-test requirement.</p>
       <h3 class="h6">Instrument-Airplane Experience</h3>
@@ -53,8 +55,9 @@
   </details>
 
   <details class="card lesson-history mb-2" id="certificate-commercial" {% if progress_open == 'commercial' %}open{% endif %}>
-    <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold d-inline-flex align-items-center gap-1">Commercial Pilot {% include 'endorsement/certificate_completion_icon.html' with certificate='commercial' complete=certificate_completion.commercial %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
+    <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold fs-5 d-inline-flex align-items-center gap-1">Commercial Pilot {% include 'endorsement/certificate_completion_icon.html' with certificate='commercial' complete=certificate_completion.commercial %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
     <div class="card-body pt-0"><div class="row g-3"><div class="col-12 col-xl-7">
+      <hr class="mt-0 mb-2">
       <h3 class="h6">Eligibility and Tests</h3>
       <p>Age 18 or older; English proficiency; at least a private pilot certificate unless a regulatory exception applies; required ground and flight training, instructor endorsements, and successful knowledge and practical tests. Without the appropriate instrument rating, commercial airplane privileges carry limitations under § 61.133(b)(1).</p>
       <h3 class="h6">Flight Experience</h3>
@@ -72,8 +75,9 @@
   </details>
 
   <details class="card lesson-history mb-2" id="certificate-atp" {% if progress_open == 'atp' %}open{% endif %}>
-    <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold d-inline-flex align-items-center gap-1">Airline Transport Pilot (ATP) {% include 'endorsement/certificate_completion_icon.html' with certificate='atp' complete=certificate_completion.atp %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
+    <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold fs-5 d-inline-flex align-items-center gap-1">Airline Transport Pilot (ATP) {% include 'endorsement/certificate_completion_icon.html' with certificate='atp' complete=certificate_completion.atp %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
     <div class="card-body pt-0"><div class="row g-3"><div class="col-12 col-xl-7">
+      <hr class="mt-0 mb-2">
       <h3 class="h6">Eligibility and Tests</h3>
       <p>Age <strong>23 or older</strong> for an unrestricted ATP; English proficiency and good moral character. Normally hold a Commercial Pilot certificate and Instrument Rating; § 61.153(d) also provides military and qualifying foreign-license routes. Meet knowledge and practical-test requirements.</p>
       <h3 class="h6">Airplane Experience — Unrestricted ATP</h3>

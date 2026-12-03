@@ -32,6 +32,24 @@ class MyUserChangeForm(EmailRequiredMixin, UserChangeForm):
 
 
 class EmailRequiredUserAdmin(UserAdmin):
+    def get_readonly_fields(self, request, obj=None):
+        fields = tuple(super().get_readonly_fields(request, obj))
+        return fields + ('support_access_link',) if request.user.is_superuser and obj else fields
+
+    def get_fieldsets(self, request, obj=None):
+        fields = super().get_fieldsets(request, obj)
+        if request.user.is_superuser and obj:
+            fields = tuple(fields) + (('Support', {'fields': ('support_access_link',)}),)
+        return fields
+
+    @admin.display(description='Read-Only Support Access')
+    def support_access_link(self, obj):
+        if obj.is_superuser or not obj.is_active:
+            return 'Unavailable for superusers or inactive accounts.'
+        from django.utils.html import format_html
+        return format_html('<a href="{}">View as This User (Read Only)</a>',
+            reverse('support_access_start', args=[obj.pk]))
+
     form = MyUserChangeForm
     add_form = MyUserCreationForm
     add_fieldsets = ((None, {

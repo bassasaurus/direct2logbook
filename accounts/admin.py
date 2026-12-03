@@ -25,3 +25,18 @@ class AccountDeletionCleanupAdmin(admin.ModelAdmin):
             publish_cleanup(str(cleanup_id))
         self.message_user(
             request, 'Cleanup retries requested. Pending records remain until cleanup succeeds.')
+
+
+from operations.admin_utils import ReadOnlyRecordAdmin
+from .models import SupportAccessSession
+
+
+@admin.register(SupportAccessSession)
+class SupportAccessSessionAdmin(ReadOnlyRecordAdmin):
+    list_display = ('administrator', 'target', 'reason', 'started_at', 'expires_at', 'ended_at', 'end_reason')
+    list_filter = ('end_reason',)
+    search_fields = ('administrator__username', 'target__username', 'reason')
+    exclude = ('session_digest',)
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_active and request.user.is_superuser

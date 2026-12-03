@@ -46,6 +46,7 @@
             <div class="text-success"{% if 'account-welcome-back' not in message.tags or request.resolver_match.url_name != 'home' %} data-animate-delay="2" data-animate="fadeOutUp" data-animate-duration=".5"{% endif %} role="alert">{{ message }}</div>
           {% endif %}
         {% endfor %}
+        {% include 'accounts/support_access_banner.html' %}
         {% include 'blocks/breadcrumb.html' %}
         {% load page_navigation %}{% page_actions %}
         <div class="page-content-surface">

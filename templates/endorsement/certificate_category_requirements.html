@@ -4,8 +4,9 @@
 {% if progress_class == 'BALLOON' %}<p class="small">Balloon records do not distinguish gas from airborne-heater flights or record ascent height. Logged totals show balloon evidence; confirm it applies to the selected path. Ascent requirements are measured above the launch site.</p>{% endif %}
 {% for section in certificate_sections %}
 <details class="card lesson-history mb-2" id="certificate-{{ section.key }}"{% if progress_open == section.key %} open{% endif %}>
-  <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold d-inline-flex align-items-center gap-1">{{ section.title }} {% include 'endorsement/certificate_completion_icon.html' with certificate=section.key complete=section.complete %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
+  <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold fs-5 d-inline-flex align-items-center gap-1">{{ section.title }} {% include 'endorsement/certificate_completion_icon.html' with certificate=section.key complete=section.complete %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
   <div class="card-body pt-0"><div class="row g-3"><div class="col-12 col-xl-7">
+      <hr class="mt-0 mb-2">
     <h3 class="h6">Eligibility and Tests</h3>
     <p>{% if section.age %}Minimum age {{ section.age }}. {% endif %}Meet the applicable English-language, certificate, training, instructor-endorsement, knowledge-test and practical-test requirements. Review exceptions and special credits with your instructor.</p>
     <h3 class="h6">Flight Experience</h3>

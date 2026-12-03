@@ -383,6 +383,8 @@ class EndorsementForm(forms.Form):
 
 
 def sign_endorsement(user, flight, form, *, invitation=None, signing_actor=None):
+    if getattr(user, 'is_impersonate', False) or getattr(signing_actor, 'is_impersonate', False):
+        raise ValidationError('Signing is unavailable during support access.')
     from .models import Endorsement
     from .verification import check_challenge
     if (flight is not None and flight.user_id != user.pk) or (form.user is not None and form.user.pk != user.pk):

@@ -201,5 +201,7 @@ def resend_invitation(user, invitation, build_url):
 
 
 def require_account_signer(user, form):
+    if getattr(user, 'is_impersonate', False):
+        raise ValidationError('Signing is unavailable during support access.')
     if not user.is_authenticated or not user.profile.cfi_features_enabled or not form.cleaned_data.get('issuing_instructor') or form.cleaned_data.get('instructor_email', '').casefold() != user.email.casefold():
         raise ValidationError('Sign Here is available only for your own instructor endorsements with Instructor Features enabled.')
