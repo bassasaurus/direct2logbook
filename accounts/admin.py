@@ -40,3 +40,19 @@ class SupportAccessSessionAdmin(ReadOnlyRecordAdmin):
 
     def has_view_permission(self, request, obj=None):
         return request.user.is_active and request.user.is_superuser
+
+
+from .models import AccountActivity
+
+
+@admin.register(AccountActivity)
+class AccountActivityAdmin(ReadOnlyRecordAdmin):
+    list_display = ('user', 'deletion_status', 'last_seen_at', 'timezone_name', 'notice_sent_at', 'delete_after')
+    search_fields = ('user__username', 'user__email')
+    exclude = ('notice_email_digest',)
+
+    def get_readonly_fields(self, request, obj=None):
+        return super().get_readonly_fields(request, obj) + ('deletion_status',)
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_active and request.user.is_superuser

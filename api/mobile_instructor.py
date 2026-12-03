@@ -10,7 +10,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from endorsement.models import Endorsement, EndorsementInvitation
 from endorsement.instructor_records import (InstructorTestResultForm, tracks_test_result,
-    retention_until, test_result_summary, gold_seal_progress, save_test_result)
+    retention_until, test_result_summary, gold_seal_progress, save_test_result, retained_instructor_records)
 from endorsement.encryption import decrypt_payload
 from endorsement.catalog import short_label
 from logbook.date_formats import display_date
@@ -47,7 +47,7 @@ class MobileInstructorView(APIView):
         enabled = request.user.profile.cfi_features_enabled
         if request.query_params.get('availability')=='1' or not enabled:
             return Response({'enabled':enabled})
-        items = Endorsement.objects.filter(user=request.user,issuing_instructor=True).exclude(kind__in=('LES', 'GND')).select_related(
+        items = retained_instructor_records(Endorsement.objects.filter(user=request.user)).select_related(
             'test_result','replacement','invalidation').prefetch_related('deliveries').order_by('-completed_date','-pk')
         page = Paginator(items,50).get_page(request.query_params.get('page'))
         rows = []

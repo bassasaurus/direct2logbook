@@ -5,9 +5,10 @@ from .views import (
     PasswordResetFromKeyView, AllauthPasswordResetFromKeyDoneView
 )
 
-from . import support_access
+from . import support_access, information
 
 urlpatterns = [
+    path('accounts/information/download/', information.download, name='account_information_download'),
     path('support/view-as/<int:user_id>/', support_access.start, name='support_access_start'),
     path('support/exit/', support_access.stop, name='support_access_stop'),
     path('support/exit/', support_access.stop, name='impersonate-stop'),
