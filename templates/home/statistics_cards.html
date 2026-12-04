@@ -15,20 +15,21 @@
         <td class="text-end text-nowrap">{% if row.difference > 0 %}+{% endif %}{{ row.difference }} {{ row.unit }}<span class="d-block small text-muted">{% if row.percent != None %}{% if row.percent > 0 %}+{% endif %}{{ row.percent }}%{% else %}No Prior-Year Baseline{% endif %}</span></td></tr>{% endfor %}</tbody>
     </table></div>
   </div></section></div>
-  <div class="col-12 col-xl-6 statistics-career"><section class="card h-100"><div class="card-body"><h5>Career Milestones</h5>
+  <div class="col-12 col-xl-6 statistics-career"><section class="card h-100"><div class="card-body">
     <div class="row g-3">
-      <div class="col-12 col-sm-4"><div class="small text-muted">Highest-Hour Month</div>
+      <div class="col-12 col-sm-4"><h5>Highest-Hour Month</h5>
         {% if report.career.highest_month %}<div class="statistics-value">{{ report.career.highest_month.hours|floatformat:1 }}<span> hr</span></div><div><a href="{% url 'flight_by_month' year=report.career.highest_month.month|date:'Y' month=report.career.highest_month.month|date:'b' %}">{{ report.career.highest_month.month|date:'F Y' }}</a></div><div class="small text-muted">{{ report.career.highest_month.flights }} Flight{{ report.career.highest_month.flights|pluralize }}</div>{% else %}<div class="statistics-value">—</div>{% endif %}
       </div>
-      <div class="col-12 col-sm-4"><div class="small text-muted">Busiest Year</div>
+      <div class="col-12 col-sm-4"><h5>Busiest Year</h5>
         {% if report.career.busiest_year %}<div class="statistics-value">{{ report.career.busiest_year.hours|floatformat:1 }}<span> hr</span></div><div><a href="{% url 'flight_by_year' report.career.busiest_year.year %}">{{ report.career.busiest_year.year|unlocalize }}</a></div><div class="small text-muted">{{ report.career.busiest_year.flights }} Flight{{ report.career.busiest_year.flights|pluralize }}</div>{% else %}<div class="statistics-value">—</div>{% endif %}
       </div>
-      <div class="col-12 col-sm-4"><div class="small text-muted">Unique Airports Visited</div><div class="statistics-value">{{ report.career.airport_count }}</div></div>
+      <div class="col-12 col-sm-4"><h5>Unique Airports Visited</h5><div class="statistics-value">{{ report.career.airport_count }}</div></div>
     </div>
   </div></section></div>
   <div class="col-12 col-xl-8"><section class="card h-100 statistics-monthly-card"><div class="card-body">
     <div class="d-flex justify-content-between align-items-baseline gap-2"><h5>Monthly Hours</h5><span class="text-muted small">{{ report.summary.hours }} hr in {{ report.year }}</span></div>
     <div class="statistics-chart" data-statistics-chart="months" role="img" aria-label="Monthly flight hours for {{ report.year }}"></div>
+    <nav class="statistics-month-links" aria-label="Monthly routes for {{ report.year|unlocalize }}">{% for month in report.months %}<a href="{% url 'flight_by_month' year=report.year month=month.label|lower %}" aria-label="{{ month.label }} {{ report.year|unlocalize }} routes">{{ month.label }}</a>{% endfor %}</nav>
     <div hidden data-statistics-fallback class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Month</th><th class="text-end">Hours</th><th class="text-end">Flights</th></tr></thead><tbody>{% for month in report.months %}<tr><th scope="row">{{ month.label }}</th><td class="text-end">{{ month.hours }}</td><td class="text-end">{{ month.flights }}</td></tr>{% endfor %}</tbody></table></div>
   </div></section></div>
   <div class="col-12 col-xl-4"><div class="d-flex flex-column gap-3"><section class="card"><div class="card-body"><h5>Average Flight Duration</h5>

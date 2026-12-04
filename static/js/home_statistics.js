@@ -39,11 +39,11 @@
             formatter: function (item) { var row = rows[item.dataIndex]; return row.hours + ' hr' + (kind === 'aircraft' ? '\n' + row.percent + '%' : ''); } };
           return { backgroundColor: 'transparent', aria: { enabled: true },
             animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches, animationDuration: 250,
-            grid: { top: 18, left: horizontal ? 58 : 42, right: horizontal ? 66 : 20, bottom: 28, containLabel: true },
+            grid: { top: 18, left: horizontal ? 58 : 52, right: horizontal ? 66 : 24, bottom: horizontal ? 28 : 8, containLabel: horizontal },
             textStyle: { fontFamily: getComputedStyle(panel).fontFamily, color: text },
             tooltip: { trigger: 'axis', renderMode: 'richText', valueFormatter: function (value) { return value + ' hr'; } },
             xAxis: horizontal ? { type: 'value', splitLine: { lineStyle: { color: border, type: 'dashed' } }, axisLabel: { color: muted } }
-              : { type: 'category', data: rows.map(function (r) { return r.label; }), axisLine: { lineStyle: { color: border } }, axisTick: { show: false }, axisLabel: { color: muted, interval: 0, fontSize: 11 } },
+              : { type: 'category', data: rows.map(function (r) { return r.label; }), axisLine: { lineStyle: { color: border } }, axisTick: { show: false }, axisLabel: { show: false } },
             yAxis: horizontal ? { type: 'category', inverse: true, data: rows.map(function (r) { return r.label; }), axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: text } }
               : { type: 'value', splitLine: { lineStyle: { color: border, type: 'dashed' } }, axisLabel: { color: muted } },
             series: [{ type: 'bar', name: 'Flight Hours', data: rows.map(function (r) { return Number(r.hours); }), barMaxWidth: 26,
@@ -51,8 +51,14 @@
                 [{ offset: 0, color: dark ? '#a8c7ff' : '#3468ce' }, { offset: 1, color: dark ? '#638ccd' : '#90b1ef' }]), borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] }, label: label }] };
         }
         if (kind === 'aircraft') element.style.height = Math.max(180, data.aircraft.length * 32 + 50) + 'px';
+        function alignMonthLinks() {
+          if (kind !== 'months') return;
+          var links = element.parentElement.querySelector('.statistics-month-links');
+          if (links) links.classList.toggle('statistics-month-links-compact', element.clientWidth < 480);
+        }
+        alignMonthLinks();
         chart.setOption(option(), { notMerge: true }); charts.push(chart);
-        chart.updateStatsTheme = function () { chart.setOption(option(), { notMerge: true }); };
+        chart.updateStatsTheme = function () { alignMonthLinks(); chart.setOption(option(), { notMerge: true }); };
       });
       observer = new ResizeObserver(function () { charts.forEach(function (chart) { chart.resize(); chart.updateStatsTheme(); }); });
       panel.querySelectorAll('[data-statistics-chart]').forEach(function (element) { observer.observe(element); });
