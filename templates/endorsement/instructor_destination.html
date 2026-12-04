@@ -1,0 +1,38 @@
+{% load date_display static %}
+<div id="training-cfi">
+<ul class="nav nav-tabs site-tabs-nav mb-3" role="tablist" aria-label="Instructor Record Types">
+<li class="nav-item" role="presentation"><button class="nav-link{% if instructor_section == 'endorsements' %} active{% endif %}" id="given-endorsements-tab" data-bs-toggle="tab" data-bs-target="#given-endorsements" type="button" role="tab" aria-controls="given-endorsements" aria-selected="{% if instructor_section == 'endorsements' %}true{% else %}false{% endif %}">Endorsements Given</button></li>
+<li class="nav-item" role="presentation"><button class="nav-link{% if instructor_section == 'lessons' %} active{% endif %}" id="given-lessons-tab" data-bs-toggle="tab" data-bs-target="#given-lessons" type="button" role="tab" aria-controls="given-lessons" aria-selected="{% if instructor_section == 'lessons' %}true{% else %}false{% endif %}">Flight Lessons Given</button></li>
+<li class="nav-item" role="presentation"><button class="nav-link{% if instructor_section == 'ground' %} active{% endif %}" id="given-ground-tab" data-bs-toggle="tab" data-bs-target="#given-ground" type="button" role="tab" aria-controls="given-ground" aria-selected="{% if instructor_section == 'ground' %}true{% else %}false{% endif %}">Ground Training Given</button></li>
+</ul><div class="tab-content">
+<div class="tab-pane fade{% if instructor_section == 'endorsements' %} show active{% endif %}" id="given-endorsements" data-training-live-section="issued_endorsements" role="tabpanel" aria-labelledby="given-endorsements-tab" tabindex="0">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+<p class="small text-muted mb-0">Endorsements You've Issued. Keep Instructor Records for at Least 36 Months and Retain Your Own Copies.</p>
+<div class="ms-auto text-end" data-cfi-result-summary aria-live="polite" title="Saved Passed/Failed results. Pending, Discontinued and invalidated or replaced endorsements are excluded.">
+<span class="text-nowrap">Pass <strong data-pass-percentage>{% if test_result_summary.total %}{{ test_result_summary.passed_percent }}%{% else %}—{% endif %}</strong></span>
+<div class="small text-muted" data-result-total>{{ test_result_summary.total }} Completed Test{{ test_result_summary.total|pluralize }}</div>
+</div></div>
+<div class="card mb-3"><div class="card-body py-2" data-gold-seal-progress>
+<strong>Gold Seal Progress</strong>
+<div data-gold-seal-summary>{{ gold_seal_progress.total }}/10 Practical Tests · First-Attempt Pass {{ gold_seal_progress.passed_percent|default_if_none:'—' }}{% if gold_seal_progress.total %}%{% endif %} · {% if gold_seal_progress.performance_met %}Performance Target Met{% else %}Target: 80%{% endif %}</div>
+<p class="small text-muted mb-0">Previous 24 Calendar Months. Mark First Attempt on Qualifying Practical-Test Results. Knowledge Tests and Retests Do Not Count. Pilot and Ground Instructor Qualifications Require Separate Verification.</p>
+</div></div>
+{% include 'endorsement/correction_cards.html' with correction_requests=cfi_corrections %}
+{% include 'endorsement/signoff_pending_cards.html' with pending_invitations=cfi_pending records_target='#cfi-records' %}
+<div id="cfi-records" data-signoff-records data-endorsement-status-url="{% url 'endorsement_status' %}">
+{% include 'endorsement/endorsement_records.html' with endorsements=cfi_records page_obj=cfi_page is_paginated=cfi_paginated is_cfi=True %}
+</div></div>
+<div class="tab-pane fade{% if instructor_section == 'lessons' %} show active{% endif %}" id="given-lessons" data-training-live-section="issued_lessons" role="tabpanel" aria-labelledby="given-lessons-tab" tabindex="0">
+{% include 'endorsement/issued_flight_lessons.html' %}
+</div>
+<div class="tab-pane fade{% if instructor_section == 'ground' %} show active{% endif %}" id="given-ground" data-training-live-section="issued_ground" role="tabpanel" aria-labelledby="given-ground-tab" tabindex="0">
+<section id="issued-ground-training">
+<h3>Ground Training You've Issued</h3>
+{% include 'endorsement/correction_cards.html' with correction_requests=issued_ground_corrections %}
+{% include 'endorsement/signoff_pending_cards.html' with pending_invitations=issued_ground_pending records_target='#issued-ground-records' %}
+<div id="issued-ground-records" data-signoff-records data-endorsement-status-url="{% url 'endorsement_status' %}">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<a class="btn btn-primary" href="{% url 'endorsement_new' %}?kind=GND&amp;issuing_instructor=1">Issue Ground Training</a>
+<strong>{{ ground_given|floatformat:1 }} hr Given</strong></div>
+{% include 'endorsement/ground_training_records.html' with ground_records=issued_ground_records ground_page=issued_ground_page ground_tab='cfi' ground_page_parameter='issued_ground_page' %}
+</div></section></div></div></div>

@@ -59,6 +59,7 @@ def schema(form, kind):
         condition = spec.get('visible_when')
         condition_active = not condition or values.get(condition['field']) in condition['values']
         hidden |= not condition_active
+        hidden |= form.instructor_details_pending and name in ('instructor_name','instructor_certificate','instructor_date_type','instructor_end_date','issuer_role')
         value = form[name].value()
         value = value.isoformat() if hasattr(value,'isoformat') else value if value is not None else ''
         choices = list(field.choices) if isinstance(field,forms.ChoiceField) else []
@@ -95,7 +96,7 @@ class MobileEndorsementFormView(APIView):
         if not isinstance(kind,str) or kind not in allowed or kind == 'LES':
             raise ValidationError('Choose an available Training endorsement.')
         origin = 'ground' if kind == 'GND' else 'training'
-        initial_data = {'kind':kind,'issuing_instructor':issuing}
+        initial_data = {'kind':kind,'issuing_instructor':issuing,'instructor_details_pending':not issuing}
         if replace_id is not None:
             if kind != 'GND' or edit_id is not None:
                 raise ValidationError('Choose a ground training record to replace.')
@@ -139,7 +140,7 @@ class MobileEndorsementFormView(APIView):
         except (ValueError,TypeError): raise ValidationError('Reload the form before sending.')
         data = {name:initial[name].value() for name in names if name in initial.fields}
         data.update(fields)
-        data.update(kind=kind,issuing_instructor=issuing,flight_index='',supersedes=initial_data.get('supersedes',''))
+        data.update(kind=kind,issuing_instructor=issuing,instructor_details_pending=not issuing and not all(data.get(key) for key in ('instructor_name','instructor_certificate')),flight_index='',supersedes=initial_data.get('supersedes',''))
         form = EndorsementForm(data,user=request.user,details_only=True,origin=origin)
         form.editing_invitation = initial.editing_invitation
         form.correction_request = changes

@@ -43,6 +43,14 @@ class CronConfigTests(SimpleTestCase):
         self.assertIn(cleanup.monitored_cron_line, updated)
         self.assertEqual(updated, monitored_crontab(updated))
 
+    def test_installs_training_recovery_without_changing_existing_schedules(self):
+        job=next(job for job in JOBS if job.command=='recover_training_requests')
+        old=original().replace(job.cron_line+'\n','')
+        updated=monitored_crontab(old)
+        self.assertIn(job.monitored_cron_line,updated)
+        self.assertEqual(job.cron,'3-59/10 * * * *')
+        self.assertEqual(updated,monitored_crontab(updated))
+
     def test_missing_modified_unknown_duplicate_and_timezone_overrides_fail_closed(self):
         for content in (original().replace(JOBS[0].cron_line, ''),
                 original().replace('*/5', '*/10', 1), original()+JOBS[0].cron_line+'\n',

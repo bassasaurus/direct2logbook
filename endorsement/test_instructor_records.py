@@ -59,7 +59,7 @@ class InstructorRecordsTests(TestCase):
         self.assertTrue(item.signed_data['document']['issuing_instructor'])
         self.assertFalse(Reminder.objects.filter(user=self.user, kind='flight_review').exists())
         self.client.force_login(self.user)
-        response = self.client.get(reverse('training')+'?tab=cfi')
+        response = self.client.get(reverse('instructor_records'))
         self.assertEqual([row['endorsement'].pk for row in response.context['cfi_records']], [item.pk])
         self.assertEqual(response.context['endorsements'], [])
         self.assertEqual(response.context['lessons'], [])
@@ -82,10 +82,10 @@ class InstructorRecordsTests(TestCase):
         data['submission_id']=str(form.cleaned_data['submission_id'])
         self.client.force_login(self.user)
         response=self.client.post(reverse('endorsement_new'),data)
-        self.assertRedirects(response,reverse('training')+'?tab=cfi')
+        self.assertRedirects(response,reverse('instructor_records'))
         row=EndorsementInvitation.objects.get()
         self.assertTrue(row.issuing_instructor)
-        page=self.client.get(reverse('training')+'?tab=cfi')
+        page=self.client.get(reverse('instructor_records'))
         self.assertEqual([r.pk for r in page.context['cfi_pending']], [row.pk])
         self.assertEqual(page.context['pending_invitations'],[])
         edit=self.client.get(reverse('endorsement_invitation_edit',args=[row.pk]))
@@ -98,7 +98,7 @@ class InstructorRecordsTests(TestCase):
         self.client.force_login(self.user)
         url=reverse('instructor_test_result',args=[item.pk])
         response=self.client.post(url,{'outcome':'passed','test_date':self.day.isoformat()})
-        self.assertRedirects(response,reverse('training')+'?tab=cfi')
+        self.assertRedirects(response,reverse('instructor_records'))
         result=InstructorTestResult.objects.get(endorsement=item)
         self.assertEqual(result.outcome,'passed')
         self.assertEqual(result.history.count(),1)
@@ -134,7 +134,7 @@ class InstructorRecordsTests(TestCase):
         item=self.signed()
         correction=EndorsementCorrectionRequest.objects.create(user=self.user,endorsement=item,reason='Correct the date')
         self.client.force_login(self.user)
-        response=self.client.get(reverse('training')+'?tab=cfi')
+        response=self.client.get(reverse('instructor_records'))
         self.assertEqual([row.pk for row in response.context['cfi_corrections']],[correction.pk])
         self.assertEqual(response.context['correction_requests'],[])
 
@@ -142,7 +142,7 @@ class InstructorRecordsTests(TestCase):
         knowledge=self.signed('A36')
         practical=self.signed('A37')
         self.client.force_login(self.user)
-        page=self.client.get(reverse('training')+'?tab=cfi')
+        page=self.client.get(reverse('instructor_records'))
         forms={row['endorsement'].pk:row['result_form'] for row in page.context['cfi_records']}
         self.assertNotIn('discontinued',dict(forms[knowledge.pk].fields['outcome'].choices))
         self.assertIn('discontinued',dict(forms[practical.pk].fields['outcome'].choices))
@@ -163,7 +163,7 @@ class InstructorRecordsTests(TestCase):
     def test_pre_solo_knowledge_also_has_inline_pass_fail_results(self):
         item=self.signed('A03')
         self.client.force_login(self.user)
-        response=self.client.get(reverse('training')+'?tab=cfi')
+        response=self.client.get(reverse('instructor_records'))
         row=next(row for row in response.context['cfi_records'] if row['endorsement'].pk==item.pk)
         self.assertTrue(row['tracks_test_result'])
         self.assertEqual(set(dict(row['result_form'].fields['outcome'].choices)),{'pending','passed','failed'})
@@ -180,7 +180,7 @@ class InstructorRecordsTests(TestCase):
         self.assertEqual(summary,{'passed':3,'failed':1,'total':4,'passed_percent':'75','failed_percent':'25'})
         self.assertEqual(test_result_summary(self.other)['total'],0)
         self.client.force_login(self.user)
-        page=self.client.get(reverse('training')+'?tab=cfi')
+        page=self.client.get(reverse('instructor_records'))
         self.assertContains(page,'75%')
         self.assertNotContains(page,'data-fail-percentage')
         self.assertContains(page,'4 Completed Tests')
@@ -315,7 +315,7 @@ class InstructorRecordsTests(TestCase):
         response = self.client.post(url, payload, HTTP_ACCEPT='application/json')
         self.assertEqual(response.status_code, 200, response.content)
         self.assertTrue(response.json()['signed'])
-        self.assertEqual(response.json()['redirect_url'], reverse('training')+'?tab=cfi')
+        self.assertEqual(response.json()['redirect_url'], reverse('instructor_records'))
         item = Endorsement.objects.get(submission_id=data['submission_id'])
         audit = item.signed_data['signing_audit']
         self.assertEqual(audit['method'], 'authenticated_instructor_account')
@@ -350,9 +350,9 @@ class InstructorRecordsTests(TestCase):
         response = self.client.post(reverse('endorsement_new'), data)
         self.assertContains(response, 'Sign On This Device is available only')
         self.assertFalse(EndorsementInvitation.objects.exists())
-        training = self.client.get(reverse('training')+'?tab=cfi')
-        self.assertContains(training, '>Instructor Records</button>')
-        self.assertNotContains(training, 'nav-link ms-auto')
+        training = self.client.get(reverse('instructor_records'))
+        self.assertContains(training, 'href="'+reverse('instructor_records')+'"')
+        self.assertContains(training, 'id="given-endorsements-tab"')
 
     def test_direct_signing_cannot_bypass_account_authentication_at_storage_boundary(self):
         import json
@@ -411,3 +411,15 @@ class InstructorRecordsTests(TestCase):
                 replacement = self.client.get(correct).context['form']
                 self.assertEqual(replacement['supersedes'].value(), item.pk)
                 self.assertFalse(Endorsement.objects.filter(supersedes=item).exists())
+
+    def test_instructor_records_have_three_feature_gated_subtabs(self):
+        self.client.force_login(self.user)
+        for section,label in [('endorsements','Endorsements Given'),('lessons','Flight Lessons Given'),('ground','Ground Training Given')]:
+            response=self.client.get(reverse('instructor_records'),{'instructor_section':section})
+            self.assertContains(response,label)
+            self.assertEqual(response.context['instructor_section'],section)
+            self.assertContains(response,f'id="given-{section}"')
+        self.user.profile.cfi_features_enabled=False
+        self.user.profile.save(update_fields=['cfi_features_enabled'])
+        response=self.client.get(reverse('instructor_records'),{'instructor_section':'ground'})
+        self.assertEqual(response.status_code,403)

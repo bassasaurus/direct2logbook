@@ -19,7 +19,7 @@ def catalog_response(user, flight=None, include_kind=None):
                      'needs_instructor_date':entry['issuer']=='flight_instructor',
                      'endorsement_date_default':timezone.now().date().isoformat() if presentation(kind)['date_label']=='Endorsement Date' else None})
     return {'catalog':rows, 'groups':GROUPS, 'initial':{key:str(value) if hasattr(value,'isoformat') else value for key,value in form.initial.items()},
-            'origin':origin}
+            'origin':origin, 'instructor_features_enabled':bool(user.profile.cfi_features_enabled)}
 
 
 def preview_response(user, data, flight=None):

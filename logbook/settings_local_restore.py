@@ -66,6 +66,9 @@ CELERY_TASK_QUEUES = (
 )
 CELERY_TASK_ROUTES = {
     'signature.tasks.deliver_endorsement': {'queue': CELERY_ENDORSEMENT_QUEUE},
+    'signature.tasks.deliver_training_notice': {'queue': CELERY_ENDORSEMENT_QUEUE},
+    'signature.tasks.reconcile_training_account': {'queue': CELERY_ENDORSEMENT_QUEUE},
+    'signature.tasks.recover_training_requests': {'queue': CELERY_ENDORSEMENT_QUEUE},
     'signature.tasks.deliver_correction_requests': {'queue': CELERY_ENDORSEMENT_QUEUE},
     'signature.tasks.deliver_lesson_invalidation_warnings': {'queue': CELERY_ENDORSEMENT_QUEUE},
     'signature.tasks.check_endorsement_expiry': {'queue': CELERY_ENDORSEMENT_QUEUE},

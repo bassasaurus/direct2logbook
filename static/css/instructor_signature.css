@@ -22,3 +22,8 @@ form[data-instructor-sign] .signature-pad-wrapper {
 html[data-bs-theme="dark"] form[data-instructor-sign] canvas {
   filter: invert(1);
 }
+
+.signature-landscape-hint { display: none; }
+@media (pointer: coarse) and (orientation: portrait) {
+  .signature-landscape-hint { display: block; }
+}

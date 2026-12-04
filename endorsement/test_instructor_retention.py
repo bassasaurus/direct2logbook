@@ -41,7 +41,7 @@ class InstructorListRetentionTests(TestCase):
         recent = self.issue_on(date(2026, 12, 1))
         self.client.force_login(self.user)
         with patch('django.utils.timezone.localdate', return_value=date(2026, 12, 3)):
-            web = self.client.get(reverse('training') + '?tab=cfi')
+            web = self.client.get(reverse('instructor_records'))
             api = self.api.get('/api/mobile/instructor/')
             self.assertEqual({row['endorsement'].pk for row in web.context['cfi_records']}, {boundary.pk, recent.pk})
             self.assertEqual({row['id'] for row in api.data['endorsements']}, {boundary.pk, recent.pk})

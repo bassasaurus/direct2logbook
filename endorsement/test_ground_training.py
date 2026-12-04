@@ -136,9 +136,13 @@ class GroundTrainingTests(SigningFixtures):
         response=self.client.get(reverse('training'),{'tab':'ground'})
         self.assertEqual(response.context['ground_received'],0)
         self.assertEqual(response.context['ground_given'],Decimal('1.5'))
+        self.assertEqual(response.context['ground_records'],[])
+        self.assertEqual([r['endorsement'].pk for r in response.context['issued_ground_records']],[item.pk])
+        issued=self.client.get(reverse('instructor_records'),{'instructor_section':'ground'})
+        self.assertContains(issued,"Ground Training You've Issued")
         self.assertTrue(endorsement_pdf(item).startswith(b'%PDF'))
 
-    def test_sign_here_requires_instructor_mode_and_returns_to_ground_tab(self):
+    def test_sign_here_requires_instructor_mode_and_returns_to_instructor_records(self):
         self.client.force_login(self.user)
         data=self.data(signing_method='here')
         denied=self.client.post(reverse('endorsement_new'),data)
@@ -158,7 +162,7 @@ class GroundTrainingTests(SigningFixtures):
         signed=self.client.post(reverse('endorsement_sign_here',args=[row.pk]),signature,HTTP_ACCEPT='application/json')
         self.assertEqual(signed.status_code,200,signed.content)
         self.assertTrue(signed.json()['signed'])
-        self.assertEqual(signed.json()['redirect_url'],reverse('training')+'?tab=ground')
+        self.assertEqual(signed.json()['redirect_url'],reverse('instructor_records')+'?instructor_section=ground')
         self.assertEqual(GroundTrainingRecord.objects.count(),1)
 
     def test_request_changes_edits_unsigned_ground_request_and_resends_without_reupload(self):
@@ -184,3 +188,22 @@ class GroundTrainingTests(SigningFixtures):
             reverse('training')+'?tab=ground')
         correction.refresh_from_db()
         self.assertIsNotNone(correction.resolved_at)
+
+    def test_email_ground_invitation_returns_to_its_pending_list(self):
+        self.user.profile.cfi_features_enabled=True
+        self.user.profile.save(update_fields=['cfi_features_enabled'])
+        self.client.force_login(self.user)
+        for issuing in (False,True):
+            with self.subTest(issuing=issuing):
+                EndorsementInvitation.objects.filter(user=self.user).update(created_at=timezone.now()-timedelta(minutes=2))
+                data=self.data(submission_id=str(uuid4()),signing_method='mobile',issuing_instructor=issuing)
+                if issuing:
+                    data.update(instructor_email=self.user.email,pilot_name='Sample Student',pilot_email='student@example.test')
+                sent=self.client.post(reverse('endorsement_new'),data)
+                target=reverse('instructor_records')+'?instructor_section=ground#issued-ground-training' if issuing else reverse('training')+'?tab=ground'
+                self.assertRedirects(sent,target,fetch_redirect_response=False)
+                response=self.client.get(reverse('instructor_records') if issuing else reverse('training'),{'tab':'ground'})
+                key='issued_ground_pending' if issuing else 'ground_pending'
+                self.assertEqual(len(response.context[key]),1)
+                self.assertEqual(response.context[key][0].issuing_instructor,issuing)
+        self.assertFalse(Endorsement.objects.exists())

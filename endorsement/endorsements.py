@@ -62,6 +62,7 @@ def endorsement_text(document, *, partial=False):
 
 
 class EndorsementForm(forms.Form):
+    instructor_details_pending = forms.BooleanField(required=False, widget=forms.HiddenInput)
     issuing_instructor = forms.BooleanField(required=False, widget=forms.HiddenInput)
     verification_id = forms.UUIDField(required=False, widget=forms.HiddenInput)
     verification_code = forms.RegexField(r'^\d{6}$', required=False, label='Email Code', widget=forms.TextInput(attrs={'inputmode': 'numeric', 'autocomplete': 'one-time-code', 'placeholder': '6-digit email code'}))
@@ -138,6 +139,13 @@ class EndorsementForm(forms.Form):
                 self.fields['instructor_end_date'].required = (self.data.get('issuer_role') or self.initial.get('issuer_role') or field_specs(kind)[-1]['initial']) == 'flight_instructor'
                 self.fields['aircraft_model'].required = '{aircraft_model}' in self.catalog_entry['body']
                 self.fields['pilot_certificate'].required = '{pilot_certificate}' in self.catalog_entry['body']
+        self.instructor_details_pending = bool(details_only and self.fields["instructor_details_pending"].clean(
+            self.data.get("instructor_details_pending", self.initial.get("instructor_details_pending")))
+            and not self.fields["issuing_instructor"].clean(self.data.get("issuing_instructor", self.initial.get("issuing_instructor"))))
+        if self.instructor_details_pending:
+            for name in ("instructor_name", "instructor_certificate", "instructor_date_type", "instructor_end_date", "issuer_role"):
+                if name in self.fields:
+                    self.fields[name].required = False
         if origin:
             self.fields['kind'].choices = [(key,label) for key,label in CHOICES if origin in CATALOG[key]['origins'] and available_for_new(key)]
         if details_only:
@@ -219,6 +227,8 @@ class EndorsementForm(forms.Form):
 
     def clean(self):
         data = super().clean()
+        if data.get("instructor_details_pending") and not self.details_only:
+            self.add_error(None, "Complete instructor details before signing.")
         for name in ('pilot_certificate', 'instructor_certificate'):
             if data.get(name):
                 data[name] = data[name].upper()
@@ -443,20 +453,20 @@ def _sign_endorsement(user, flight, form, *, invitation=None, signing_actor=None
     from .verification import details_digest
     if details_digest(review) != details_digest(form):
         raise ValidationError('Signing details differ from the invitation.')
-    if invitation.account_signing:
+    account_signed=invitation.account_signing or signing_actor is not None
+    if account_signed:
         from .invitations import require_account_signer
-        if signing_actor is None or signing_actor.pk != user.pk:
-            raise ValidationError('Sign in to the issuing instructor account.')
-        require_account_signer(signing_actor, form)
+        if signing_actor is None: raise ValidationError('Sign in to the instructor account.')
+        require_account_signer(signing_actor,form,invitation)
     from .verification import consume_challenge
     payload['signing_audit'] = consume_challenge(user, form) if form.cleaned_data.get('verification_id') else {
-        'method':'authenticated_instructor_account' if invitation.account_signing else 'email_invitation_link',
+        'method':'authenticated_instructor_account' if account_signed else 'email_invitation_link',
         'email':form.cleaned_data['instructor_email'],
         'verified_at':timezone.now().isoformat(),
         'invitation_expires_at':invitation.expires_at.isoformat(),
         'details_digest':details_digest(form),
     }
-    if invitation.account_signing:
+    if account_signed:
         payload['signing_audit']['account_user_id'] = signing_actor.pk
     received_at = timezone.now()
     client_signed_at = payload['signed_at']
@@ -475,7 +485,8 @@ def _sign_endorsement(user, flight, form, *, invitation=None, signing_actor=None
             raise ValidationError('This endorsement already has a correction.')
         from .custody import invalidate_signed_record
         invalidate_signed_record(user, original, form.cleaned_data['correction_reason'] or 'Replaced by a newly signed lesson version.')
-    endorsement = Endorsement.objects.create(user=user, flight=flight, flight_index=index, supersedes=original,
+    from .participants import participants_for
+    endorsement = Endorsement.objects.create(user=user, **participants_for(user,form.cleaned_data), flight=flight, flight_index=index, supersedes=original,
         issuing_instructor=bool(form.cleaned_data.get('issuing_instructor')),
         submission_id=form.cleaned_data['submission_id'], kind=payload['document']['kind'], completed_date=form.cleaned_data['completed_date'],
         encrypted_data=encrypt_payload({'endorsement': payload}, user.pk), fingerprint=fingerprint, request_fingerprint=request_fingerprint)
@@ -492,15 +503,18 @@ def _sign_endorsement(user, flight, form, *, invitation=None, signing_actor=None
     invitation.consumed_at = timezone.now()
     invitation.endorsement = endorsement
     invitation.save(update_fields=['consumed_at', 'endorsement'])
-    if endorsement.kind not in ('LES', 'GND'):
-        for recipient in ('pilot', 'instructor'):
-            EndorsementDelivery.objects.create(endorsement=endorsement, recipient=recipient)
+    recipients=('pilot','instructor') if endorsement.kind not in ('LES','GND') else ('pilot',) if endorsement.issuing_instructor and not endorsement.student_user_id else ()
+    if recipients:
+        for recipient in recipients:
+            EndorsementDelivery.objects.create(endorsement=endorsement, recipient=recipient,requested_copy=endorsement.kind in ('LES','GND'))
     if original:
         reset_corrected_reminder(user, original)
     update_reminder(user, endorsement)
     from endorsement.tasks import queue_endorsement_delivery
-    if endorsement.kind not in ('LES', 'GND'):
+    if recipients:
         transaction.on_commit(lambda: queue_endorsement_delivery(endorsement.pk))
+    from .notifications import queue_notice
+    queue_notice(endorsement=endorsement)
     return endorsement
 
 

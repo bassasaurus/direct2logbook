@@ -90,3 +90,17 @@ class MobileInstructorTests(SigningFixtures):
         self.assertEqual(self.api.get(url,{'kind':'A36','issuing_instructor':1}).status_code,403)
         self.assertEqual(self.api.post(url,request,format='json').status_code,403)
         self.assertFalse(self.api.get('/api/mobile/instructor/',{'availability':1}).data['enabled'])
+
+    def test_flight_lessons_given_are_separate_owned_and_feature_gated(self):
+        lesson=self.signed('LES')
+        EndorsementInvitation.objects.filter(user=self.user).update(created_at=timezone.now()-timedelta(minutes=2))
+        self.signed('A36')
+        response=self.api.get('/api/mobile/instructor/',{'section':'lessons'})
+        self.assertEqual(response.status_code,200,response.data)
+        self.assertEqual([row['id'] for row in response.data['lessons']],[lesson.pk])
+        self.assertEqual([row['kind'] for row in self.api.get('/api/mobile/instructor/').data['endorsements']],['A36'])
+        self.api.force_authenticate(self.other)
+        self.assertEqual(self.api.get('/api/mobile/instructor/',{'section':'lessons'}).data,{'enabled':False})
+        self.other.profile.cfi_features_enabled=True
+        self.other.profile.save(update_fields=['cfi_features_enabled'])
+        self.assertEqual(self.api.get('/api/mobile/instructor/',{'section':'lessons'}).data['lessons'],[])

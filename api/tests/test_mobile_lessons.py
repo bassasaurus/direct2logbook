@@ -193,3 +193,55 @@ class MobileLessonTests(SigningFixtures):
         self.flight.refresh_from_db()
         self.assertFalse(self.flight.dual)
         self.assertFalse(EndorsementInvitation.objects.exists())
+
+    def issuing_fields(self):
+        profile=self.user.profile
+        profile.cfi_features_enabled=True
+        profile.instructor_certificate_number='7654321CFI'
+        profile.instructor_end_date=self.day+timedelta(days=400)
+        profile.save()
+        values=self.fields({'issuing_instructor':True})
+        values['instructor_email']=self.user.email
+        return values
+
+    def test_instructor_flight_lesson_can_sign_on_device_and_returns_to_lessons_given(self):
+        from django.urls import reverse
+        values=self.issuing_fields()
+        response=self.api.post(self.url(True),{'action':'invite','context':{'issuing_instructor':True},
+            'signing_method':'account','fields':values},format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        row=EndorsementInvitation.objects.get(pk=response.data['invitation_id'])
+        self.assertTrue(row.account_signing)
+        self.assertEqual(len(mail.outbox),0)
+        path=f'/api/mobile/instructor/invitations/{row.pk}/sign/'
+        self.assertEqual(self.api.get(path).data['kind'],'LES')
+        signature={'strokes':[[[.1,.2],[.7,.5]]],'stroke_aspect_ratio':3,
+            'signed_at':timezone.now().isoformat(),'consent':True}
+        signed=self.api.post(path,signature,format='json')
+        self.assertEqual(signed.status_code,200,signed.data)
+        self.assertTrue(signed.data['signed'])
+        repeated=self.api.post(path,signature,format='json')
+        self.assertEqual(repeated.data['endorsement']['id'],signed.data['endorsement']['id'])
+        self.assertEqual(len(self.api.get('/api/mobile/instructor/',{'section':'lessons'}).data['lessons']),1)
+        self.assertEqual(self.api.get('/api/mobile/lessons/').data['lessons'],[])
+        self.client.force_login(self.user)
+        receipt=self.client.get(reverse('endorsement_sign_here',args=[row.pk]),HTTP_ACCEPT='application/json')
+        self.assertEqual(receipt.json()['redirect_url'],reverse('instructor_records')+'?instructor_section=lessons')
+
+    def test_instructor_flight_lesson_email_appears_under_lessons_given_pending(self):
+        values=self.issuing_fields()
+        response=self.api.post(self.url(True),{'action':'invite','context':{'issuing_instructor':True},
+            'signing_method':'email','fields':values},format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        row=EndorsementInvitation.objects.get(pk=response.data['invitation_id'])
+        self.assertFalse(row.account_signing)
+        self.assertEqual(len(mail.outbox),1)
+        pending=self.api.get('/api/mobile/instructor/',{'section':'lessons'}).data['invitations']
+        self.assertEqual([r['id'] for r in pending],[row.pk])
+        self.assertEqual(self.api.get('/api/mobile/lessons/').data['invitations'],[])
+
+    def test_student_lesson_cannot_use_instructor_account_signing(self):
+        values=self.fields()
+        result=self.api.post(self.url(True),{'action':'invite','context':{},'signing_method':'account','fields':values},format='json')
+        self.assertEqual(result.status_code,400)
+        self.assertFalse(EndorsementInvitation.objects.exists())

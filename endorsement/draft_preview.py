@@ -34,4 +34,6 @@ def draft_preview(form):
         if end and not str(end).startswith('['):
             end = display_date(end)
         credentials += f" · {values['instructor_date_type'] or '[Instructor Date]'} {end}"
+    if getattr(form, 'instructor_details_pending', False):
+        credentials = 'Instructor details will be completed before signing.'
     return {'body':body, 'credentials':credentials}

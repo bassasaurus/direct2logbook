@@ -1,0 +1,10 @@
+{% include 'endorsement/signoff_pending_cards.html' with pending_invitations=issued_lesson_pending records_target='#issued-flight-lesson-records' %}
+<div id="issued-flight-lesson-records" data-signoff-records>
+{% if issued_lessons %}<div class="table-responsive"><table class="table align-middle" data-table-tracking="off">
+<thead><tr><th>Date</th><th>Student</th><th>Lesson</th><th>Index</th></tr></thead><tbody>
+{% for row in issued_lessons %}<tr><td><a href="{% url 'endorsement_detail' row.endorsement.pk %}">{{ row.endorsement.completed_date|date:'M j, Y' }}</a></td><td>{{ row.document.pilot_name }}</td><td>{{ row.endorsement.lesson_number }}</td><td>{{ row.flight_reference }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if issued_lesson_page.has_other_pages %}<nav class="d-flex justify-content-between" aria-label="Flight Lessons Given Pages"><span>{% if issued_lesson_page.has_previous %}<a href="?tab=cfi&amp;instructor_section=lessons&amp;issued_lessons_page={{ issued_lesson_page.previous_page_number }}">Previous</a>{% endif %}</span><span>Page {{ issued_lesson_page.number }} of {{ issued_lesson_page.paginator.num_pages }}</span><span>{% if issued_lesson_page.has_next %}<a href="?tab=cfi&amp;instructor_section=lessons&amp;issued_lessons_page={{ issued_lesson_page.next_page_number }}">Next</a>{% endif %}</span></nav>{% endif %}
+{% else %}<p>No Flight Lessons Given Yet.</p>{% endif %}
+
+</div>

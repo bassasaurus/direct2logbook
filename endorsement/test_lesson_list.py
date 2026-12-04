@@ -35,7 +35,7 @@ class LessonListTests(SigningFixtures):
         item = self.lesson()
         from flights.indexes import reserve_numbers
         numbers = reserve_numbers(self.user.pk, 50, lessons=True)
-        Endorsement.objects.bulk_create([Endorsement(user=self.user,kind='LES',lesson_number=number,completed_date=self.day,
+        Endorsement.objects.bulk_create([Endorsement(user=self.user,encryption_owner_id=self.user.pk,student_user=self.user,kind='LES',lesson_number=number,completed_date=self.day,
             submission_id=uuid4(),encrypted_data=item.encrypted_data,fingerprint=item.fingerprint,
             request_fingerprint='c'*64,flight_index=self.flight.pk) for number in numbers])
         self.client.force_login(self.user)

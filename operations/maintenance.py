@@ -44,6 +44,7 @@ JOBS = (
     Job('cleanup_unverified_signups', '20 3 * * *', 'unverified-signups.log', 'unverified-signups.lock', title='Unverified Signup Cleanup', purpose='Remove unverified signups after the configured waiting period.'),
     Job('cleanup_sync_receipts', '40 3 * * *', 'sync-receipt-cleanup.log', title='Sync Receipt Cleanup', purpose='Clear sync response data after 90 days while retaining operation identities to prevent duplicate writes.', install_if_missing=True),
     Job('cleanup_inactive_accounts', '55 3 * * *', 'inactive-account-cleanup.log', options=('apply',), title='Inactive Empty Account Cleanup', purpose='Warn empty unpaid accounts after one year without web or mobile activity, then allow 30 days to return before removal. Saved records and active subscriptions are preserved.', install_if_missing=True),
+    Job('recover_training_requests', '3-59/10 * * * *', 'training-recovery.log', title='Training Request and Email Recovery', purpose='Recover training email delivery, correction and invalidation notices, expiry notifications, and verified-account links using the existing Celery worker.', install_if_missing=True),
     # Keep the existing Central-time guard, retry window and DST deduplication.
     Job('refresh_aircraft_registry', '*/30 * * * *', 'registry-sync.log', 'registry-sync.lock', ('scheduled',), 7200, title='Aircraft Registry Refresh', purpose='Refresh aircraft registration references when due at 1:30 AM Central, with retries through 5:30 AM; refresh the type-designator catalog when due.'),
 )

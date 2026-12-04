@@ -1,5 +1,8 @@
 document.addEventListener('DOMContentLoaded',()=>{
+  function setup(){
   document.querySelectorAll('form[data-invitation-resend]').forEach(form=>{
+    if(form.dataset.resendBound)return;
+    form.dataset.resendBound='true';
     let timer,animation;
     form.addEventListener('submit',async event=>{
       event.preventDefault();
@@ -31,4 +34,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       } finally {clearTimeout(timeout);button.disabled=false;}
     });
   });
+  }
+  setup();
+  document.addEventListener('endorsement-records-updated',setup);
 });

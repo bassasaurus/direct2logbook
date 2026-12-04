@@ -68,10 +68,10 @@ class MobileInstructorSigningTests(SigningFixtures):
         self.assertEqual(self.api.get(path).status_code,403)
         self.assertFalse(Endorsement.objects.exists())
 
-    def test_email_mode_and_expired_drafts_cannot_use_native_account_signing(self):
+    def test_own_email_mode_request_can_be_signed_in_account_but_expired_drafts_cannot(self):
         response=self.invitation('email');self.assertEqual(response.status_code,200,response.data)
         row=EndorsementInvitation.objects.get()
-        self.assertEqual(self.api.get(f'/api/mobile/instructor/invitations/{row.pk}/sign/').status_code,404)
+        self.assertEqual(self.api.get(f'/api/mobile/instructor/invitations/{row.pk}/sign/').status_code,200)
         self.assertEqual(self.invitation('account',False).status_code,400)
         EndorsementInvitation.objects.update(created_at=timezone.now()-timedelta(minutes=2))
         response=self.invitation();self.assertEqual(response.status_code,200,response.data)

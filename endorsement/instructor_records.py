@@ -36,13 +36,13 @@ def retained_instructor_records(queryset=None, *, today=None):
         cutoff = date(today.year - 3, 3, 1)
     cutoff = datetime.combine(cutoff, time.min, tzinfo=datetime_timezone.utc)
     queryset = Endorsement.objects.all() if queryset is None else queryset
-    return queryset.filter(issuing_instructor=True).exclude(kind__in=('LES', 'GND')).filter(
+    return queryset.filter(Q(issuing_instructor=True) | Q(instructor_user__isnull=False)).exclude(kind__in=('LES', 'GND')).filter(
         Q(created_at__gte=cutoff) | Q(test_result__updated_at__gte=cutoff))
 
 
 def tracks_test_result(record):
     from .catalog import CATALOG
-    return record.issuing_instructor and (record.kind == 'A03' or CATALOG[record.kind].get('group') in ('knowledge', 'practical'))
+    return (record.issuing_instructor or record.instructor_user_id is not None) and (record.kind == 'A03' or CATALOG[record.kind].get('group') in ('knowledge', 'practical'))
 
 
 from django import forms
@@ -102,8 +102,8 @@ def test_result_summary(user):
     from django.db.models import Count, Q
     from .catalog import CATALOG
     kinds = [kind for kind, row in CATALOG.items() if kind == 'A03' or row.get('group') in ('knowledge', 'practical')]
-    counts = InstructorTestResult.objects.filter(endorsement__user=user,
-        endorsement__issuing_instructor=True, endorsement__kind__in=kinds,
+    from .participants import issued
+    counts = InstructorTestResult.objects.filter(endorsement__in=issued(user,Endorsement.objects.all()), endorsement__kind__in=kinds,
         endorsement__replacement__isnull=True, endorsement__invalidation__isnull=True,
         test_date__isnull=False).aggregate(
             passed=Count('pk', filter=Q(outcome='passed')),
@@ -126,8 +126,8 @@ def gold_seal_progress(user, today=None):
     from dateutil.relativedelta import relativedelta
     today = today or timezone.localdate()
     start = today.replace(day=1) - relativedelta(months=24)
-    results = InstructorTestResult.objects.filter(endorsement__user=user,
-        endorsement__issuing_instructor=True, endorsement__kind__in=GOLD_SEAL_KINDS).prefetch_related('history')
+    from .participants import issued
+    results = InstructorTestResult.objects.filter(endorsement__in=issued(user,Endorsement.objects.all()), endorsement__kind__in=GOLD_SEAL_KINDS).prefetch_related('history')
     attempts = []
     for result in results:
         history = sorted(result.history.all(), key=lambda event:(event.recorded_at, event.pk))

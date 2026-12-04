@@ -7,7 +7,12 @@ from .catalog import CHOICES
 
 class Endorsement(models.Model):
     """A separately signed, immutable snapshot; the flight index is only a reference."""
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    encryption_owner_id = models.PositiveBigIntegerField(editable=False)
+    student_linked = models.BooleanField(default=False,editable=False)
+    instructor_linked = models.BooleanField(default=False,editable=False)
+    student_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='received_training_records', editable=False)
+    instructor_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='issued_training_records', editable=False)
     flight = models.ForeignKey('flights.Flight', on_delete=models.SET_NULL, null=True, blank=True, related_name='endorsements')
     flight_index = models.PositiveBigIntegerField(null=True, blank=True)
     lesson_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
@@ -50,6 +55,14 @@ class Endorsement(models.Model):
         if self.pk:
             from django.core.exceptions import ValidationError
             raise ValidationError('Signed endorsements cannot be edited. Create a new endorsement instead.')
+        if not self.student_user_id and not self.issuing_instructor:
+            self.student_user_id=self.user_id
+        if not self.instructor_user_id and self.issuing_instructor:
+            self.instructor_user_id=self.user_id
+        self.student_linked=bool(self.student_user_id)
+        self.instructor_linked=bool(self.instructor_user_id)
+        if not self.encryption_owner_id:
+            self.encryption_owner_id = self.user_id
         using = kwargs.get('using') or router.db_for_write(type(self), instance=self)
         with transaction.atomic(using=using):
             if self.kind == 'LES':
@@ -64,7 +77,7 @@ class Endorsement(models.Model):
         from .endorsements import digest
         from hmac import compare_digest
         from .encryption import SignatureDecryptionError
-        payload = decrypt_payload(self.encrypted_data, self.user_id)['endorsement']
+        payload = decrypt_payload(self.encrypted_data, self.encryption_owner_id)['endorsement']
         if not compare_digest(digest(payload), self.fingerprint):
             raise SignatureDecryptionError('Endorsement integrity check failed.')
         return payload
@@ -86,6 +99,7 @@ class EndorsementInvalidation(models.Model):
 
 
 class EndorsementDelivery(models.Model):
+    requested_copy = models.BooleanField(default=False,editable=False)
     endorsement = models.ForeignKey(Endorsement, on_delete=models.CASCADE, related_name='deliveries')
     recipient = models.CharField(max_length=10, choices=[('pilot', 'Pilot'), ('instructor', 'Instructor')])
     sent_at = models.DateTimeField(null=True, blank=True)
@@ -124,6 +138,10 @@ class InstructorEmailChallenge(models.Model):
 
 
 class EndorsementInvitation(models.Model):
+    student_linked = models.BooleanField(default=False,editable=False)
+    instructor_linked = models.BooleanField(default=False,editable=False)
+    student_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='received_training_invitations', editable=False)
+    instructor_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='issued_training_invitations', editable=False)
     issuing_instructor = models.BooleanField(default=False, editable=False)
     flight = models.ForeignKey('flights.Flight', null=True, on_delete=models.SET_NULL, related_name='signing_invitations')
     last_sent_at = models.DateTimeField(null=True, blank=True)
@@ -273,3 +291,30 @@ class GroundTrainingRecord(models.Model):
             if Decimal(str(self.duration)) != Decimal(self.endorsement.signed_data['document']['details']['detail_2']):
                 raise ValidationError('Duration must match the signed ground training.')
         super().save(*args, **kwargs)
+
+
+class TrainingNotification(models.Model):
+    """Durable student notices; recipient addresses remain in encrypted source documents."""
+    invitation = models.ForeignKey(EndorsementInvitation,null=True,blank=True,on_delete=models.CASCADE,related_name='student_notifications')
+    endorsement = models.ForeignKey(Endorsement,null=True,blank=True,on_delete=models.CASCADE,related_name='student_notifications')
+    event = models.CharField(max_length=12,choices=[('initiated','Initiated'),('signed','Signed')])
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True,blank=True)
+    last_attempt = models.DateTimeField(null=True,blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    failed = models.BooleanField(default=False)
+
+    class Meta:
+        constraints=[
+            models.CheckConstraint(condition=(models.Q(event='initiated',invitation__isnull=False,endorsement__isnull=True)|models.Q(event='signed',invitation__isnull=True,endorsement__isnull=False)),name='training_notice_source'),
+            models.UniqueConstraint(fields=['invitation','event'],name='training_invitation_notice_unique'),
+            models.UniqueConstraint(fields=['endorsement','event'],name='training_signed_notice_unique')]
+
+
+class TrainingParticipantReconciliation(models.Model):
+    """Durable request to link training after email ownership is verified."""
+    user = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True)
+    requested_at = models.DateTimeField()
+    completed_at = models.DateTimeField(null=True, blank=True)
+    last_attempt = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveIntegerField(default=0)
