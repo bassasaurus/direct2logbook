@@ -19,7 +19,7 @@ from kombu.exceptions import OperationalError
 from csv_app.models import CSVImportBatch
 from csv_app.tasks import import_csv_batch
 from csv_app.tests.test_atomic_import import content, row
-from flights.models import Flight, Approach, Aircraft, TailNumber, Total
+from flights.models import Flight, Approach, Aircraft, TailNumber, AllTotal
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -154,7 +154,7 @@ class CSVBackgroundImportTests(TestCase):
         self.assertFalse(Flight.objects.exists())
         self.assertFalse(Aircraft.objects.exists())
         self.assertFalse(TailNumber.objects.exists())
-        self.assertEqual(Total.objects.get(user=self.user, total='All').total_time, 0)
+        self.assertEqual(AllTotal.objects.get(user=self.user, total='All').total_time, 0)
         self.assertNotIn('internal database detail', self.status().json()['message'])
         self.assertEqual(self.submit().status_code, 409)
         self.assertEqual(self.publish.call_count, 1)

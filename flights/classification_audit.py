@@ -12,7 +12,7 @@ import json
 from django.core.serializers.json import DjangoJSONEncoder
 from django.utils import timezone
 
-from flights.models import Aircraft, AircraftAttributeTotal, Flight, Imported, Power, Regs, Stat, TailNumber, Total, Weight
+from flights.models import Aircraft, AircraftAttributeTotal, Flight, Imported, Power, Regs, AircraftTotal, TailNumber, AllTotal, Weight
 from flights.aircraft_classification import CLASSES_BY_CATEGORY, SUMMARY_CLASSIFICATIONS
 
 
@@ -70,7 +70,7 @@ def classification_baseline(database='default', user_id=None, as_of=None):
     """
     as_of = as_of or timezone.localdate()
     sources, snapshots = {}, {}
-    for model in (Aircraft, TailNumber, Flight, Imported, Total, Stat, Power, Regs, Weight, AircraftAttributeTotal):
+    for model in (Aircraft, TailNumber, Flight, Imported, AllTotal, AircraftTotal, Power, Regs, Weight, AircraftAttributeTotal):
         rows = model.objects.using(database).order_by('pk')
         if user_id is not None:
             rows = rows.filter(user_id=user_id)
@@ -127,7 +127,7 @@ def classification_baseline(database='default', user_id=None, as_of=None):
                        'imported_balances': len(imported), 'tailnumbers': tails[row['id']]},
             'source_totals': source_totals(flights, imported, as_of)})
 
-    for name in ('Total', 'Stat'):
+    for name in ('AllTotal', 'AircraftTotal'):
         for row in sources[name]:
             by_owner[row['user_id']][name].append(row)
 
@@ -146,15 +146,15 @@ def classification_baseline(database='default', user_id=None, as_of=None):
                 [item for item in flights if pair(item) == (category, klass)],
                 [item for item in imported if pair(item) == (category, klass)], as_of)})
 
-        for name, label in (('Total', 'total'), ('Stat', 'aircraft_type')):
+        for name, label in (('AllTotal', 'total'), ('AircraftTotal', 'aircraft_type')):
             summaries = defaultdict(list)
             for row in owned[name]:
                 key = row[label]
-                if name == 'Total':
+                if name == 'AllTotal':
                     key = key.strip().upper()
                     key = 'All' if key == 'ALL' else key
                 summaries[key].append(row)
-            if name == 'Total':
+            if name == 'AllTotal':
                 expected_keys = {'All'} if flights or imported else set()
                 expected_keys.update(key for key, value in CLASSES.items() if value in observed_pairs)
             else:
@@ -165,13 +165,13 @@ def classification_baseline(database='default', user_id=None, as_of=None):
                 if len(rows) > 1:
                     issues.append({'kind': 'duplicate_summary', 'model': name, 'user_id': owner_id,
                                    'group': key, 'ids': [row['id'] for row in rows]})
-                if name == 'Total' and key != 'All' and key not in CLASSES:
+                if name == 'AllTotal' and key != 'All' and key not in CLASSES:
                     issues.append({'kind': 'unsupported_summary', 'model': name, 'user_id': owner_id,
                                    'group': key, 'ids': [row['id'] for row in rows]})
                     continue
 
                 def matches(item):
-                    return ((key == 'All' or pair(item) == CLASSES[key]) if name == 'Total'
+                    return ((key == 'All' or pair(item) == CLASSES[key]) if name == 'AllTotal'
                             else aircraft[item['aircraft_type_id']]['aircraft_type'] == key)
 
                 expected = source_totals(list(filter(matches, flights)), list(filter(matches, imported)), as_of)
@@ -192,9 +192,9 @@ def classification_baseline(database='default', user_id=None, as_of=None):
         'comparison_policy': {'null_numeric_equals_zero': True, 'imported_balances_in_rolling_windows': False,
                               'simulator_time_in_flight_totals': False, 'cutoff_inclusive': True},
         'snapshots': snapshots, 'aircraft': aircraft_reports, 'users': owner_reports,
-        'stored_summaries': {name: sources[name] for name in ('Total', 'Stat', 'Power', 'Regs', 'Weight', 'AircraftAttributeTotal')},
+        'stored_summaries': {name: sources[name] for name in ('AllTotal', 'AircraftTotal', 'Power', 'Regs', 'Weight', 'AircraftAttributeTotal')},
         'issues': issues,
         'finding_counts': dict(Counter(finding for row in aircraft_reports for finding in row['findings'])),
         'issue_counts': dict(Counter(issue['kind'] for issue in issues)),
-        'coverage': {'reconciled': ['Total', 'Stat'], 'snapshot_only': ['Power', 'Regs', 'Weight', 'AircraftAttributeTotal'],
+        'coverage': {'reconciled': ['AllTotal', 'AircraftTotal'], 'snapshot_only': ['Power', 'Regs', 'Weight', 'AircraftAttributeTotal'],
                      'flight_fingerprint': 'Listed fields only; excludes remarks, map caches and error messages.'}}

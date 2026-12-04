@@ -61,7 +61,7 @@ def has_saved_records(user):
         elif label in ('flights.aircraft', 'flights.tailnumber'):
             # Aircraft/registration definitions alone are not recorded flights.
             continue
-        elif label in ('flights.total', 'flights.stat', 'flights.power', 'flights.regs',
+        elif label in ('flights.alltotal', 'flights.aircrafttotal', 'flights.power', 'flights.regs',
                        'flights.weight', 'flights.aircraftattributetotal'):
             for row in rows:
                 for field in model._meta.concrete_fields:

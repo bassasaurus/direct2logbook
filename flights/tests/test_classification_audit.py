@@ -14,7 +14,7 @@ from django.db import connection
 from django.test import TestCase, TransactionTestCase
 
 from flights.classification_audit import classification_baseline
-from flights.models import Aircraft, Flight, Imported, Stat, TailNumber, Total
+from flights.models import Aircraft, Flight, Imported, AircraftTotal, TailNumber, AllTotal
 
 
 class ClassificationAuditTests(TestCase):
@@ -70,10 +70,10 @@ class ClassificationAuditTests(TestCase):
         self.assertEqual(totals['last_flown'], self.today)
 
     def test_reports_discrepancies_without_repairing_or_executing_writes(self):
-        total = Total.objects.get(user=self.user, total='All')
-        Total.objects.filter(pk=total.pk).update(total_time='999.0', last_30='77.0')
+        total = AllTotal.objects.get(user=self.user, total='All')
+        AllTotal.objects.filter(pk=total.pk).update(total_time='999.0', last_30='77.0')
         before = {model.__name__: list(model.objects.order_by('pk').values())
-                  for model in (Aircraft, Flight, Imported, Total, Stat)}
+                  for model in (Aircraft, Flight, Imported, AllTotal, AircraftTotal)}
 
         def select_only(execute, sql, params, many, context):
             self.assertTrue(sql.lstrip().upper().startswith('SELECT'), sql)
@@ -85,7 +85,7 @@ class ClassificationAuditTests(TestCase):
         self.assertEqual({item['field'] for item in mismatches}, {'total_time', 'last_30'})
         self.assertEqual({item['scope'] for item in mismatches}, {'lifetime', 'rolling'})
         self.assertFalse(report['records_changed'])
-        for model in (Aircraft, Flight, Imported, Total, Stat):
+        for model in (Aircraft, Flight, Imported, AllTotal, AircraftTotal):
             self.assertEqual(before[model.__name__], list(model.objects.order_by('pk').values()))
         self.assertEqual(report['snapshots'], self.report()['snapshots'])
 
@@ -101,19 +101,19 @@ class ClassificationAuditTests(TestCase):
         self.assertEqual(Aircraft.objects.get(pk=blank.pk).aircraft_category, '')
 
     def test_missing_and_unsupported_summary_rows_are_reported_not_created(self):
-        Stat.objects.filter(user=self.user).delete()
-        Total.objects.filter(user=self.user, total='ASEL').delete()
-        Total.objects.create(user=self.user, total='Legacy')
+        AircraftTotal.objects.filter(user=self.user).delete()
+        AllTotal.objects.filter(user=self.user, total='ASEL').delete()
+        AllTotal.objects.create(user=self.user, total='Legacy')
         report = self.report()
         missing = {(row['model'], row['group']) for row in report['issues'] if row['kind'] == 'missing_summary'}
-        self.assertEqual(missing, {('Stat', 'C172'), ('Total', 'ASEL')})
+        self.assertEqual(missing, {('AircraftTotal', 'C172'), ('AllTotal', 'ASEL')})
         self.assertTrue(any(row['kind'] == 'unsupported_summary' for row in report['issues']))
-        self.assertFalse(Stat.objects.filter(user=self.user).exists())
+        self.assertFalse(AircraftTotal.objects.filter(user=self.user).exists())
 
     def test_legacy_uppercase_all_is_supported_and_normalized_duplicates_are_reported(self):
-        Total.objects.filter(user=self.user, total='All').update(total='ALL')
+        AllTotal.objects.filter(user=self.user, total='All').update(total='ALL')
         self.assertEqual(self.report()['issues'], [])
-        Total.objects.create(user=self.user, total='All')
+        AllTotal.objects.create(user=self.user, total='All')
         duplicates = [item for item in self.report()['issues'] if item['kind'] == 'duplicate_summary']
         self.assertEqual(len(duplicates), 1)
         self.assertEqual(duplicates[0]['group'], 'All')
@@ -121,12 +121,12 @@ class ClassificationAuditTests(TestCase):
     def test_account_filter_and_preserved_raw_summary_nulls(self):
         other = with_part_91_default(get_user_model().objects.create_user(username='other-classification-audit'))
         Aircraft.objects.create(user=other, aircraft_type='PRIVATE')
-        Total.objects.filter(user=self.user, total='All').update(instrument=None)
+        AllTotal.objects.filter(user=self.user, total='All').update(instrument=None)
         report = self.report(user_id=self.user.pk)
         self.assertEqual(report['snapshots']['Aircraft']['count'], 1)
         self.assertEqual({row['user_id'] for row in report['aircraft']}, {self.user.pk})
         self.assertEqual(report['issues'], [])  # Null numeric equals zero only for comparison.
-        all_row = next(row for row in report['stored_summaries']['Total'] if row['total'] == 'All')
+        all_row = next(row for row in report['stored_summaries']['AllTotal'] if row['total'] == 'All')
         self.assertIsNone(all_row['instrument'])
 
 

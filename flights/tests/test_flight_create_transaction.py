@@ -44,7 +44,7 @@ class FlightCreateTransactionTests(TransactionTestCase):
         self.assertEqual(response.url, flight.get_absolute_url())
         self.assertEqual(set(flight.approach_set.values_list('approach_type', 'number')), {('ILS', 1), ('LPV', 2)})
         self.assertTrue(flight.holding_set.get().hold)
-        self.assertEqual(self.user.total_set.get(total='All').total_time, 1.5)
+        self.assertEqual(self.user.alltotal_set.get(total='All').total_time, 1.5)
 
     def test_save_and_enter_lesson_details_links_the_new_flight(self):
         payload = self.payload()
@@ -90,7 +90,7 @@ class FlightCreateTransactionTests(TransactionTestCase):
         self.assertFalse(Holding.objects.exists())
 
     def assert_failed_save_rolls_back(self, formset_class, expected_holds):
-        before_totals = list(self.user.total_set.order_by('pk').values())
+        before_totals = list(self.user.alltotal_set.order_by('pk').values())
         callbacks = []
         original_save = formset_class.save
 
@@ -109,7 +109,7 @@ class FlightCreateTransactionTests(TransactionTestCase):
         self.assertFalse(Flight.objects.exists())
         self.assertFalse(Approach.objects.exists())
         self.assertFalse(Holding.objects.exists())
-        self.assertEqual(list(self.user.total_set.order_by('pk').values()), before_totals)
+        self.assertEqual(list(self.user.alltotal_set.order_by('pk').values()), before_totals)
         self.assertEqual(callbacks, [])
 
     def test_approach_failure_rolls_back_flight_approaches_and_totals(self):

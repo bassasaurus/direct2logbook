@@ -1,5 +1,5 @@
 from flights.queryset_helpers import is_user_deletion
-from flights.models import Total, Flight, Imported
+from flights.models import AllTotal, Flight, Imported
 
 from django.db.models.signals import post_save, post_delete
 from flights.aircraft_classification import summary_key
@@ -25,9 +25,9 @@ def total_all_update(sender, instance, dispatch_uid="total_all_update", **kwargs
     imported_queries = {key: imported.filter(scope) for key, scope in CATEGORY_FILTERS.items()}
     key = summary_key(instance.aircraft_type.aircraft_category, instance.aircraft_type.aircraft_class)
     if key:
-        Total.objects.get_or_create(user=instance.user, total=key)
+        AllTotal.objects.get_or_create(user=instance.user, total=key)
 
-    total = Total.objects.filter(user=instance.user)
+    total = AllTotal.objects.filter(user=instance.user)
 
     for object in total:
         key = normalize_total_category(object.total)

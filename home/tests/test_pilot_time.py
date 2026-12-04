@@ -7,7 +7,7 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
-from flights.models import Aircraft, Flight, Imported, TailNumber, Total
+from flights.models import Aircraft, Flight, Imported, TailNumber, AllTotal
 from home.pilot_time import pilot_time_report
 
 
@@ -165,7 +165,7 @@ class ExpandedPilotTimeTests(TestCase):
         self.assertEqual(response.json()['iacra']['launches'][0]['ground'], 1)
 
     def test_summary_labels_and_simulator_only_categories_remain_visible(self):
-        Total.objects.create(user=self.user, total='GL', simulator='2.5')
+        AllTotal.objects.create(user=self.user, total='GL', simulator='2.5')
         client = APIClient()
         client.force_authenticate(self.user)
         response = client.get('/api/mobile/stats/')
@@ -183,7 +183,7 @@ class ExpandedPilotTimeTests(TestCase):
                 simulator=True, device_type='FTD', device_id='DEVICE', duration='3.4')
             Imported.objects.create(user=self.user, aircraft_type=self.aircraft[name], total_time='5.6',
                 pilot_in_command='4.0', simulator='1.2')
-            cached = Total.objects.get(user=self.user, total=code)
+            cached = AllTotal.objects.get(user=self.user, total=code)
             self.assertEqual(cached.total_time, Decimal('7.9'))
             self.assertEqual(cached.pilot_in_command, Decimal('6.3'))
             self.assertEqual(cached.simulator, Decimal('4.6'))

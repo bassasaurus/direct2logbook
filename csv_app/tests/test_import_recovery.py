@@ -21,7 +21,7 @@ from csv_app.tasks import import_csv_batch
 from csv_app.tests.test_atomic_import import content, row
 from csv_app.tests.airport_fixtures import seed_airports
 from csv_app.tests.record_fixtures import seed_records
-from flights.models import Aircraft, TailNumber, Flight, Approach, Total
+from flights.models import Aircraft, TailNumber, Flight, Approach, AllTotal
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -78,7 +78,7 @@ class CSVImportRecoveryTests(TransactionTestCase):
         values = list(Flight.objects.filter(user=self.user).order_by('pk').values(
             'pk', 'date', 'aircraft_type_id', 'registration_id', 'route', 'duration',
             'pilot_in_command', 'second_in_command', 'cross_country', 'night', 'instrument'))
-        totals = Total.objects.filter(user=self.user).order_by('pk').values(
+        totals = AllTotal.objects.filter(user=self.user).order_by('pk').values(
             'pk', 'total', 'total_time', 'pilot_in_command', 'cross_country', 'landings_day')
         return values, list(totals), list(Approach.objects.order_by('pk').values('pk', 'flight_object_id', 'number'))
 
@@ -88,7 +88,7 @@ class CSVImportRecoveryTests(TransactionTestCase):
         self.assertEqual(batch.row_count, 2)
         self.assertEqual(Flight.objects.filter(user=self.user).count(), 3)
         self.assertEqual(Approach.objects.filter(flight_object__user=self.user).count(), 2)
-        self.assertEqual(Total.objects.get(user=self.user, total='All').total_time, Decimal('3.5'))
+        self.assertEqual(AllTotal.objects.get(user=self.user, total='All').total_time, Decimal('3.5'))
         self.notify.assert_called_once()
 
     def assert_replays_do_not_change_data(self, batch, old_batch=None):

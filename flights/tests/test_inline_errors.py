@@ -11,7 +11,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from flights.error_checks import flight_error_filter, route_warning_values
-from flights.models import Aircraft, Flight, MapData, Stat, TailNumber, Total
+from flights.models import Aircraft, Flight, MapData, AircraftTotal, TailNumber, AllTotal
 from flights.signal_error_flight import update_route_warnings
 
 
@@ -136,11 +136,11 @@ class InlineErrorTests(TestCase):
         call_command(*args, '--dry-run', stdout=StringIO())
         bad.refresh_from_db()
         self.assertIsNone(bad.map_error)
-        totals_before = list(Total.objects.order_by('pk').values())
-        stats_before = list(Stat.objects.order_by('pk').values())
+        totals_before = list(AllTotal.objects.order_by('pk').values())
+        stats_before = list(AircraftTotal.objects.order_by('pk').values())
         call_command(*args, stdout=StringIO())
-        self.assertEqual(list(Total.objects.order_by('pk').values()), totals_before)
-        self.assertEqual(list(Stat.objects.order_by('pk').values()), stats_before)
+        self.assertEqual(list(AllTotal.objects.order_by('pk').values()), totals_before)
+        self.assertEqual(list(AircraftTotal.objects.order_by('pk').values()), stats_before)
         bad.refresh_from_db()
         foreign.refresh_from_db()
         self.assertEqual(bad.map_error, 'Unknown airport codes: XXXX')

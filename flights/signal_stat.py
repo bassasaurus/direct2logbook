@@ -1,5 +1,5 @@
 from flights.queryset_helpers import is_user_deletion
-from flights.models import Flight, Aircraft, Stat, Imported
+from flights.models import Flight, Aircraft, AircraftTotal, Imported
 from django.db.models.signals import pre_save, pre_delete, post_save, post_delete
 from django.dispatch import receiver
 from flights.summary_batch import defer_flight_summary
@@ -9,7 +9,7 @@ from flights.summary_batch import defer_flight_summary
 def remove_aircraft_summary(sender, instance, **kwargs):
     if is_user_deletion(kwargs.get('origin')):
         return
-    Stat.objects.filter(user_id=instance.user_id, aircraft_type=instance.aircraft_type).delete()
+    AircraftTotal.objects.filter(user_id=instance.user_id, aircraft_type=instance.aircraft_type).delete()
 
 
 @receiver(post_save, sender=Imported)
@@ -27,9 +27,9 @@ def stat_update(sender, instance, dispatch_uid="stat_update", **kwargs):
     # Recalculate only after deletion, while preserving historical summaries if
     # dated flights disappear but Imported balances still exist.
     if not all_sessions.exists() and not imported.exists():
-        Stat.objects.filter(user=instance.user, aircraft_type=str(instance.aircraft_type)).delete()
+        AircraftTotal.objects.filter(user=instance.user, aircraft_type=str(instance.aircraft_type)).delete()
         return
-    stat, _ = Stat.objects.get_or_create(user=instance.user, aircraft_type=str(instance.aircraft_type))
+    stat, _ = AircraftTotal.objects.get_or_create(user=instance.user, aircraft_type=str(instance.aircraft_type))
 
     from flights.summary_values import summary_values
     for field, value in summary_values(all_sessions, imported).items():
@@ -78,7 +78,7 @@ def refresh_renamed_aircraft_summary(sender, instance, **kwargs):
         from django.db import transaction
         from types import SimpleNamespace
         with transaction.atomic():
-            Stat.objects.filter(user_id=instance.user_id, aircraft_type=previous).delete()
+            AircraftTotal.objects.filter(user_id=instance.user_id, aircraft_type=previous).delete()
             stat_update(sender, SimpleNamespace(user=instance.user, aircraft_type=instance))
 
 

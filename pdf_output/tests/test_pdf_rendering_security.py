@@ -13,7 +13,7 @@ def render_sample(first_name, last_name, capture=None, signature=None):
     """Real PDF renderer, synthetic rows, no database, email or storage access."""
     user = SimpleNamespace(pk=123, first_name=first_name, last_name=last_name)
     with ExitStack() as stack:
-        for model in ('Total', 'Stat', 'Regs', 'Power', 'Weight', 'AircraftAttributeTotal'):
+        for model in ('AllTotal', 'AircraftTotal', 'Regs', 'Power', 'Weight', 'AircraftAttributeTotal'):
             stack.enter_context(patch('pdf_output.pdf_generate_task.' + model + '.objects.filter', return_value=[]))
         signatures = stack.enter_context(patch('pdf_output.pdf_generate_task.Profile.objects.filter'))
         signatures.return_value.exists.return_value = signature is not None

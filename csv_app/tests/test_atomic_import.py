@@ -12,7 +12,7 @@ from django.urls import reverse
 
 from csv_app.csv_import import csv_import
 from csv_app.validation import HEADERS, parse_csv, CSVValidationError, MAX_BYTES, MAX_ROWS, OPTIONAL_HEADERS
-from flights.models import Flight, Aircraft, TailNumber, Approach, Total, Stat
+from flights.models import Flight, Aircraft, TailNumber, Approach, AllTotal, AircraftTotal
 from csv_app.tests.airport_fixtures import seed_airports
 
 
@@ -102,8 +102,8 @@ class CSVAtomicImportTests(TestCase):
         self.assertEqual(self.import_file(), 1)
         self.assertEqual(Flight.objects.get().duration, Decimal('1.5'))
         self.assertEqual(Approach.objects.get().number, 2)
-        self.assertEqual(Total.objects.get(user=self.user, total='All').total_time, Decimal('1.5'))
-        self.assertEqual(Stat.objects.get(user=self.user).total_time, Decimal('1.5'))
+        self.assertEqual(AllTotal.objects.get(user=self.user, total='All').total_time, Decimal('1.5'))
+        self.assertEqual(AircraftTotal.objects.get(user=self.user).total_time, Decimal('1.5'))
 
     def test_invalid_later_row_leaves_no_partial_import(self):
         with self.assertRaises(CSVValidationError):
@@ -131,8 +131,8 @@ class CSVAtomicImportTests(TestCase):
         self.assertFalse(Approach.objects.exists())
         self.assertFalse(Aircraft.objects.exists())
         self.assertFalse(TailNumber.objects.exists())
-        self.assertFalse(Stat.objects.exists())
-        self.assertEqual(Total.objects.get(user=self.user, total='All').total_time, 0)
+        self.assertFalse(AircraftTotal.objects.exists())
+        self.assertEqual(AllTotal.objects.get(user=self.user, total='All').total_time, 0)
 
     def test_existing_data_survives_failed_import(self):
         self.import_file()
@@ -140,7 +140,7 @@ class CSVAtomicImportTests(TestCase):
         with self.assertRaises(CSVValidationError):
             self.import_file(content([row(**{'4': 'bad'})]))
         self.assertEqual(list(Flight.objects.values_list('pk', flat=True)), [original_id])
-        self.assertEqual(Total.objects.get(user=self.user, total='All').total_time, Decimal('1.5'))
+        self.assertEqual(AllTotal.objects.get(user=self.user, total='All').total_time, Decimal('1.5'))
 
     @patch('csv_app.csv_import.email_confirmation')
     def test_email_runs_only_after_commit(self, notify):
@@ -225,8 +225,8 @@ class CSVAtomicImportTests(TestCase):
                       'instrument_credit_eligible'):
             self.assertEqual(getattr(copy, field), getattr(original, field), field)
         self.assertFalse(TailNumber.objects.exists())
-        self.assertEqual(Total.objects.get(user=self.user, total='All').total_time, Decimal('0.0'))
-        self.assertEqual(Total.objects.get(user=self.user, total='All').simulator, Decimal('4.0'))
+        self.assertEqual(AllTotal.objects.get(user=self.user, total='All').total_time, Decimal('0.0'))
+        self.assertEqual(AllTotal.objects.get(user=self.user, total='All').simulator, Decimal('4.0'))
 
     def test_simulator_import_requires_device_metadata_like_new_flight_form(self):
         with self.assertRaisesRegex(CSVValidationError, 'Select device type'):

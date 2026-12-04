@@ -17,7 +17,7 @@ from csv_app.tests.test_adapters import source
 from csv_app.tests.test_mapping import choices
 from csv_app.tests.airport_fixtures import seed_airports
 from csv_app.tests.record_fixtures import seed_records
-from flights.models import Flight, Approach, Holding, Total
+from flights.models import Flight, Approach, Holding, AllTotal
 
 
 def typed_row(types='ILS: 1; LPV: 1', holding='Yes', **changes):
@@ -121,7 +121,7 @@ class SharedCSVFieldImportTests(TestCase):
         copy=Flight.objects.exclude(pk=flight.pk).get()
         self.assertTrue(copy.hold)
         self.assertEqual(set(copy.approach_set.values_list('approach_type','number')),{('ILS',1),('LPV',1)})
-        self.assertEqual(Total.objects.get(user=self.user,total='All').total_time,Decimal('3.0'))
+        self.assertEqual(AllTotal.objects.get(user=self.user,total='All').total_time,Decimal('3.0'))
 
     def test_count_only_is_displayed_as_unspecified(self):
         self.user.profile.free_access = True

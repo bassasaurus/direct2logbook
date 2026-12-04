@@ -2,7 +2,7 @@ from logbook.date_formats import display_date
 from decimal import ROUND_HALF_UP
 from xml.sax.saxutils import escape
 import logging
-from flights.models import Flight, Total, Stat, Regs, Power, Weight, AircraftAttributeTotal
+from flights.models import Flight, AllTotal, AircraftTotal, Regs, Power, Weight, AircraftAttributeTotal
 from profile.models import Profile
 from urllib.parse import urlparse, unquote
 from decimal import Decimal
@@ -318,13 +318,13 @@ def _build_pdf(user):
     story.append(spacer)
 
     # total table
-    total_objects = Total.objects.filter(user=user)
+    total_objects = AllTotal.objects.filter(user=user)
     totals_that_exist = [str(t.total)
                          for t in total_objects if t.total_time > 0.0]
 
     total_data = []
     for total in totals_that_exist:
-        t = Total.objects.filter(user=user).get(total=total)
+        t = AllTotal.objects.filter(user=user).get(total=total)
         row = [
             str(t.total), str(t.total_time), str(t.pilot_in_command), str(
                 t.second_in_command), str(t.cross_country),
@@ -431,7 +431,7 @@ def _build_pdf(user):
         "<para size=15 align=left><u><b>Aircraft Summary</b></u></para>", style=styles["Normal"]))
     story.append(spacer)
 
-    stat_objects = Stat.objects.filter(user=user)
+    stat_objects = AircraftTotal.objects.filter(user=user)
     stat_data = []
     for s in stat_objects:
         # Skip rows if any required date fields are None

@@ -6,7 +6,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
-from flights.models import Total
+from flights.models import AllTotal
 from home.reminder_forms import MilestoneForm
 from home.reminders import milestone_hours, reminder_notice, reminder_groups
 from profile.models import Reminder
@@ -22,8 +22,8 @@ class FlightConditionMilestoneTests(TestCase):
         self.mobile.force_authenticate(self.user)
         self.values = {key: Decimal(index * 10) + Decimal('0.3')
                        for index, key in enumerate(Reminder.FlightCondition.values, start=1)}
-        Total.objects.filter(user=self.user, total='All').update(**self.values)
-        Total.objects.filter(user=self.other, total='All').update(pilot_in_command=999)
+        AllTotal.objects.filter(user=self.user, total='All').update(**self.values)
+        AllTotal.objects.filter(user=self.other, total='All').update(pilot_in_command=999)
 
     def test_every_condition_uses_its_full_logbook_total_for_the_owner(self):
         for condition, label in Reminder.FlightCondition.choices:

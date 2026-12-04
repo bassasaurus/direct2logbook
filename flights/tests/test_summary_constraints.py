@@ -10,10 +10,10 @@ from django.db import IntegrityError, connection, connections, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 
-from flights.models import Aircraft, AircraftAttributeTotal, Flight, Power, Regs, Stat, TailNumber, Total, Weight
+from flights.models import Aircraft, AircraftAttributeTotal, Flight, Power, Regs, AircraftTotal, TailNumber, AllTotal, Weight
 from flights.record_integrity import summary_integrity_issues
 
-SUMMARY_KEYS = ((Stat, 'aircraft_type', 'A320'), (Total, 'total', 'All'),
+SUMMARY_KEYS = ((AircraftTotal, 'aircraft_type', 'A320'), (AllTotal, 'total', 'All'),
                 (Power, 'role', 'PIC'), (Regs, 'reg_type', '121'),
                 (AircraftAttributeTotal, 'attribute', 'Complex'), (Weight, 'weight', 'Heavy'))
 
@@ -53,11 +53,11 @@ class SummaryConstraintTests(TestCase):
         first.save()
         second = Flight.objects.create(user=user, aircraft_type=aircraft, registration=tail,
             route='KIAH-KLAX', date=date(2026, 1, 2), duration=Decimal('1.0'), pilot_in_command=True)
-        self.assertEqual(Total.objects.get(user=user, total='All').total_time, Decimal('3.5'))
-        self.assertEqual(Stat.objects.get(user=user, aircraft_type='C172').total_time, Decimal('3.5'))
+        self.assertEqual(AllTotal.objects.get(user=user, total='All').total_time, Decimal('3.5'))
+        self.assertEqual(AircraftTotal.objects.get(user=user, aircraft_type='C172').total_time, Decimal('3.5'))
         first.delete()
-        self.assertEqual(Total.objects.get(user=user, total='All').total_time, second.duration)
-        self.assertEqual(Stat.objects.get(user=user, aircraft_type='C172').total_time, second.duration)
+        self.assertEqual(AllTotal.objects.get(user=user, total='All').total_time, second.duration)
+        self.assertEqual(AircraftTotal.objects.get(user=user, aircraft_type='C172').total_time, second.duration)
         self.assertEqual(summary_integrity_issues(apps, 'default'), [])
 
 
@@ -69,7 +69,7 @@ class SummaryConcurrencyTests(TransactionTestCase):
         def create():
             try:
                 barrier.wait(timeout=10)
-                row, created = Stat.objects.get_or_create(user_id=user.pk, aircraft_type='C172')
+                row, created = AircraftTotal.objects.get_or_create(user_id=user.pk, aircraft_type='C172')
                 return row.pk, created
             finally:
                 connections['default'].close()
@@ -78,7 +78,7 @@ class SummaryConcurrencyTests(TransactionTestCase):
             results = list(pool.map(lambda _: create(), range(2)))
         self.assertEqual(len({pk for pk, _ in results}), 1)
         self.assertEqual(sum(created for _, created in results), 1)
-        self.assertEqual(Stat.objects.filter(user=user, aircraft_type='C172').count(), 1)
+        self.assertEqual(AircraftTotal.objects.filter(user=user, aircraft_type='C172').count(), 1)
 
 
 class SummaryMigrationTests(TransactionTestCase):

@@ -1,0 +1,88 @@
+{% load l10n %}
+<div class="statistics-toolbar d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+  <div><h5 class="mb-0">Your Flying Activity</h5><span class="text-muted small">{{ report.summary.flights }} Flights · {{ report.summary.hours }} hr · {{ report.year }}</span></div>
+  <div class="d-flex align-items-center gap-2"><label for="statistics-year" class="mb-0">Year</label>
+    <select id="statistics-year" class="form-select form-select-sm statistics-year-select" data-statistics-year>{% for year in report.years %}<option value="{{ year|unlocalize }}" {% if year == report.year %}selected{% endif %}>{{ year|unlocalize }}</option>{% endfor %}</select>
+  </div>
+</div>
+<p class="small text-muted mb-2" data-statistics-status role="status" aria-live="polite"></p>
+<div class="row g-3 statistics-cards">
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body"><h5>Year-over-Year Flying</h5>
+    <p class="small text-muted mb-2">Jan 1–{{ report.comparison.cutoff|date:'M j, Y' }} Compared With Jan 1–{{ report.comparison.previous_cutoff|date:'M j, Y' }}.</p>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th scope="col">Activity</th><th scope="col" class="text-end">{{ report.comparison.previous_year|unlocalize }}</th><th scope="col" class="text-end">{{ report.year|unlocalize }}</th><th scope="col" class="text-end">Change</th></tr></thead>
+      <tbody>{% for row in report.comparison.rows %}<tr><th scope="row">{{ row.label }}</th><td class="text-end text-nowrap">{{ row.previous }} {{ row.unit }}</td><td class="text-end text-nowrap">{{ row.current }} {{ row.unit }}</td>
+        <td class="text-end text-nowrap">{% if row.difference > 0 %}+{% endif %}{{ row.difference }} {{ row.unit }}<span class="d-block small text-muted">{% if row.percent != None %}{% if row.percent > 0 %}+{% endif %}{{ row.percent }}%{% else %}No Prior-Year Baseline{% endif %}</span></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div></section></div>
+  <div class="col-12 col-xl-6 statistics-career"><section class="card h-100"><div class="card-body"><h5>Career Milestones</h5>
+    <div class="row g-3">
+      <div class="col-12 col-sm-4"><div class="small text-muted">Highest-Hour Month</div>
+        {% if report.career.highest_month %}<div class="statistics-value">{{ report.career.highest_month.hours|floatformat:1 }}<span> hr</span></div><div><a href="{% url 'flight_by_month' year=report.career.highest_month.month|date:'Y' month=report.career.highest_month.month|date:'b' %}">{{ report.career.highest_month.month|date:'F Y' }}</a></div><div class="small text-muted">{{ report.career.highest_month.flights }} Flight{{ report.career.highest_month.flights|pluralize }}</div>{% else %}<div class="statistics-value">—</div>{% endif %}
+      </div>
+      <div class="col-12 col-sm-4"><div class="small text-muted">Busiest Year</div>
+        {% if report.career.busiest_year %}<div class="statistics-value">{{ report.career.busiest_year.hours|floatformat:1 }}<span> hr</span></div><div><a href="{% url 'flight_by_year' report.career.busiest_year.year %}">{{ report.career.busiest_year.year|unlocalize }}</a></div><div class="small text-muted">{{ report.career.busiest_year.flights }} Flight{{ report.career.busiest_year.flights|pluralize }}</div>{% else %}<div class="statistics-value">—</div>{% endif %}
+      </div>
+      <div class="col-12 col-sm-4"><div class="small text-muted">Unique Airports Visited</div><div class="statistics-value">{{ report.career.airport_count }}</div></div>
+    </div>
+  </div></section></div>
+  <div class="col-12 col-xl-8"><section class="card h-100 statistics-monthly-card"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-baseline gap-2"><h5>Monthly Hours</h5><span class="text-muted small">{{ report.summary.hours }} hr in {{ report.year }}</span></div>
+    <div class="statistics-chart" data-statistics-chart="months" role="img" aria-label="Monthly flight hours for {{ report.year }}"></div>
+    <details class="small"><summary>Monthly Values</summary><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Month</th><th class="text-end">Hours</th><th class="text-end">Flights</th></tr></thead><tbody>{% for month in report.months %}<tr><th scope="row">{{ month.label }}</th><td class="text-end">{{ month.hours }}</td><td class="text-end">{{ month.flights }}</td></tr>{% endfor %}</tbody></table></div></details>
+  </div></section></div>
+  <div class="col-12 col-xl-4"><div class="d-flex flex-column gap-3"><section class="card"><div class="card-body"><h5>Average Flight Duration</h5>
+      <div class="statistics-value">{% if report.summary.average != None %}{{ report.summary.average }}<span> hr</span>{% else %}—{% endif %}</div>
+      <p class="text-muted small mb-0">Across {{ report.summary.flights }} Dated Flight{{ report.summary.flights|pluralize }} in {{ report.year }}.</p>
+      {% if report.longest %}<dl class="statistics-duration-range mt-3 mb-0">
+        <div><dt>Longest</dt><dd><a href="{% url 'flight_detail' report.longest.pk %}" title="Index {{ report.longest.logbook_number }} · {{ report.longest.date|date:'M j, Y' }} · {{ report.longest.route }}">{{ report.longest.duration }} hr - {{ report.longest.route }}</a></dd></div>
+        <div><dt>Shortest</dt><dd><a href="{% url 'flight_detail' report.shortest.pk %}" title="Index {{ report.shortest.logbook_number }} · {{ report.shortest.date|date:'M j, Y' }} · {{ report.shortest.route }}">{{ report.shortest.duration }} hr - {{ report.shortest.route }}</a></dd></div>
+      </dl>{% endif %}
+    </div></section>
+    <section class="card"><div class="card-body d-flex justify-content-between align-items-start gap-3"><div><h5>Airport Activity</h5><div class="d-flex gap-4 flex-wrap">
+      <div><div class="statistics-value">{{ report.airport_count }}</div><span class="small text-muted">Airports Visited</span></div>
+      <div><div class="statistics-value">{{ report.new_airports }}</div><span class="small text-muted">First Visits in {{ report.year }}</span></div>
+    </div></div>
+    {% if report.new_airport_list %}<div class="text-end ms-auto flex-shrink-0"><div class="small text-muted mb-1">New Airports</div>
+      <ul class="list-unstyled mb-0">{% for airport in report.new_airport_list %}<li><a href="{% url 'flight_detail' airport.first_flight_pk %}" title="{{ airport.name }} · First Visit">{{ airport.code }}</a></li>{% endfor %}</ul>
+    </div>{% endif %}</div></section></div></div>
+  <div class="col-12 col-xl-7"><section class="card"><div class="card-body"><h5>Top 10 Most-Visited Airports</h5>
+    {% if report.top_airports %}<div class="statistics-airports" role="list">{% for airport in report.top_airports %}
+      <div class="statistics-airport" role="listitem"><span class="statistics-rank text-muted">{{ forloop.counter }}</span>
+        <div class="statistics-airport-name"><strong>{{ airport.code }}</strong><span class="text-muted">{{ airport.name }}</span></div>
+        <strong class="statistics-visit-count">{{ airport.visits }} <span class="small text-muted fw-normal">Visit{{ airport.visits|pluralize }}</span></strong>
+      </div>{% endfor %}</div>
+    {% else %}<p class="text-muted">No Resolved Airport Visits for This Year.</p>{% endif %}
+    <p class="text-muted small mt-3 mb-0">Connected arrivals and departures count as one visit, including overnight stays. Repeated intermediate stops count separately. A stay belongs to the year it began.</p>
+    <p class="text-muted small mt-3 mb-0">Based on dated flights. Simulator sessions and imported opening balances are excluded. Airport history uses resolved route identifiers.</p>
+    {% if report.unresolved_routes %}<p class="small text-muted mt-2 mb-0">{{ report.unresolved_routes }} flight{{ report.unresolved_routes|pluralize }} contain{{ report.unresolved_routes|pluralize:"s," }} unresolved route identifiers; only resolved airports are counted.</p>{% endif %}
+  </div></section></div>
+  <div class="col-12 col-xl-5"><div class="d-flex flex-column gap-3 h-100"><section class="card"><div class="card-body"><h5>Aircraft Mix</h5>
+    {% if report.aircraft %}<div class="statistics-chart" data-statistics-chart="aircraft" role="img" aria-label="Flight hours by aircraft type for {{ report.year }}"></div>
+      <div hidden data-statistics-fallback class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Aircraft</th><th class="text-end">Hours</th><th class="text-end">Share</th></tr></thead><tbody>{% for aircraft in report.aircraft %}<tr><th scope="row">{{ aircraft.label }}</th><td class="text-end">{{ aircraft.hours }}</td><td class="text-end">{{ aircraft.percent }}%</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="text-muted mb-0">No Aircraft Flights Logged for This Year.</p>{% endif %}
+  </div></section>
+
+  <section class="card statistics-distance-card flex-fill"><div class="card-body"><div class="d-flex align-items-center justify-content-between gap-2 mb-1"><h5 class="mb-0">Distance</h5><span class="btn-group btn-group-sm statistics-distance-units ms-auto" data-preserve-case role="group" aria-label="Distance Units">
+          <button type="button" class="btn btn-outline-secondary{% if report.distance.unit == 'nm' %} active{% endif %}" data-distance-unit="nm" aria-pressed="{% if report.distance.unit == 'nm' %}true{% else %}false{% endif %}">NM</button>
+          <button type="button" class="btn btn-outline-secondary{% if report.distance.unit == 'mi' %} active{% endif %}" data-distance-unit="mi" aria-pressed="{% if report.distance.unit == 'mi' %}true{% else %}false{% endif %}">mi</button>
+          <button type="button" class="btn btn-outline-secondary{% if report.distance.unit == 'km' %} active{% endif %}" data-distance-unit="km" aria-pressed="{% if report.distance.unit == 'km' %}true{% else %}false{% endif %}">km</button>
+        </span></div>
+    <div class="statistics-value" data-distance-value aria-live="polite">{{ report.distance.formatted }}</div>
+    <p class="small text-muted">Across {{ report.distance.flights }} Flight{{ report.distance.flights|pluralize }} in {{ report.year }}.</p>
+    <dl class="statistics-distance-comparisons mb-0">
+      <div><dt>Around Earth</dt><dd>{{ report.distance.earth_laps }} Times</dd></div>
+      <div><dt>To the Moon</dt><dd>{{ report.distance.moon_percent }}%</dd></div>
+      <div><dt>To the Sun</dt><dd>{{ report.distance.sun_percent }}%</dd></div>
+      <div><dt title="Representative medium grocery-store banana: 7.5 inches (19.05 cm). Actual fruit sizes vary.">Bananas, End to End</dt><dd>{{ report.distance.bananas|floatformat:'0g' }}</dd></div>
+      <div><dt>Average Bananas per Flight</dt><dd>{{ report.distance.average_bananas|floatformat:'0g' }}</dd></div>
+      <div><dt>Lifetime Distance</dt><dd data-lifetime-value aria-live="polite">{{ report.distance.lifetime_formatted }}</dd></div>
+    </dl>
+    {% if report.distance.local_flights %}<p class="small text-muted mt-2 mb-0">{{ report.distance.local_flights }} Local Flight{{ report.distance.local_flights|pluralize }} Estimated at 40 mi Each.</p>{% endif %}
+    {% if report.distance.unavailable %}<p class="small text-muted mt-2 mb-0">{{ report.distance.unavailable }} Flight{{ report.distance.unavailable|pluralize }} Excluded Due to Unresolved Airports or Missing Coordinates.</p>{% endif %}
+  </div></section></div></div>
+</div>
+{{ report.charts|json_script:"statistics-chart-data" }}
+
+{{ report.distance.lifetime_values|json_script:"statistics-lifetime-values" }}
+{{ report.distance.values|json_script:"statistics-distance-values" }}

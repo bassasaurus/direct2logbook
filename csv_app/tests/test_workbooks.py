@@ -24,7 +24,7 @@ from csv_app.models import CSVImportBatch
 from csv_app.tests.test_atomic_import import row
 from csv_app.tests.airport_fixtures import seed_airports
 from csv_app.tests.record_fixtures import seed_records
-from flights.models import Flight, Total
+from flights.models import Flight, AllTotal
 
 FIXTURES = Path(__file__).parent / 'fixtures'
 
@@ -144,7 +144,7 @@ class WorkbookWizardTests(TestCase):
                 confirm_csv_import(SimpleNamespace(user=self.user),batch.pk)
                 flight=Flight.objects.get(user=self.user)
                 self.assertEqual(flight.duration,Decimal('1.5'))
-                self.assertEqual(Total.objects.get(user=self.user,total='All').total_time,Decimal('1.5'))
+                self.assertEqual(AllTotal.objects.get(user=self.user,total='All').total_time,Decimal('1.5'))
                 self.assertEqual(flight.registration.registration,'N12345')
                 if suffix!='xlsx':self.assertEqual((flight.landings_night,flight.night_full_stop_count),(3,1))
                 repeated=self.upload(raw,'renamed.'+suffix)

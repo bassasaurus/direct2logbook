@@ -7,7 +7,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from flights.models import Aircraft, Flight, Stat, TailNumber
+from flights.models import Aircraft, Flight, AircraftTotal, TailNumber
 from profile.models import Reminder
 
 
@@ -35,8 +35,8 @@ class AircraftRenameReminderTests(TestCase):
         self.assertEqual(response.status_code, 302, getattr(response, 'context', None))
         aircraft.refresh_from_db()
         self.assertEqual(aircraft.aircraft_type, 'B737')
-        self.assertFalse(Stat.objects.filter(user=user, aircraft_type='737').exists())
-        summary = Stat.objects.get(user=user, aircraft_type='B737')
+        self.assertFalse(AircraftTotal.objects.filter(user=user, aircraft_type='737').exists())
+        summary = AircraftTotal.objects.get(user=user, aircraft_type='B737')
         self.assertEqual(summary.total_time, Decimal('2.0'))
         self.assertEqual(summary.second_in_command, Decimal('2.0'))
         flight.refresh_from_db()

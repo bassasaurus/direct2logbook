@@ -1,6 +1,6 @@
 from django.urls import path
 from django.views.generic import TemplateView
-from home.views import HomeView, index_view
+from home.views import HomeView, StatisticsView, index_view
 from profile.views import MedicalUpdateView
 
 from home.reminder_views import (
@@ -24,4 +24,5 @@ urlpatterns = [
     path('home/reminders/medical/dismiss/', dismiss_dashboard_medical_warning, name='dismiss_dashboard_medical_warning'),
     path('home/reminders/alerts/action/', web_reminder_action, name='web_reminder_action'),
     path('home/', HomeView.as_view(), name='home'),
+    path('home/statistics/', StatisticsView.as_view(), name='home_statistics'),
 ]

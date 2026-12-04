@@ -5,7 +5,7 @@ from .models import Profile
 import stripe
 from datetime import datetime, timezone
 from datetime import timedelta
-from flights.models import Total
+from flights.models import AllTotal
 from logbook import settings
 from decouple import config
 
@@ -31,7 +31,7 @@ def create_user_profile(sender, instance, created, **kwargs):
 
     # Initialize the user's flight totals.
 
-    Total.objects.get_or_create(
+    AllTotal.objects.get_or_create(
         user=instance,
         total='All',
     )

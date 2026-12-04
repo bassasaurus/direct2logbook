@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from flights.models import Aircraft, Flight, Imported, TailNumber, Total
+from flights.models import Aircraft, Flight, Imported, TailNumber, AllTotal
 from profile.models import Reminder
 
 
@@ -104,12 +104,12 @@ class ReminderTests(TestCase):
         reminder = Reminder.objects.create(user=self.user, kind='flight_time', title='First 500 hours', target_hours=500)
         self.user.profile.active = True
         self.user.profile.save(update_fields=['active'])
-        Total.objects.filter(user=self.user, total='All').update(total_time=449.9)
+        AllTotal.objects.filter(user=self.user, total='All').update(total_time=449.9)
         self.assertEqual(self.notices(), [])
         self.assertNotContains(self.client.get(reverse('home')), 'hours to go')
-        Total.objects.filter(user=self.user, total='All').update(total_time=489.9)
+        AllTotal.objects.filter(user=self.user, total='All').update(total_time=489.9)
         self.assertEqual(self.notices(), [])
-        Total.objects.filter(user=self.user, total='All').update(total_time=490)
+        AllTotal.objects.filter(user=self.user, total='All').update(total_time=490)
         approaching, = self.notices()
         self.assertEqual(approaching['severity'], 'success')
         self.assertIn('10.0 hours to go', approaching['message'])
@@ -122,14 +122,14 @@ class ReminderTests(TestCase):
         self.assertRedirects(self.client.post(web_dismiss, {'key': approaching['key']}), reverse('home'))
         self.assertNotContains(self.client.get(reverse('home')), 'Total 490.0/500 | -10')
         self.assertEqual(self.notices(), [])
-        Total.objects.filter(user=self.user, total='All').update(total_time=500)
+        AllTotal.objects.filter(user=self.user, total='All').update(total_time=500)
         self.assertEqual(self.notices(), [])
         self.assertNotContains(self.client.get(reverse('home')), 'Total 500.0/500 | 0')
         self.mobile.post(reverse('mobile_reminder_restore', args=[reminder.pk]))
         notice, = self.notices()
         self.assertEqual(notice['severity'], 'success')
         self.mobile.post(dismiss, {'key': notice['key']})
-        Total.objects.filter(user=self.user, total='All').update(total_time=501)
+        AllTotal.objects.filter(user=self.user, total='All').update(total_time=501)
         self.assertEqual(self.notices(), [])
         saved, = self.mobile.get(reverse('mobile_manage_reminders')).json()['reminders']
         self.assertEqual(saved['progress_label'], 'Total 501.0/500 | +1')
@@ -284,7 +284,7 @@ class ReminderTests(TestCase):
         self.assertEqual(self.mobile.put(detail, update, format='json').status_code, 200)
         self.assertEqual(self.notices()[0]['title'], 'BFR updated')
 
-        Total.objects.filter(user=self.user, total='All').update(total_time=500)
+        AllTotal.objects.filter(user=self.user, total='All').update(total_time=500)
         update = {'title': 'First 500 hours', 'kind': 'flight_time', 'target_hours': '500.0', 'due_date': None}
         response = self.mobile.put(detail, update, format='json')
         self.assertEqual(response.status_code, 200, response.data)

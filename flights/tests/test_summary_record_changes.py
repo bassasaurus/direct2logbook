@@ -4,7 +4,7 @@ from decimal import Decimal
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase
-from flights.models import Aircraft, Flight, Imported, Stat, TailNumber, Total
+from flights.models import Aircraft, Flight, Imported, AircraftTotal, TailNumber, AllTotal
 from flights.rolling_stats import ROLLING_FIELDS
 
 
@@ -26,8 +26,8 @@ class SummaryRecordChangeTests(TestCase):
         self.flight(self.today - timedelta(days=1), '1.5')
         deleted = self.flight()
         deleted.delete()
-        stat = Stat.objects.get(user=self.user, aircraft_type='C172')
-        total = Total.objects.get(user=self.user, total='All')
+        stat = AircraftTotal.objects.get(user=self.user, aircraft_type='C172')
+        total = AllTotal.objects.get(user=self.user, total='All')
         for summary in (stat, total):
             for field in ROLLING_FIELDS:
                 self.assertEqual(getattr(summary, field), self.today - timedelta(days=1) if field == 'last_flown' else Decimal('1.5'))
@@ -36,7 +36,7 @@ class SummaryRecordChangeTests(TestCase):
         Imported.objects.create(user=self.user, aircraft_type=self.aircraft, total_time='100', last_flown=date(2020, 1, 1))
         flight = self.flight()
         flight.delete()
-        stat = Stat.objects.get(user=self.user, aircraft_type='C172')
+        stat = AircraftTotal.objects.get(user=self.user, aircraft_type='C172')
         self.assertEqual(stat.total_time, Decimal('100'))
         self.assertEqual(stat.last_flown, date(2020, 1, 1))
         for field in ROLLING_FIELDS:
@@ -46,7 +46,7 @@ class SummaryRecordChangeTests(TestCase):
         self.flight()
         imported = Imported.objects.create(user=self.user, aircraft_type=self.aircraft, total_time='100')
         imported.delete()
-        stat = Stat.objects.get(user=self.user, aircraft_type='C172')
+        stat = AircraftTotal.objects.get(user=self.user, aircraft_type='C172')
         self.assertEqual(stat.total_time, Decimal('2.5'))
         self.assertEqual(stat.last_30, Decimal('2.5'))
 
@@ -58,22 +58,22 @@ class SummaryRecordChangeTests(TestCase):
         changed.aircraft_type = other
         changed.registration = tail
         changed.save()
-        old = Stat.objects.get(user=self.user, aircraft_type='C172')
-        new = Stat.objects.get(user=self.user, aircraft_type='PA28')
+        old = AircraftTotal.objects.get(user=self.user, aircraft_type='C172')
+        new = AircraftTotal.objects.get(user=self.user, aircraft_type='PA28')
         self.assertEqual(old.last_30, Decimal('1.0'))
         self.assertEqual(new.last_30, Decimal('2.5'))
         self.assertEqual(old.total_time, Decimal('1.0'))
 
     def test_no_empty_stat_after_last_flight_is_deleted(self):
         self.flight().delete()
-        self.assertFalse(Stat.objects.filter(user=self.user, aircraft_type='C172').exists())
+        self.assertFalse(AircraftTotal.objects.filter(user=self.user, aircraft_type='C172').exists())
 
     def test_date_change_recalculates_rolling_windows_without_affecting_lifetime(self):
         flight = self.flight()
         flight.date = self.today - timedelta(days=731)
         flight.save()
-        for summary in (Stat.objects.get(user=self.user, aircraft_type='C172'),
-                        Total.objects.get(user=self.user, total='All')):
+        for summary in (AircraftTotal.objects.get(user=self.user, aircraft_type='C172'),
+                        AllTotal.objects.get(user=self.user, total='All')):
             self.assertEqual(summary.total_time, Decimal('2.5'))
             for field in ROLLING_FIELDS:
                 if field != 'last_flown': self.assertEqual(getattr(summary, field), 0)

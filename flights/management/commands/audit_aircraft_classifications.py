@@ -11,7 +11,7 @@ from flights.classification_audit import classification_baseline
 
 
 class Command(BaseCommand):
-    help = 'Read-only aircraft classifications and independent Total/Stat reconciliation; never repairs or recalculates stored rows.'
+    help = 'Read-only aircraft classifications and independent AllTotal/AircraftTotal reconciliation; never repairs or recalculates stored rows.'
 
     def add_arguments(self, parser):
         parser.add_argument('--database', default=DEFAULT_DB_ALIAS)

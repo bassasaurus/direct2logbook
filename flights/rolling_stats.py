@@ -8,7 +8,7 @@ from django.db.models import Max, Q, Sum
 from django.db.models.functions import Trim, Upper
 from django.utils import timezone
 
-from flights.models import Flight, Imported, Stat, Total
+from flights.models import Flight, Imported, AircraftTotal, AllTotal
 from flights.aircraft_classification import SUMMARY_CLASSIFICATIONS
 
 
@@ -56,8 +56,8 @@ def assign_rolling_values(summary, flights, imported, as_of=None):
 
 def refresh_rolling_stats(as_of=None, user_id=None, dry_run=False, *, stale_only=False):
     as_of = as_of or timezone.localdate()
-    stats = Stat.objects.all()
-    totals = Total.objects.all()
+    stats = AircraftTotal.objects.all()
+    totals = AllTotal.objects.all()
     if user_id is not None:
         stats = stats.filter(user_id=user_id)
         totals = totals.filter(user_id=user_id)
@@ -73,12 +73,12 @@ def refresh_rolling_stats(as_of=None, user_id=None, dry_run=False, *, stale_only
         with transaction.atomic():
             if not dry_run and not get_user_model().objects.select_for_update().filter(pk=owner_id).exists():
                 continue
-            for model, summaries, label in ((Stat, stats, 'stats'), (Total, totals, 'totals')):
+            for model, summaries, label in ((AircraftTotal, stats, 'stats'), (AllTotal, totals, 'totals')):
                 owned = summaries.filter(user_id=owner_id).order_by('pk')
                 if not dry_run:
                     owned = owned.select_for_update()
                 for summary in owned:
-                    if isinstance(summary, Stat):
+                    if isinstance(summary, AircraftTotal):
                         scope = Q(aircraft_type__aircraft_type=summary.aircraft_type)
                     else:
                         category = normalize_total_category(summary.total)
@@ -108,8 +108,8 @@ def ensure_current_rolling_stats(user, as_of=None):
     """Catch up only this owner's stale derived windows when daily cron is late."""
     as_of = as_of or timezone.localdate()
     stale = Q(rolling_as_of__lt=as_of) | Q(rolling_as_of__isnull=True)
-    stats = Stat.objects.filter(user=user).filter(stale).order_by().values_list('pk')
-    totals = supported_totals(Total.objects.filter(user=user)).filter(stale).order_by().values_list('pk')
+    stats = AircraftTotal.objects.filter(user=user).filter(stale).order_by().values_list('pk')
+    totals = supported_totals(AllTotal.objects.filter(user=user)).filter(stale).order_by().values_list('pk')
     if not stats.union(totals).exists():
         return {'stats': 0, 'totals': 0, 'skipped_total_ids': []}
     # The worker and requests lock the same user before rereading stale rows.

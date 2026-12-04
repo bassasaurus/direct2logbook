@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
-from flights.models import Aircraft, Total
+from flights.models import Aircraft, AllTotal
 from profile.models import Reminder
 from home.reminders import reminder_notice, ordered_reminders
 
@@ -40,7 +40,7 @@ class MilestoneParityTests(TestCase):
 
     def test_dismissal_stays_hidden_through_completion_and_restore_is_shared(self):
         row = Reminder.objects.create(user=self.user, kind='flight_time', target_hours=100)
-        Total.objects.filter(user=self.user, total='All').update(total_time=95)
+        AllTotal.objects.filter(user=self.user, total='All').update(total_time=95)
         notice = self.api.get(reverse('mobile_reminders')).data['reminders'][0]
         home = self.client.get(reverse('home'))
         self.assertContains(home, reverse('dismiss_dashboard_reminder', args=[row.pk]))
@@ -51,7 +51,7 @@ class MilestoneParityTests(TestCase):
         self.assertEqual(len(self.client.get(reverse('home')).context['reminders']), 1)
         self.assertNotContains(self.client.get(reverse('manage_reminders'), {'group': 'milestones'}), 'Old snooze')
         self.client.post(reverse('dismiss_dashboard_reminder', args=[row.pk]), {'key': notice['key']})
-        Total.objects.filter(user=self.user, total='All').update(total_time=101)
+        AllTotal.objects.filter(user=self.user, total='All').update(total_time=101)
         self.assertEqual(self.api.get(reverse('mobile_reminders')).data['reminders'], [])
         self.assertEqual(self.client.get(reverse('home')).context['reminders'], [])
         manage = self.client.get(reverse('manage_reminders'), {'group': 'milestones'})

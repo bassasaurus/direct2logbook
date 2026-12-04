@@ -2,7 +2,7 @@ from flights.tests.factories import with_part_91_default
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APITestCase
-from flights.models import Stat, Total
+from flights.models import AircraftTotal, AllTotal
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -10,12 +10,12 @@ class MobileStatsTests(APITestCase):
     def setUp(self):
         self.owner = with_part_91_default(get_user_model().objects.create_user(username='stats-owner'))
         self.other = with_part_91_default(get_user_model().objects.create_user(username='stats-other'))
-        Total.objects.filter(user=self.owner).delete()
-        Total.objects.filter(user=self.other).delete()
-        Total.objects.create(user=self.owner, total='All', total_time='1234.5', pilot_in_command='900.0')
-        Total.objects.create(user=self.other, total='All', total_time='9999.9')
-        Stat.objects.create(user=self.owner, aircraft_type='C172', total_time='34.5')
-        Stat.objects.create(user=self.other, aircraft_type='SECRET', total_time='99.0')
+        AllTotal.objects.filter(user=self.owner).delete()
+        AllTotal.objects.filter(user=self.other).delete()
+        AllTotal.objects.create(user=self.owner, total='All', total_time='1234.5', pilot_in_command='900.0')
+        AllTotal.objects.create(user=self.other, total='All', total_time='9999.9')
+        AircraftTotal.objects.create(user=self.owner, aircraft_type='C172', total_time='34.5')
+        AircraftTotal.objects.create(user=self.other, aircraft_type='SECRET', total_time='99.0')
 
     def test_requires_authentication(self):
         self.assertIn(self.client.get('/api/mobile/stats/').status_code, (401, 403))
@@ -34,8 +34,8 @@ class MobileStatsTests(APITestCase):
         self.assertEqual(self.client.post('/api/mobile/stats/', {}, format='json').status_code, 405)
 
     def test_empty_account_has_empty_lists(self):
-        Stat.objects.filter(user=self.owner).delete()
-        Total.objects.filter(user=self.owner).delete()
+        AircraftTotal.objects.filter(user=self.owner).delete()
+        AllTotal.objects.filter(user=self.owner).delete()
         self.client.force_authenticate(self.owner)
         response = self.client.get('/api/mobile/stats/')
         self.assertEqual(response.data['totals'], [])

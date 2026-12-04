@@ -7,7 +7,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from flights.models import Aircraft, AircraftAttributeTotal, Flight, Imported, Power, Regs, Stat, TailNumber, Total, Weight
+from flights.models import Aircraft, AircraftAttributeTotal, Flight, Imported, Power, Regs, AircraftTotal, TailNumber, AllTotal, Weight
 
 
 ZERO = Decimal('0')
@@ -80,7 +80,7 @@ class SummarySourceTotalsTests(TestCase):
             expected[field] = summed([row for row in (sessions if field == 'simulator' else flights) if getattr(row, field)], 'duration') + summed(imported, field)
         for field in VALUE_FIELDS:
             expected[field] = summed(flights, field) + summed(imported, field)
-        if isinstance(summary, Total):
+        if isinstance(summary, AllTotal):
             expected['landings_total'] = expected['landings_day'] + expected['landings_night']
         for field, days in (('last_30', 30), ('last_60', 60), ('last_90', 90), ('last_180', 180), ('last_yr', 365), ('last_2yr', 730)):
             expected[field] = summed([row for row in flights if self.today - timedelta(days=days) <= row.date <= self.today], 'duration')
@@ -94,12 +94,12 @@ class SummarySourceTotalsTests(TestCase):
 
     def assert_all_summaries(self):
         flights, imported = self.sources()
-        totals = {row.total: row for row in Total.objects.filter(user=self.user)}
+        totals = {row.total: row for row in AllTotal.objects.filter(user=self.user)}
         self.assertEqual(set(totals), {'All', *CLASSES})
         for category, summary in totals.items():
             matches = lambda row: category == 'All' or (row.aircraft_type.aircraft_category, row.aircraft_type.aircraft_class) == CLASSES[category]
             self.assert_lifetime_and_recency(summary, list(filter(matches, flights)), list(filter(matches, imported)))
-        stats = list(Stat.objects.filter(user=self.user))
+        stats = list(AircraftTotal.objects.filter(user=self.user))
         self.assertEqual(len(stats), 6)
         for summary in stats:
             self.assert_lifetime_and_recency(summary,
@@ -148,10 +148,10 @@ class SummarySourceTotalsTests(TestCase):
     def test_removing_all_source_records_clears_numeric_summaries(self):
         Flight.objects.filter(user=self.user).delete()
         Imported.objects.filter(user=self.user).delete()
-        self.assertFalse(Stat.objects.filter(user=self.user).exists())
+        self.assertFalse(AircraftTotal.objects.filter(user=self.user).exists())
         self.assertFalse(Weight.objects.filter(user=self.user).exists())
         self.assertFalse(AircraftAttributeTotal.objects.filter(user=self.user).exists())
-        for row in Total.objects.filter(user=self.user):
+        for row in AllTotal.objects.filter(user=self.user):
             self.assert_lifetime_and_recency(row, [], [])
         for row in Regs.objects.filter(user=self.user):
             self.assertEqual((row.pilot_in_command, row.second_in_command), (0, 0))
@@ -174,13 +174,13 @@ class SummarySourceTotalsTests(TestCase):
                 endorsement_update(Flight, instance)
                 power_update(Flight, instance)
             refresh_operating_rule_summaries(self.user.pk)
-        models = (Total, Stat, Regs, Power, Weight, AircraftAttributeTotal)
+        models = (AllTotal, AircraftTotal, Regs, Power, Weight, AircraftAttributeTotal)
         before_sources = {model.__name__: list(model.objects.order_by('pk').values())
                           for model in (Flight, Imported)}
         foreign = {model.__name__: list(model.objects.filter(user=self.other).order_by('pk').values())
                    for model in models}
         # Corrupt a cached number, then rebuild solely from unchanged source rows.
-        Total.objects.filter(user=self.user).update(total_time=999)
+        AllTotal.objects.filter(user=self.user).update(total_time=999)
         rebuild()
         self.assert_all_summaries()
         once = {model.__name__: list(model.objects.order_by('pk').values()) for model in models}

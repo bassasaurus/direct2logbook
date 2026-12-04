@@ -16,7 +16,7 @@ from csv_app.csv_import import csv_import, save_route_data as csv_route_data
 from csv_app.validation import HEADERS
 from flights.airport_resolution import resolve_route, map_values, warning_values
 from flights.forms import AirportConfirmationForm, FlightForm
-from flights.models import Aircraft, Flight, MapData, TailNumber, Total
+from flights.models import Aircraft, Flight, MapData, TailNumber, AllTotal
 from flights.signal_error_flight import update_route_warnings
 from flights.signal_route_data import save_route_data
 from flights.signal_make_json_field import make_json_field
@@ -165,7 +165,7 @@ class AirportResolutionTests(TestCase):
 
     def test_confirm_saves_to_flight_only_and_refreshes_maps(self):
         flight = self.flight('BQN-ZZZ')
-        original_totals = list(Total.objects.order_by('pk').values())
+        original_totals = list(AllTotal.objects.order_by('pk').values())
         response = self.client.post(reverse('confirm_flight_airports', args=[flight.pk]),
                                     {'route': flight.route, 'airport_1': str(self.foreign.pk)})
         self.assertEqual(response.status_code, 302)
@@ -175,7 +175,7 @@ class AirportResolutionTests(TestCase):
         self.assertEqual([airport.pk for airport in flight.route_data], [self.bqn_us.pk, self.foreign.pk])
         self.assertEqual([item['icao'] for item in flight.app_markers], ['TJBQ', 'EGZZ'])
         self.assertFalse(flight.duplicate_error)
-        self.assertEqual(list(Total.objects.order_by('pk').values()), original_totals)
+        self.assertEqual(list(AllTotal.objects.order_by('pk').values()), original_totals)
         self.assertEqual(flight.duration, 1)
         self.assertTrue(resolve_route('ZZZ')[0]['needs_confirmation'])  # Not a user/global preference.
 

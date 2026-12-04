@@ -23,7 +23,7 @@ def download(request):
     from allauth.account.models import EmailAddress
     from allauth.socialaccount.models import SocialAccount
     from api.models import DeviceSession
-    from flights.models import Total, LogbookSequence, Aircraft, TailNumber, Stat, Power, Regs, Weight, AircraftAttributeTotal
+    from flights.models import AllTotal, LogbookSequence, Aircraft, TailNumber, AircraftTotal, Power, Regs, Weight, AircraftAttributeTotal
     from .models import AccountActivity
     from payments.models import BillingProvisioning
     from profile.models import Profile
@@ -39,8 +39,8 @@ def download(request):
         'aircraft': list(Aircraft.objects.filter(user=user).values()),
         'registrations': list(TailNumber.objects.filter(user=user).values()),
         'summary_records': {model._meta.model_name:list(model.objects.filter(user=user).values())
-                            for model in (Stat, Power, Regs, Weight, AircraftAttributeTotal)},
-        'totals': list(Total.objects.filter(user=user).values()),
+                            for model in (AircraftTotal, Power, Regs, Weight, AircraftAttributeTotal)},
+        'totals': list(AllTotal.objects.filter(user=user).values()),
         'logbook_sequence': list(LogbookSequence.objects.filter(user=user).values()),
         'groups': list(user.groups.values_list('name', flat=True)),
         'billing_history': list(BillingProvisioning.objects.filter(user=user).values(

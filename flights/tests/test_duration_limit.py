@@ -16,7 +16,7 @@ from csv_app.tests.test_atomic_import import content, row
 from csv_app.validation import CSVValidationError, parse_csv
 from flights.duration import DURATION_LIMIT_MESSAGE
 from flights.forms import FlightForm
-from flights.models import Flight, Total
+from flights.models import Flight, AllTotal
 from flights.tests.factories import with_part_91_default
 
 
@@ -72,7 +72,7 @@ class DurationLimitTests(APITestCase):
         self.assertEqual(parse_csv(accepted)[0][0]['duration'], Decimal('60.0'))
         request = SimpleNamespace(user=self.user)
         self.assertEqual(csv_import.run(request, accepted), 1)
-        self.assertEqual(Total.objects.get(user=self.user, total='All').total_time, Decimal('60.0'))
+        self.assertEqual(AllTotal.objects.get(user=self.user, total='All').total_time, Decimal('60.0'))
         for duration in ('60.1', '99.9'):
             rejected = content([row(), row(**{'4': duration, '5': duration, '7': duration})])
             with self.assertRaisesMessage(CSVValidationError, DURATION_LIMIT_MESSAGE):

@@ -124,4 +124,4 @@ class FlightCRUDTests(TestCase):
         self.assertEqual(self.flight.duration, 2.5)
         self.assertTrue(Approach.objects.filter(flight_object=self.flight, approach_type='ILS', number=1).exists())
         self.assertTrue(Holding.objects.filter(flight_object=self.flight, hold=True).exists())
-        self.assertEqual(self.user.total_set.get(total='All').total_time, 2.5)
+        self.assertEqual(self.user.alltotal_set.get(total='All').total_time, 2.5)

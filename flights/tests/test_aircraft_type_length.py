@@ -10,7 +10,7 @@ from csv_app.tests.airport_fixtures import seed_airports
 from csv_app.tests.test_atomic_import import content, row
 from csv_app.validation import CSVValidationError, parse_csv
 from flights.forms import AircraftForm
-from flights.models import Aircraft, Stat
+from flights.models import Aircraft, AircraftTotal
 
 
 TYPE = 'ABCDEFGHIJKLMNO'
@@ -32,7 +32,7 @@ class AircraftTypeLengthTests(TestCase):
         aircraft.save()
         aircraft.refresh_from_db()
         self.assertEqual(aircraft.aircraft_type, TYPE)
-        summary = Stat.objects.create(user=self.user, aircraft_type=TYPE)
+        summary = AircraftTotal.objects.create(user=self.user, aircraft_type=TYPE)
         summary.refresh_from_db()
         self.assertEqual(summary.aircraft_type, TYPE)
         form = AircraftForm(data={**self.values, 'aircraft_type': TYPE + 'P'}, user=self.user)

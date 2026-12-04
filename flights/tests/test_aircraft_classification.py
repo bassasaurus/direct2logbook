@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from flights.aircraft_classification import CLASSES_BY_CATEGORY, CLASS_CHOICES, class_display
 from flights.forms import AircraftForm
-from flights.models import Aircraft, Flight, Imported, Stat, TailNumber, Total
+from flights.models import Aircraft, Flight, Imported, AircraftTotal, TailNumber, AllTotal
 from flights.record_validation import validate_aircraft_classification
 
 
@@ -123,23 +123,23 @@ class AircraftReclassificationTests(TestCase):
     def test_reclassification_regroups_sources_without_changing_records_or_overall_totals(self):
         sources = {model.__name__: list(model.objects.filter(user=self.user).order_by('pk').values())
                    for model in (Flight, Imported, TailNumber)}
-        all_before = Total.objects.get(user=self.user, total='All').total_time
+        all_before = AllTotal.objects.get(user=self.user, total='All').total_time
         old_key = 'ASEL'
         for category, klass, key in (('R', 'HELO', 'HELO'), ('GL', '', 'GL'), ('PL', '', 'PL'),
                                      ('LTA', 'BALLOON', 'BALLOON'), ('LTA', 'AIRSHIP', 'AIRSHIP')):
             with self.subTest(category=category, klass=klass):
                 self.aircraft.aircraft_category, self.aircraft.aircraft_class = category, klass
                 self.aircraft.save(update_fields=['aircraft_category', 'aircraft_class'])
-                old = Total.objects.get(user=self.user, total=old_key)
-                new = Total.objects.get(user=self.user, total=key)
+                old = AllTotal.objects.get(user=self.user, total=old_key)
+                new = AllTotal.objects.get(user=self.user, total=key)
                 self.assertEqual(old.total_time, Decimal('0.0'))
                 self.assertEqual(old.simulator, Decimal('0.0'))
                 self.assertEqual(new.total_time, Decimal('11.9'))
                 self.assertEqual(new.simulator, Decimal('2.5'))
                 self.assertEqual(new.pilot_in_command, Decimal('9.7'))
                 self.assertEqual(new.last_30, Decimal('1.7'))
-                self.assertEqual(Total.objects.get(user=self.user, total='All').total_time, all_before)
-                self.assertEqual(Stat.objects.get(user=self.user, aircraft_type='TEST').total_time, all_before)
+                self.assertEqual(AllTotal.objects.get(user=self.user, total='All').total_time, all_before)
+                self.assertEqual(AircraftTotal.objects.get(user=self.user, aircraft_type='TEST').total_time, all_before)
                 old_key = key
         for model in (Flight, Imported, TailNumber):
             self.assertEqual(sources[model.__name__], list(model.objects.filter(user=self.user).order_by('pk').values()))
@@ -161,4 +161,4 @@ class AircraftReclassificationTests(TestCase):
         self.aircraft.refresh_from_db()
         self.assertEqual(self.aircraft.aircraft_category, 'A')
         self.assertEqual(self.aircraft.aircraft_class, 'SEL')
-        self.assertEqual(Total.objects.get(user=self.user, total='ASEL').total_time, Decimal('11.9'))
+        self.assertEqual(AllTotal.objects.get(user=self.user, total='ASEL').total_time, Decimal('11.9'))
