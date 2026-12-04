@@ -40,7 +40,10 @@ class EmailConfirmedProvisioningTests(TestCase):
                 user=self.user, status=BillingProvisioning.Status.PENDING,
             ).exists())
 
-        self.assertEqual(len(callbacks), 1)
+        from payments.signals import publish_trial_provisioning
+        billing_callbacks = [callback for callback in callbacks
+                             if getattr(callback, 'func', None) is publish_trial_provisioning]
+        self.assertEqual(len(billing_callbacks), 1)
         delay.assert_called_once_with(args=(self.user.pk,), retry=False)
 
     @patch("payments.signals.provision_trial_task.apply_async")

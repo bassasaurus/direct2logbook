@@ -199,3 +199,12 @@ class TrainingReleaseChecks(SigningFixtures):
         self.assertEqual((item.encrypted_data,item.fingerprint),before)
         from .participants import reconcile_verified_accounts
         self.assertEqual(reconcile_verified_accounts(),0)
+
+    def test_unverified_email_signal_does_not_create_or_queue_reconciliation(self):
+        address=EmailAddress.objects.create(user=self.other,email='unverified@example.test',verified=False)
+        with patch('endorsement.tasks.queue_training_reconciliation') as queue:
+            with self.captureOnCommitCallbacks(execute=True) as callbacks:
+                email_confirmed.send(sender=type(address),request=None,email_address=address)
+        self.assertEqual(callbacks,[])
+        queue.assert_not_called()
+        self.assertFalse(TrainingParticipantReconciliation.objects.filter(user=self.other).exists())

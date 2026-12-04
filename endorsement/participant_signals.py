@@ -6,6 +6,8 @@ from allauth.account.signals import email_confirmed
 
 @receiver(email_confirmed,dispatch_uid='training.participant_email_confirmed')
 def training_email_confirmed(sender,email_address,**kwargs):
+    if not email_address.verified:
+        return
     from django.utils import timezone
     from .models import TrainingParticipantReconciliation
     with transaction.atomic():
