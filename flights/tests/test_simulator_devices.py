@@ -16,6 +16,12 @@ from flights.models import Aircraft, Flight, Imported, MapData, AircraftTotal, T
 from home.iacra import device_totals, iacra_tables
 
 
+# Exercise the historical rebuild algorithm against today's table names without
+# rewriting a migration that must still work with its original historical state.
+historical_summary_apps = SimpleNamespace(get_model=lambda label, name: apps.get_model(
+    label, {'Stat': 'AircraftTotal', 'Total': 'AllTotal'}.get(name, name) if label == 'flights' else name))
+
+
 @override_settings(SECURE_SSL_REDIRECT=False)
 class SimulatorDeviceTests(TestCase):
     def setUp(self):
@@ -112,8 +118,8 @@ class SimulatorDeviceTests(TestCase):
         self.assertIsNone(stat.last_flown)
         migration = import_module('flights.migrations.0074_separate_simulator_summaries')
         schema = SimpleNamespace(connection=connection)
-        migration.restore(apps, schema)
-        migration.rebuild(apps, schema)
+        migration.restore(historical_summary_apps, schema)
+        migration.rebuild(historical_summary_apps, schema)
         stat.refresh_from_db()
         self.assertEqual(stat.total_time, 0)
         self.assertEqual(stat.simulator, Decimal('2.0'))
@@ -160,12 +166,12 @@ class SimulatorDeviceTests(TestCase):
         before = list(Flight.objects.values())
         migration = import_module('flights.migrations.0074_separate_simulator_summaries')
         schema = SimpleNamespace(connection=connection)
-        migration.rebuild(apps, schema)
+        migration.rebuild(historical_summary_apps, schema)
         total = AllTotal.objects.get(user=self.user, total='All')
         self.assertEqual(total.total_time, Decimal('10.0'))
         self.assertEqual(total.simulator, Decimal('7.0'))
         self.assertEqual(list(Flight.objects.values()), before)
-        migration.rebuild(apps, schema)  # Idempotent.
+        migration.rebuild(historical_summary_apps, schema)  # Idempotent.
         self.assertEqual(AllTotal.objects.get(pk=total.pk).total_time, total.total_time)
 
     def test_night_landings_populate_requested_iacra_count_columns(self):
@@ -221,7 +227,7 @@ class SimulatorDeviceTests(TestCase):
         Aircraft.objects.filter(pk=self.aircraft.pk).update(aircraft_type='B738')
         before = list(Flight.objects.values())
         migration = import_module('flights.migrations.0074_separate_simulator_summaries')
-        migration.rebuild(apps, SimpleNamespace(connection=connection))
+        migration.rebuild(historical_summary_apps, SimpleNamespace(connection=connection))
         self.assertFalse(AircraftTotal.objects.filter(user=self.user, aircraft_type='B737').exists())
         stat = AircraftTotal.objects.get(user=self.user, aircraft_type='B738')
         self.assertEqual(stat.total_time, Decimal('12.0'))
