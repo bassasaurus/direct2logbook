@@ -5,9 +5,19 @@ document.addEventListener('DOMContentLoaded', () => {
   tabs.addEventListener('shown.bs.tab', event => {
     const target = event.target.getAttribute('data-bs-target') || '';
     const name = target.replace(/^#training-/, '');
-    if (!['endorsements', 'lessons', 'ground', 'certificates', 'cfi'].includes(name)) return;
+    if (!['catalog', 'endorsements', 'lessons', 'ground', 'certificates', 'cfi'].includes(name)) return;
     const url = new URL(window.location.href);
     url.searchParams.set('tab', name);
     window.history.replaceState(null, '', url);
+  });
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelector('[aria-label="Instructor Record Types"]')?.addEventListener('shown.bs.tab', event => {
+    const name = (event.target.getAttribute('data-bs-target') || '').replace(/^#given-/, '');
+    if (!['endorsements','lessons','ground'].includes(name)) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab','cfi');url.searchParams.set('instructor_section',name);url.hash='';
+    window.history.replaceState(null,'',url);
   });
 });

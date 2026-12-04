@@ -1,5 +1,6 @@
 /* Account-owned signing receipts. No signature data or private signing URLs. */
 document.addEventListener('DOMContentLoaded', () => {
+  if (document.querySelector('[data-training-live]')?.dataset?.trainingLive) return;
   for (const region of document.querySelectorAll('[data-signoff-updates]')) {
   const pending = new Map([...region.querySelectorAll('[data-signoff-card]')]
     .map(card => [Number(card.dataset.signoffCard), card]));

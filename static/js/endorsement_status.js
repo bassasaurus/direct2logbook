@@ -1,5 +1,6 @@
 /* Keep later rescission/expiry changes visible after the signing card is gone. */
 document.addEventListener('DOMContentLoaded', () => {
+  if (document.querySelector('[data-training-live]')?.dataset?.trainingLive) return;
   for (const region of document.querySelectorAll('[data-endorsement-status-url]')) {
   let timer, busy = false, stopped = false, controller;
   async function poll() {

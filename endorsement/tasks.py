@@ -28,13 +28,15 @@ def queue_endorsement_delivery(pk):
 @shared_task(name='signature.tasks.deliver_endorsement', bind=True, max_retries=5)
 def deliver_endorsement(self, pk):
     endorsement = Endorsement.objects.filter(pk=pk).first()
-    if endorsement is None or endorsement.kind in ('LES', 'GND'):
+    if endorsement is None:
         # Account deletion or explicit Admin test cleanup can precede a queued task.
         return
     payload = endorsement.signed_data
     pdf = endorsement_pdf(endorsement)
     failed = False
-    for recipient in ('pilot', 'instructor'):
+    deliveries=endorsement.deliveries.all()
+    if endorsement.kind in ('LES','GND'): deliveries=deliveries.filter(requested_copy=True,recipient='pilot')
+    for recipient in deliveries.values_list('recipient',flat=True):
         with transaction.atomic():
             delivery = EndorsementDelivery.objects.select_for_update().get(endorsement=endorsement, recipient=recipient)
             if delivery.sent_at:
@@ -56,6 +58,9 @@ def deliver_endorsement(self, pk):
                     headers={'Message-ID': f'<endorsement-{endorsement.pk}-{recipient}@direct2logbook.com>'})
                 from .email_presentation import action_email
                 actions=[]
+                if recipient=='pilot' and endorsement.student_user_id:
+                    from django.urls import reverse
+                    actions.append(('View Signed Record',public_url(reverse('endorsement_detail',args=[endorsement.pk]))))
                 if recipient=='instructor':
                     actions.append(('Request Changes',public_url(review_path(endorsement=endorsement))))
                     if endorsement.kind in SOLO_AUTHORIZATIONS:
@@ -78,14 +83,30 @@ def deliver_endorsement(self, pk):
         raise self.retry(countdown=60 * (self.request.retries + 1))
 
 
+@shared_task(name='signature.tasks.recover_training_requests',autoretry_for=(Exception,),retry_backoff=True,max_retries=3)
+def recover_training_requests_task():
+    # These bounded, idempotent jobs previously relied on the retired Beat schedule.
+    retry_pending_endorsements()
+    deliver_correction_requests()
+    deliver_lesson_invalidation_warnings()
+    check_endorsement_expiry()
+
+
 @shared_task(name='signature.tasks.retry_pending_endorsements')
 def retry_pending_endorsements():
     cutoff = timezone.now() - timedelta(minutes=10)
-    ids = EndorsementDelivery.objects.filter(sent_at__isnull=True).exclude(endorsement__kind__in=('LES', 'GND')).filter(
+    ids = EndorsementDelivery.objects.filter(sent_at__isnull=True).filter(~Q(endorsement__kind__in=('LES','GND')) | Q(requested_copy=True)).filter(
         Q(last_attempt__isnull=True) |
         Q(last_attempt__lt=cutoff)).values_list('endorsement_id', flat=True).distinct()[:100]
     for pk in ids:
         queue_endorsement_delivery(pk)
+    from .models import TrainingNotification
+    for pk in TrainingNotification.objects.filter(sent_at__isnull=True).filter(Q(last_attempt__isnull=True)|Q(last_attempt__lt=cutoff)).values_list('pk',flat=True)[:100]:
+        queue_training_notice(pk)
+    from .models import TrainingParticipantReconciliation
+    for user_id in TrainingParticipantReconciliation.objects.filter(completed_at__isnull=True).filter(
+            Q(last_attempt__isnull=True)|Q(last_attempt__lt=cutoff)).values_list('user_id',flat=True)[:100]:
+        queue_training_reconciliation(user_id)
 
 
 @shared_task(name='signature.tasks.deliver_lesson_invalidation_warnings')
@@ -226,3 +247,80 @@ def check_endorsement_expiry(endorsement_id=None):
             except Exception:
                 logger.warning('Expiry notice delivery failed: endorsement %s',key)
             row.save(update_fields=['attempts','last_attempt','notified_at'])
+
+
+def queue_training_reconciliation(user_id):
+    try:
+        with reconcile_training_account.app.connection_for_write(connect_timeout=2) as connection:
+            reconcile_training_account.apply_async(args=[user_id],connection=connection,retry=False,timeout=2)
+    except Exception:
+        logger.warning('Training participant reconciliation queue unavailable for account %s.',user_id)
+
+
+@shared_task(name='signature.tasks.reconcile_training_account',autoretry_for=(Exception,),retry_backoff=True,max_retries=3)
+def reconcile_training_account(user_id):
+    from .participants import reconcile_account
+    from .models import TrainingParticipantReconciliation
+    failure=None;linked=0
+    with transaction.atomic():
+        job=TrainingParticipantReconciliation.objects.select_for_update().select_related('user').filter(user_id=user_id).first()
+        if not job or job.completed_at or not job.user.is_active: return 0
+        job.attempts+=1;job.last_attempt=timezone.now()
+        try:
+            with transaction.atomic(): linked=reconcile_account(job.user)
+        except Exception as error:
+            failure=error
+        else:
+            job.completed_at=timezone.now()
+        job.save(update_fields=['attempts','last_attempt','completed_at'])
+    if failure: raise failure
+    return linked
+
+
+def queue_training_notice(pk):
+    try:
+        with deliver_training_notice.app.connection_for_write(connect_timeout=2) as connection:
+            deliver_training_notice.apply_async(args=[pk],connection=connection,retry=False,timeout=2)
+    except Exception:
+        logger.warning('Student training notification queue unavailable for record %s.',pk)
+
+
+@shared_task(name='signature.tasks.deliver_training_notice',bind=True,max_retries=5)
+def deliver_training_notice(self,pk):
+    from .models import TrainingNotification
+    from .encryption import decrypt_payload
+    from .email_presentation import action_email
+    from .correction_requests import public_url
+    from django.urls import reverse
+    from .catalog import display_label
+    failed=False
+    with transaction.atomic():
+        row=TrainingNotification.objects.select_for_update(of=('self',)).select_related('endorsement','invitation').filter(pk=pk).first()
+        if not row or row.sent_at: return
+        row.attempts+=1;row.last_attempt=timezone.now()
+        try:
+            if row.event=='initiated':
+                source=row.invitation
+                document=decrypt_payload(source.encrypted_data,source.user_id)['invitation']
+                status='Awaiting Signature'
+                paragraphs=[f"{document['instructor_name']} has prepared {display_label(document['kind'])} for {document['pilot_name']}.",
+                            'Your instructor has not signed this record yet. We will notify you when it is signed.']
+                tab='ground' if document['kind']=='GND' else 'lessons' if document['kind']=='LES' else 'endorsements'
+                actions=[('View Training Record',public_url(reverse('training')+'?tab='+tab))] if source.student_user_id else []
+                if not source.student_user_id: paragraphs.append('You do not need an account. Your signed copy will be emailed to you.')
+            else:
+                source=row.endorsement;document=source.signed_data['document'];status='Signed'
+                paragraphs=[f"{document['instructor_name']} has signed {display_label(document['kind'])} for {document['pilot_name']}.",
+                            'The signed record is available in your Training records.']
+                actions=[('View Signed Record',public_url(reverse('endorsement_detail',args=[source.pk])))]
+            subject=f"{display_label(document['kind'])} - {document['pilot_name']} - {status}"
+            message=EmailMessage(subject=subject,body='\n\n'.join(paragraphs+[label+': '+url for label,url in actions]),
+                to=[document['pilot_email']],headers={'Message-ID':f'<training-notice-{row.pk}@direct2logbook.com>'})
+            message.attach_alternative(action_email(paragraphs,actions),'text/html')
+            if message.send()!=1: raise RuntimeError('Email service did not accept the notification')
+            row.sent_at=timezone.now();row.failed=False
+        except Exception:
+            row.failed=True;failed=True
+            logger.warning('Student training notification was not accepted: record %s.',pk)
+        row.save()
+    if failed: raise self.retry(countdown=60*(self.request.retries+1))

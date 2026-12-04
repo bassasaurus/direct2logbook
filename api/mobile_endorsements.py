@@ -1,3 +1,4 @@
+from endorsement.participants import received, issued, accessible,can_sign_on_device
 from django.utils.http import content_disposition_header
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse
@@ -77,7 +78,7 @@ class MobileTrainingEndorsementsView(MobileEndorsementsView):
     """Account-owned endorsements; a linked flight is optional."""
     def get(self, request):
         from django.core.paginator import Paginator
-        items = Endorsement.objects.filter(user=request.user,issuing_instructor=False).exclude(kind__in=('LES', 'GND')).prefetch_related('deliveries').order_by('-completed_date', '-pk')
+        items = received(request.user,Endorsement.objects.all()).exclude(kind__in=('LES', 'GND')).prefetch_related('deliveries').order_by('-completed_date', '-pk')
         page = Paginator(items, 50).get_page(request.GET.get('page'))
         invitations = pending_endorsements(request.user,issuing=False)
         return Response({'endorsements': [snapshot(item) for item in page], 'invitations':invitations,
@@ -88,7 +89,7 @@ class MobileTrainingEndorsementsView(MobileEndorsementsView):
 class MobileEndorsementPDFView(APIView):
     permission_classes = [IsAuthenticated]
     def get(self, request, pk):
-        item = get_object_or_404(Endorsement, pk=pk, user=request.user)
+        item = get_object_or_404(accessible(request.user,Endorsement.objects.all()), pk=pk)
         from endorsement.solo_rescission import status
         if status(item,item.signed_data)=='expired':
             return Response({'detail':'This endorsement has expired. PDF viewing and sharing are unavailable.'},status=403)
@@ -100,7 +101,7 @@ class MobileEndorsementPDFView(APIView):
 class MobileEndorsementRetryView(APIView):
     permission_classes = [IsAuthenticated]
     def post(self, request, pk):
-        item = get_object_or_404(Endorsement, pk=pk, user=request.user)
+        item = get_object_or_404(accessible(request.user,Endorsement.objects.all()), pk=pk)
         queue_endorsement_delivery(item.pk)
         return Response({'endorsement': snapshot(item)})
 
@@ -166,18 +167,17 @@ def pending_endorsements(user, *, issuing):
     from endorsement.catalog import short_label
     from django.utils import timezone
     from .mobile_lessons import correction
-    rows = EndorsementInvitation.objects.filter(user=user,issuing_instructor=issuing,
-        consumed_at__isnull=True,endorsement__isnull=True).select_related('correction_request').order_by('-created_at')
+    rows = (issued if issuing else received)(user,EndorsementInvitation.objects.filter(consumed_at__isnull=True,endorsement__isnull=True)).select_related('correction_request').order_by('-created_at')
     result = []
     for row in rows:
         changes = correction(row)
         if row.revoked_at and not changes: continue
-        draft = decrypt_payload(row.encrypted_data,user.pk)['invitation']
+        draft = decrypt_payload(row.encrypted_data,row.user_id)['invitation']
         if draft['kind'] in ('LES', 'GND'): continue
         result.append({'id':row.pk,'kind':draft['kind'],'kind_label':short_label(draft['kind']),
             'pilot_name':draft['pilot_name'],'status':'Correction Requested' if changes else
                 'Expired' if row.expires_at<=timezone.now() else 'Awaiting Instructor Signature',
-            'correction_reason':changes.reason if changes else '', 'can_edit':not row.flight_id,
-            'can_resend':not row.revoked_at and not row.account_signing,
-            'can_sign_here':not row.revoked_at and row.account_signing and row.expires_at>timezone.now()})
+            'correction_reason':changes.reason if changes else '', 'can_edit':row.user_id==user.pk and not row.flight_id,
+            'can_resend':row.user_id==user.pk and not row.revoked_at and not row.account_signing,
+            'can_sign_here':can_sign_on_device(user,row) and not row.revoked_at and row.expires_at>timezone.now()})
     return result

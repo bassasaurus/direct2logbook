@@ -9,7 +9,7 @@
 {% csrf_token %}{{ form.non_field_errors }}
 {{ form.supersedes }}{{ form.flight_index }}{{ form.flight_index.errors }}{{ form.submission_id }}{{ form.expected_body }}{{ form.signed_at }}{{ form.strokes }}{{ form.stroke_aspect_ratio }}
 <div class="col-12">{{ form.kind }}{{ form.kind.errors }}<div id="endorsement-designator" class="small text-muted">{{ endorsement_designator }}</div></div>
-{% if instructor_features_enabled %}<div class="row g-3 mt-0 mb-2"><div class="col-12"><label class="form-check d-inline-flex align-items-center gap-2 mb-0 ps-0 fs-5">{{ form.issuing_instructor }} <span class="form-check-label">I Am the Issuing Instructor</span></label>{{ form.issuing_instructor.errors }}</div></div>{% endif %}
+{{ form.issuing_instructor }}{{ form.instructor_details_pending }}
 <div class="row g-3 mt-0 mb-2"><div class="col-12 col-md-6">{% include 'endorsement/endorsement_field.html' with field=form.completed_date %}</div></div>
 <div class="row g-3 mt-0 mb-3 endorsement-form-layout">
   <div class="col-12 col-md-6 d-flex flex-column endorsement-form-column endorsement-pilot-column">
@@ -49,7 +49,7 @@
 <script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
 <script src="{% static 'js/endorsement_calendar.js' %}?v=past-training-2" defer></script>
 <script src="{% static 'js/endorsement_month.js' %}?v=duration-no-spinner-2" defer></script>
-<script src="{% static 'js/endorsement_catalog.js' %}?v=ground-training-29" defer></script>
+<script src="{% static 'js/endorsement_catalog.js' %}?v=request-issue-30" defer></script>
 
 <script src="{% static 'js/endorsement_person_mode.js' %}?v=1" defer></script>
 <script src="{% static 'js/instructor_certificate.js' %}?v=uppercase-3" defer></script>

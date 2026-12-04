@@ -1,16 +1,17 @@
 
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
       <h5 id="endorsement-instructor-heading" class="mb-0">Instructor</h5>
-      {% if not instructor_features_enabled %}{{ form.issuing_instructor }}{{ form.issuing_instructor.errors }}{% endif %}
+
     </div>
     <div id="endorsement-instructor-specific-fields">
     {% if form.kind.value != 'LES' and form.kind.value != 'GND' and form.kind.value != 'A14' %}<div id="endorsement-specific-fields" class="row g-3 mb-3">{% for field in form %}{% if field.name in form.detail_names %}<div class="col-12">{% include 'endorsement/endorsement_field.html' %}</div>{% endif %}{% endfor %}</div>{% endif %}
     </div>
+    {% if form.instructor_details_pending.value %}<p class="small text-muted">The instructor enters their name, certificate number, and qualifications before signing.</p>{% endif %}
     <div class="d-grid gap-3">
-      <div>{% include 'endorsement/endorsement_field.html' with field=form.instructor_name %}</div>
-      <div>{% include 'endorsement/endorsement_field.html' with field=form.instructor_certificate %}</div>
-      <div><div id="endorsement-instructor-qualification"></div><p id="endorsement-guidance" class="small text-muted mt-2 mb-0"></p></div>
-      <div data-instructor-date-controls{% if instructor_mode %} hidden data-instructor-date-from-settings{% endif %}>
+      <div{% if form.instructor_details_pending.value %} hidden{% endif %}>{% include 'endorsement/endorsement_field.html' with field=form.instructor_name %}</div>
+      <div{% if form.instructor_details_pending.value %} hidden{% endif %}>{% include 'endorsement/endorsement_field.html' with field=form.instructor_certificate %}</div>
+      <div{% if form.instructor_details_pending.value %} hidden{% endif %}><div id="endorsement-instructor-qualification"></div><p id="endorsement-guidance" class="small text-muted mt-2 mb-0"></p></div>
+      <div data-instructor-date-controls{% if form.instructor_details_pending.value %} hidden{% endif %}{% if instructor_mode %} hidden data-instructor-date-from-settings{% endif %}>
         <div class="mb-3">{% include 'endorsement/endorsement_field.html' with field=form.instructor_date_type %}</div>
         <div>{% include 'endorsement/endorsement_field.html' with field=form.instructor_end_date %}</div>
       </div>

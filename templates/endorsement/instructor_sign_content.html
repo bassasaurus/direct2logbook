@@ -2,13 +2,22 @@
 {% load static date_display %}
 <link rel="stylesheet" href="{% static 'css/instructor_signature.css' %}">
 <section class="card mb-3"><div class="card-body">
-{% if finished %}
+{% if finished %}<p><a href="{{ request.path }}?download=pdf">Download Signed Copy</a></p>
 {% if invalidation and is_lesson %}<h4>Previous Lesson Version</h4><p>This signed lesson is preserved in Lesson History.</p>
 {% elif invalidation %}
 <h4>Endorsement Invalidated</h4><p>The record owner marked this endorsement invalid: {{ invalidation.reason }}. The original signed record is retained.</p>
 {% else %}
 <h4>{% if is_ground %}Ground Training Signed{% else %}Endorsement Signed{% endif %}</h4><p>{% if is_ground %}The signed ground training record is saved.{% else %}The signed endorsement is saved.{% endif %} {% if not is_lesson and not is_ground %}PDF copies will be emailed to you and the pilot. {% endif %} You can close this page.</p>
 {% endif %}
+{% elif needs_instructor_details %}
+<h4>Instructor Details</h4><p>Enter your credentials, then review the completed endorsement before signing.</p>
+<form method="post">{% csrf_token %}{{ instructor_details_form.non_field_errors }}
+{% for field in instructor_detail_fields %}<div class="mb-3">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+<button class="btn btn-primary" type="submit">Review Endorsement</button></form>
+<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}">
+<script src="{% static 'js/endorsement_month.js' %}" defer></script>
+<script src="{% static 'js/instructor_certificate.js' %}" defer></script>
+<script src="{% static 'js/instructor_sign.js' %}?v=signature-landscape-9" defer></script>
 {% elif unavailable %}
 <h4>Invitation Needs Review</h4><p>The linked flight or endorsement details are no longer available. Ask the pilot to send a new invitation.</p>
 {% else %}
@@ -34,6 +43,7 @@
 <p class="small text-muted" data-signing-timezone></p>
 {{ signature_form.strokes }}{{ signature_form.stroke_aspect_ratio }}
 <h5>Instructor Signature</h5>
+<p class="small text-muted signature-landscape-hint">Turn Your Device to Landscape for a Wider Signature Area.</p>
 <p class="mb-2">{{ document.instructor_name }}</p>
 {{ signature_form.signature }}
 <p class="small text-muted">Your signature is stored as encrypted data and only converted to an image when needed for display or PDF exports.</p>
@@ -42,7 +52,7 @@
 <button class="btn btn-primary" type="submit" data-validation-request>Sign &amp; Save {% if document.kind == 'GND' %}Ground Training{% else %}Endorsement{% endif %}</button>
 <p class="text-danger mt-2" data-signing-error role="alert" hidden></p>
 </form>
-<script src="{% static 'js/instructor_sign.js' %}?v=ground-training-8" defer></script>
+<script src="{% static 'js/instructor_sign.js' %}?v=signature-landscape-9" defer></script>
 {% endif %}
 
 </div></section>

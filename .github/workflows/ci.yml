@@ -5,6 +5,13 @@ on:
     branches: [master]
   push:
     branches: [master]
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: Base SHA for targeted PR checks; leave blank for the full suite
+        required: false
+        type: string
+        default: ''
   workflow_call:
 
 permissions:
@@ -61,8 +68,8 @@ jobs:
           .venv/bin/python manage.py makemigrations --check --dry-run
       - name: Run selected tests and report slowest tests
         env:
-          CI_EVENT: ${{ github.event_name }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CI_EVENT: ${{ github.event_name == 'workflow_dispatch' && inputs.base_sha != '' && 'pull_request' || github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || inputs.base_sha }}
           CHECKOUT_SHA: ${{ github.sha }}
         run: |
           .venv/bin/python deploy/ci_checks.py --event "$CI_EVENT" --base "$PR_BASE_SHA" --head "$CHECKOUT_SHA" --full-suite-processes 4

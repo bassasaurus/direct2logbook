@@ -29,7 +29,7 @@
 {% if endorsement.kind == 'LES' or endorsement.kind == 'GND' %}
 <section class="card site-page-card mb-3 d-print-none"><div class="card-body">
 <p class="small text-muted">Signed Lesson Details Are Read-Only. A replacement needs a new instructor signature.</p>
-{% if not endorsement.replacement %}<div class="d-flex flex-wrap gap-3 mb-3"><a href="{% url 'endorsement_correct' endorsement.pk %}">Replace Lesson Details</a>{% if endorsement.flight_id %}<a href="{% url 'lesson_correct_flight' endorsement.pk %}">Correct Flight</a>{% endif %}</div>{% endif %}
+{% if can_manage and not endorsement.replacement %}<div class="d-flex flex-wrap gap-3 mb-3"><a href="{% url 'endorsement_correct' endorsement.pk %}">Replace Lesson Details</a>{% if endorsement.flight_id %}<a href="{% url 'lesson_correct_flight' endorsement.pk %}">Correct Flight</a>{% endif %}</div>{% endif %}
 <details><summary>Signature Details</summary><p class="small mt-2">Signed electronically {{ signed_at|date:'M j, Y H:i' }} UTC</p><p><a href="{% url 'endorsement_audit' endorsement.pk %}">Download Signing Audit</a></p><p class="small text-muted text-break mb-0">Signature Hash: {{ endorsement.fingerprint }}</p></details>
 </div></section>
 {% else %}
@@ -37,11 +37,11 @@
 <h5 id="endorsement-copies-heading">{% if endorsement.kind == 'LES' or endorsement.kind == 'GND' %}Signature Record{% else %}Copies{% endif %}</h5>
 {% if signed.signing_audit %}<p class="small">{% if signed.signing_audit.method == 'authenticated_instructor_account' %}Instructor Account Authenticated{% else %}Instructor Email Verified{% endif %} {{ signed.signing_audit.verified_at }}<br>Received {{ signed.signing_audit.server_received_at }}</p>{% else %}<p class="small text-muted">Historic signature: email verification was not recorded.</p>{% endif %}
 <p class="small text-muted d-flex align-items-center"><i class="lesson-lock site-lock-icon me-1" aria-hidden="true"></i>Signed Record Locked. Corrections require a separate replacement and a new instructor signature.</p>
-<p><a href="{% url 'endorsement_audit' endorsement.pk %}">Download Signing Audit</a></p>{% if not endorsement.replacement %}<p><a href="{% url 'endorsement_correct' endorsement.pk %}">{% if endorsement.kind == 'LES' or endorsement.kind == 'GND' %}Correct Lesson Details{% elif endorsement.is_test_endorsement %}Correct / Replace{% elif endorsement.invalidation %}Create Replacement{% else %}Invalidate and Create Replacement{% endif %}</a></p>{% endif %}
-{% if endorsement.kind == 'LES' and endorsement.flight_id and not endorsement.replacement %}<p><a href="{% url 'lesson_correct_flight' endorsement.pk %}">Correct Flight</a></p>{% endif %}
-{% if not endorsement.invalidation and not endorsement.is_test_endorsement and endorsement.kind != 'LES' and endorsement.kind != 'GND' %}<p><a href="{% url 'endorsement_invalidate' endorsement.pk %}">Invalidate Endorsement</a></p>{% endif %}
+<p><a href="{% url 'endorsement_audit' endorsement.pk %}">Download Signing Audit</a></p>{% if can_manage and not endorsement.replacement %}<p><a href="{% url 'endorsement_correct' endorsement.pk %}">{% if endorsement.kind == 'LES' or endorsement.kind == 'GND' %}Correct Lesson Details{% elif endorsement.is_test_endorsement %}Correct / Replace{% elif endorsement.invalidation %}Create Replacement{% else %}Invalidate and Create Replacement{% endif %}</a></p>{% endif %}
+{% if can_manage and endorsement.kind == 'LES' and endorsement.flight_id and not endorsement.replacement %}<p><a href="{% url 'lesson_correct_flight' endorsement.pk %}">Correct Flight</a></p>{% endif %}
+{% if can_manage and not endorsement.invalidation and not endorsement.is_test_endorsement and endorsement.kind != 'LES' and endorsement.kind != 'GND' %}<p><a href="{% url 'endorsement_invalidate' endorsement.pk %}">Invalidate Endorsement</a></p>{% endif %}
 {% if endorsement.kind != 'LES' and endorsement.kind != 'GND' %}{% for delivery in endorsement.deliveries.all %}<p class="mb-1">{{ delivery.get_recipient_display }}: {% if delivery.sent_at %}Email sent {{ delivery.sent_at|date:'M j, Y H:i' }} UTC{% elif delivery.failed %}Delivery needs retry{% else %}Delivery pending{% endif %}</p>{% endfor %}
-<form method="post" action="{% url 'endorsement_resend' endorsement.pk %}" class="mt-2">{% csrf_token %}<button class="btn btn-link p-0">Retry Email Delivery</button></form>{% endif %}
+{% if can_manage %}<form method="post" action="{% url 'endorsement_resend' endorsement.pk %}" class="mt-2">{% csrf_token %}<button class="btn btn-link p-0">Retry Email Delivery</button></form>{% endif %}{% endif %}
 <p class="small text-muted mt-3">{{ responsibility }}</p>
 <p class="small text-muted text-break mb-0">Signature Hash: {{ endorsement.fingerprint }}</p>
 </div></section>

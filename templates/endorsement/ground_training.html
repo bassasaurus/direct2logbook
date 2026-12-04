@@ -3,19 +3,7 @@
 {% include 'endorsement/signoff_pending_cards.html' with pending_invitations=ground_pending records_target='#ground-records' %}
 <div id="ground-records" data-signoff-records data-endorsement-status-url="{% url 'endorsement_status' %}">
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-  <a class="btn btn-primary" href="{% url 'endorsement_new' %}?kind=GND">Log Ground Training</a>
-  <div class="text-end"><strong>{{ ground_received|floatformat:1 }} hr Received</strong>{% if request.user.profile.cfi_features_enabled %}<span class="ms-3">{{ ground_given|floatformat:1 }} hr Given</span>{% endif %}</div>
+  <div class="text-end"><strong>{{ ground_received|floatformat:1 }} hr Received</strong></div>
 </div>
-{% if ground_records %}<div class="table-responsive"><table class="table align-middle" data-table-tracking="off">
-<thead><tr><th>Date</th><th>Subjects Covered</th><th>Duration</th><th>Pilot / Student</th><th>Instructor</th><th>Status</th><th>Copy</th></tr></thead><tbody>
-{% for row in ground_records %}{% with item=row.endorsement %}
-<tr data-endorsement-id="{{ item.pk }}" data-endorsement-state="{{ row.status }}"{% if row.status == 'previous' %} class="text-muted"{% endif %}>
-<td><a href="{% url 'endorsement_detail' item.pk %}">{{ item.completed_date|date:'M j, Y' }}</a></td>
-<td>{{ row.document.details.detail_1|truncatechars:160 }}</td><td>{{ item.ground_training_record.duration|floatformat:1 }} hr</td>
-<td>{{ row.document.pilot_name }}</td><td>{{ row.document.instructor_name }}</td>
-<td>{% if row.status == 'previous' or item.replacement %}Previous Version{% else %}<i class="site-lock-icon me-1" aria-hidden="true"></i>Signed{% endif %}</td>
-<td><a href="{% url 'endorsement_pdf' item.pk %}">PDF</a></td></tr>
-{% endwith %}{% endfor %}</tbody></table></div>
-{% if ground_page.has_other_pages %}<nav class="d-flex justify-content-between mt-3" aria-label="Ground Training Pages"><span>{% if ground_page.has_previous %}<a href="?tab=ground&amp;ground_page={{ ground_page.previous_page_number }}">Previous</a>{% endif %}</span><span>Page {{ ground_page.number }} of {{ ground_page.paginator.num_pages }}</span><span>{% if ground_page.has_next %}<a href="?tab=ground&amp;ground_page={{ ground_page.next_page_number }}">Next</a>{% endif %}</span></nav>{% endif %}
-{% else %}<p>No Signed Ground Training Yet.</p>{% endif %}
+{% include 'endorsement/ground_training_records.html' with ground_tab='ground' ground_page_parameter='ground_page' %}
 </div>

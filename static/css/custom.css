@@ -1133,3 +1133,26 @@ form .form-check-input:required:invalid,
 form fieldset[data-required-choice]:not(:has(input:checked)) .form-check-input {
   border-color: var(--bs-danger);
 }
+
+/* Training uses conventional tabs, with square bottom corners on the baseline. */
+[aria-label="Training Sections"], [aria-label="Instructor Record Types"] {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+}
+[aria-label="Training Sections"] .nav-link,
+[aria-label="Instructor Record Types"] .nav-link {
+  border-radius: .25rem .25rem 0 0;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  padding: .5rem .75rem;
+  margin-bottom: -1px;
+}
+[aria-label="Instructor Record Types"] .nav-item { flex-shrink: 0; }
+
+
+[aria-label="Training Sections"] .nav-link.active,
+[aria-label="Instructor Record Types"] .nav-link.active {
+  border-color: var(--bs-border-color, #dee2e6) var(--bs-border-color, #dee2e6) var(--app-surface-bg, var(--bs-body-bg, #fff));
+}

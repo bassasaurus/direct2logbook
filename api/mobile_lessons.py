@@ -1,3 +1,4 @@
+from endorsement.participants import received, accessible
 """Native lesson UI backed by the same Django forms and signing workflow as web."""
 from uuid import UUID
 from datetime import timezone as datetime_timezone
@@ -53,7 +54,7 @@ def lesson_snapshot(item):
         'correction_reason': request.reason if request else ''}
 
 
-def lesson_group(item, serialize, known=None):
+def lesson_group(item, serialize, known=None, viewer=None):
     """Keep the immutable prior versions with the lesson that supersedes them."""
     group = serialize(item)
     history = []
@@ -64,7 +65,7 @@ def lesson_group(item, serialize, known=None):
         seen.add(pk)
         current = (known or {}).get(pk) or Endorsement.objects.select_related(
             'replacement','invalidation','correction_request').filter(pk=pk,user=item.user_id,kind='LES').first()
-        if current is None:
+        if current is None or (viewer and not accessible(viewer,Endorsement.objects.filter(pk=current.pk)).exists()):
             break
         history.append(serialize(current))
     group['previous_lessons'] = history
@@ -83,7 +84,7 @@ class MobileFlightLessonsView(APIView):
         snapshots = {item.pk:lesson_snapshot(item) for item in signed}
         pending = []
         for row in flight.signing_invitations.filter(user=request.user,consumed_at__isnull=True).select_related('correction_request').order_by('-created_at'):
-            draft = decrypt_payload(row.encrypted_data,request.user.pk)['invitation']
+            draft = decrypt_payload(row.encrypted_data,row.user_id)['invitation']
             if draft.get('kind') != 'LES':
                 continue
             changes = correction(row)
@@ -102,15 +103,19 @@ class MobileFlightLessonsView(APIView):
 class ContextSerializer(serializers.Serializer):
     edit_invitation_id = serializers.IntegerField(min_value=1,required=False)
     replace_id = serializers.IntegerField(min_value=1,required=False)
+    issuing_instructor = serializers.BooleanField(required=False,default=False)
 
     def validate(self, data):
-        if len(data)>1:
+        if data.get('edit_invitation_id') and data.get('replace_id'):
             raise serializers.ValidationError('Choose one lesson to correct.')
         return data
 
 
 def lesson_form(user, flight, context, submitted=None):
-    initial = {'kind':'LES'}
+    if context.get('issuing_instructor'):
+        from .mobile_instructor import require_enabled
+        require_enabled(user)
+    initial = {'kind':'LES','issuing_instructor':context.get('issuing_instructor',False),'instructor_details_pending':not context.get('issuing_instructor',False)}
     editing = changes = None
     original = None
     retry = None
@@ -150,7 +155,7 @@ def lesson_form(user, flight, context, submitted=None):
         data = {name:unbound[name].value() for name in FORM_FIELDS if name in unbound.fields}
         data.update(submitted)
         data.update(kind='LES',flight_index=flight.pk,completed_date=flight.date,aircraft_model=str(flight.aircraft_type),
-            supersedes=initial.get('supersedes'),issuing_instructor=initial.get('issuing_instructor',False))
+            supersedes=initial.get('supersedes'),issuing_instructor=initial.get('issuing_instructor',False),instructor_details_pending=initial.get('instructor_details_pending',False) and not all(data.get(key) for key in ('instructor_name','instructor_certificate')))
         form = EndorsementForm(data,user=user,flight=flight,details_only=True,origin='flight')
     else:
         form = unbound
@@ -171,6 +176,7 @@ def form_schema(form):
         readonly = name in ('completed_date','aircraft_model') or bool(choices and len(choices)==1)
         kind = 'choice' if choices else 'month' if name=='instructor_end_date' else 'multiline' if name in ('detail_1','correction_reason') else 'email' if isinstance(field,forms.EmailField) else 'text'
         fields.append({'name':name,'label':field.label,'required':field.required,'value':value,
+            'hidden':form.instructor_details_pending and name in ('instructor_name','instructor_certificate','instructor_date_type','instructor_end_date','issuer_role'),
             'section':'pilot' if name.startswith('pilot_') else 'instructor' if name.startswith('instructor_') or name=='issuer_role' else 'training',
             'display_value':display_date(value) if name=='completed_date' else value,
             'type':kind,'choices':choices,'readonly':readonly,'max_length':getattr(field,'max_length',None)})
@@ -178,7 +184,8 @@ def form_schema(form):
     return {'schema_version':1,'title':'Lesson Details','submission_id':str(form['submission_id'].value()),
         'fields':fields,'valid':form.is_bound and form.is_valid(),
         'errors':form.errors.get_json_data() if form.is_bound else {},
-        'preview_body':training_body(preview['body'],'LES'),'preview_credentials':preview['credentials']}
+        'preview_body':training_body(preview['body'],'LES'),'preview_credentials':preview['credentials'],
+        'instructor_features_enabled':bool(form.user.profile.cfi_features_enabled),'issuing_instructor':bool(form['issuing_instructor'].value())}
 
 
 @method_decorator(never_cache, name='dispatch')
@@ -196,14 +203,19 @@ class MobileLessonFormView(APIView):
         return Response(form_schema(form))
 
     def post(self, request, flight_id):
-        if not isinstance(request.data,dict) or set(request.data)-{'action','context','fields'} or request.data.get('action') not in ('preview','invite'):
+        if not isinstance(request.data,dict) or set(request.data)-{'action','context','fields','signing_method'} or request.data.get('action') not in ('preview','invite'):
             raise serializers.ValidationError('Choose Preview or Send Invitation.')
+        method=request.data.get('signing_method','email')
+        if method not in ('email','account'):
+            raise serializers.ValidationError('Choose a signing method.')
         flight = owned_flight(request.user,flight_id)
         context = self.context(request.data.get('context',{}))
         form = lesson_form(request.user,flight,context,request.data.get('fields',{}))
         valid = form.is_valid()
         if request.data['action']=='preview' or not valid:
             return Response(form_schema(form),status=200 if request.data['action']=='preview' else 400)
+        if method=='account' and not form.cleaned_data.get('issuing_instructor'):
+            raise serializers.ValidationError('Sign On This Device requires instructor mode.')
         # Signed lessons need a separate signed replacement, never an in-place edit.
         original = getattr(form, 'original', None)
         replacing_this_flight = original is not None and original.kind == 'LES' and original.flight_id == flight.pk
@@ -212,7 +224,7 @@ class MobileLessonFormView(APIView):
             if not existing:
                 return Response({'detail':'Use Replace Lesson Details for this signed flight.'},status=409)
         try:
-            invitation = send_invitation(request.user,form,request.build_absolute_uri)
+            invitation = send_invitation(request.user,form,request.build_absolute_uri,signing_method=method)
         except ValidationError as error:
             return Response({'detail':error.messages[0]},status=400)
         except Exception:
@@ -226,24 +238,23 @@ class MobileTrainingLessonsView(APIView):
 
     def get(self, request):
         from django.core.paginator import Paginator
-        items = Endorsement.objects.filter(user=request.user,kind='LES',replacement__isnull=True).select_related(
+        items = received(request.user,Endorsement.objects.filter(kind='LES',replacement__isnull=True)).select_related(
             'invalidation','replacement').order_by('-lesson_number')
         page = Paginator(items,50).get_page(request.query_params.get('page'))
         def summary(item):
             previous = hasattr(item,'replacement') or hasattr(item,'invalidation')
-            return {'id':item.pk,'flight_id':item.flight_id,'flight_number':item.flight_number,
+            return {'id':item.pk,'flight_id':item.flight_id if item.flight_id and item.flight.user_id==request.user.pk else None,'flight_number':item.flight_number,
                 'lesson_number':item.lesson_number,'date':display_date(item.completed_date),
                 'status':'Previous Version' if previous else 'Signed','is_current':not previous}
-        rows = [lesson_group(item,summary) for item in page]
+        rows = [lesson_group(item,summary,viewer=request.user) for item in page]
         pending = []
-        invitations = EndorsementInvitation.objects.filter(user=request.user,consumed_at__isnull=True,
-            flight__user=request.user).select_related('flight','correction_request').order_by('-created_at')
+        invitations = received(request.user,EndorsementInvitation.objects.filter(consumed_at__isnull=True,flight__isnull=False)).select_related('flight','correction_request').order_by('-created_at')
         for row in invitations:
-            draft = decrypt_payload(row.encrypted_data,request.user.pk)['invitation']
+            draft = decrypt_payload(row.encrypted_data,row.user_id)['invitation']
             changes = correction(row)
             if draft.get('kind') != 'LES' or (row.revoked_at and not changes):
                 continue
-            pending.append({'id':row.pk,'flight_id':row.flight_id,'flight_number':row.flight.logbook_number,
+            pending.append({'id':row.pk,'flight_id':row.flight_id if row.flight.user_id==request.user.pk else None,'flight_number':row.flight.logbook_number,
                 'date':display_date(row.flight.date),'status':'Correction Requested' if changes else
                     'Expired' if row.expires_at<=timezone.now() else 'Awaiting Instructor Signature'})
         return Response({'lessons':rows,'invitations':pending,'page':page.number,'pages':page.paginator.num_pages})
@@ -254,6 +265,6 @@ class MobileLessonRecordView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
-        item = get_object_or_404(Endorsement.objects.select_related('invalidation','replacement','correction_request'),
-            user=request.user,kind='LES',pk=pk)
+        item = get_object_or_404(accessible(request.user,Endorsement.objects.select_related('invalidation','replacement','correction_request')),
+            kind='LES',pk=pk)
         return Response(lesson_snapshot(item))

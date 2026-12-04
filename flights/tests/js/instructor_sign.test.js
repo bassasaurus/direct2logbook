@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const code = fs.readFileSync(path.join(__dirname,'../../../static/js/instructor_sign.js'),'utf8');
-function signing(responses=[]) {
+function signing(responses=[],browserOverrides={}) {
  const events={},calls=[],navigations=[],dispatched=[];
  const reviewNote={hidden:false};
  const button={disabled:false,textContent:'Sign & Save Endorsement'},feedback={hidden:true},zoneNote={textContent:''};
@@ -13,7 +13,7 @@ function signing(responses=[]) {
  addEventListener:(name,fn)=>events[name]=fn,dispatchEvent:event=>dispatched.push(event.type)};
  const document={createElement:()=>({focus(){}}),querySelector:selector=>selector==='[data-signing-review-note]'?reviewNote:form,addEventListener:(name,fn)=>fn()};
  const fetch=async(url,options)=>{calls.push(options);const response=responses.shift();if(response instanceof Error)throw response;return response;};
- vm.runInNewContext(code,{document,Date,Intl:{DateTimeFormat:()=>({resolvedOptions:()=>({timeZone:'America/Chicago'})})},fetch,FormData:class {},Event:class {constructor(type){this.type=type;}},window:{location:{href:'https://example.test/training/sign/private/',replace:url=>navigations.push(url)}}});
+ vm.runInNewContext(code,{document,Date,Intl:{DateTimeFormat:()=>({resolvedOptions:()=>({timeZone:'America/Chicago'})})},fetch,FormData:class {},Event:class {constructor(type){this.type=type;}},window:{location:{href:'https://example.test/training/sign/private/',replace:url=>navigations.push(url)},...browserOverrides}});
  return {reviewNote,form,events,button,feedback,calls,navigations,dispatched,zoneNote};
 }
 const response=(data,ok=true)=>({ok,json:async()=>data});
@@ -74,4 +74,17 @@ test('ground signing confirms a ground record without promising emailed copies',
  assert.equal(state.form.confirmation[0].textContent,'Ground Training Signed');
  assert.match(state.form.confirmation[1].textContent,/record is saved/);
  assert.doesNotMatch(state.form.confirmation[1].textContent,/emailed/);
+});
+
+test('touchscreen signing requests landscape when the browser supports it',()=>{
+ const locks=[];
+ const state=signing([],{matchMedia:()=>({matches:true}),screen:{orientation:{lock:value=>{locks.push(value);return Promise.resolve();}}}});
+ assert.deepEqual(locks,['landscape']);
+ assert.equal(state.button.disabled,true);
+});
+test('a browser orientation restriction leaves the signing form usable',async()=>{
+ const state=signing([],{matchMedia:()=>({matches:true}),screen:{orientation:{lock:()=>Promise.reject(new Error('Unsupported'))}}});
+ await Promise.resolve();
+ valid(state);
+ assert.equal(state.button.disabled,false);
 });

@@ -39,7 +39,7 @@ def send_invitation(user, form, build_url, *, signing_method='email'):
             from .verification import details_digest
             if draft.get('_signing_method', 'email') != signing_method:
                 raise ValidationError('This request already uses a different signing method. Edit it to change methods.')
-            if draft.get('_details_digest') != details_digest(form):
+            if draft.get('_request_digest', draft.get('_details_digest')) != details_digest(form):
                 raise ValidationError('This invitation was already used for different details. Start a new request.')
             return existing
         editing = getattr(form, 'editing_invitation', None)
@@ -55,7 +55,7 @@ def send_invitation(user, form, build_url, *, signing_method='email'):
                 raise ValidationError('Hourly invitation limit reached (five per account). Try again after an earlier invitation is one hour old.')
             if recent.filter(created_at__gt=now-timedelta(seconds=60)).exists():
                 raise ValidationError('Wait one minute before sending another invitation.')
-        if form.cleaned_data.get('kind') == 'LES':
+        if form.cleaned_data.get('kind') == 'LES' and not form.cleaned_data.get('issuing_instructor'):
             from flights.lesson_state import apply_lesson_dual
             if form.selected_flight:
                 from flights.models import Flight
@@ -73,9 +73,11 @@ def send_invitation(user, form, build_url, *, signing_method='email'):
         data['_signing_method'] = signing_method
         data['_entry_point'] = 'flight' if form.selected_flight else 'training'
         data['_details_digest'] = details_digest(form)
+        data['_request_digest'] = data['_details_digest']
         data['_flight_snapshot'] = flight_snapshot(form.selected_flight)
         token = secrets.token_urlsafe(32)
-        row = EndorsementInvitation.objects.create(user=user, flight=form.selected_flight,
+        from .participants import participants_for
+        row = EndorsementInvitation.objects.create(user=user, flight=form.selected_flight, **participants_for(user,form.cleaned_data),
             issuing_instructor=bool(form.cleaned_data.get('issuing_instructor')), submission_id=form.cleaned_data['submission_id'],
             token_digest=token_digest(token), encrypted_data=encrypt_payload({'invitation': data}, user.pk),
             expires_at=now+timedelta(hours=24), last_sent_at=now if signing_method == 'email' else None,
@@ -93,6 +95,8 @@ def send_invitation(user, form, build_url, *, signing_method='email'):
             editing.revoked_at = now
             editing.save(update_fields=['revoked_at'])
             requests.filter(invitation=editing).update(resolved_at=now)
+        from .notifications import queue_notice
+        queue_notice(invitation=row)
         if signing_method == 'email':
             email_invitation(data, token, build_url, flight=form.selected_flight)
         return row
@@ -200,8 +204,13 @@ def resend_invitation(user, invitation, build_url):
     return row
 
 
-def require_account_signer(user, form):
+def require_account_signer(user, form, invitation=None):
     if getattr(user, 'is_impersonate', False):
         raise ValidationError('Signing is unavailable during support access.')
+    if invitation is not None:
+        from .participants import can_sign_on_device
+        if not can_sign_on_device(user,invitation):
+            raise ValidationError('Sign in to the linked instructor account with its verified email.')
+        return
     if not user.is_authenticated or not user.profile.cfi_features_enabled or not form.cleaned_data.get('issuing_instructor') or form.cleaned_data.get('instructor_email', '').casefold() != user.email.casefold():
         raise ValidationError('Sign Here is available only for your own instructor endorsements with Instructor Features enabled.')

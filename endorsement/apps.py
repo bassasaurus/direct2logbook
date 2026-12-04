@@ -6,3 +6,6 @@ class EndorsementConfig(AppConfig):
     name = 'endorsement'
     label = 'signature'  # Preserve deployed migrations, table names, and permissions.
     verbose_name = 'Endorsements'
+
+    def ready(self):
+        from . import participant_signals  # noqa: F401

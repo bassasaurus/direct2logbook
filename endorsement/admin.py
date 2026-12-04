@@ -10,9 +10,9 @@ from .models import EndorsementLifecycle, EndorsementRescissionChallenge, Endors
 
 @admin.register(Endorsement)
 class EndorsementAdmin(ReadOnlyRecordAdmin):
-    list_display = ('id', 'lesson_number', 'flight_number', 'user', 'kind', 'completed_date', 'issuing_instructor', 'flight_index', 'created_at')
+    list_display = ('id', 'lesson_number', 'flight_number', 'user', 'student_user', 'instructor_user', 'kind', 'completed_date', 'issuing_instructor', 'flight_index', 'created_at')
     list_filter = ('kind', 'completed_date', 'issuing_instructor')
-    search_fields = ('user__username', 'user__email', 'fingerprint')
+    search_fields = ('user__username', 'user__email', 'student_user__email', 'instructor_user__email', 'fingerprint')
 
     def has_delete_permission(self, request, obj=None):
         user = getattr(request, 'user', None)
@@ -31,14 +31,14 @@ class EndorsementAdmin(ReadOnlyRecordAdmin):
             # Delete the endorsement's dependent test records in the same
             # confirmed operation; their individual Admin views stay read-only.
             permissions.difference_update(model._meta.verbose_name for model in
-                                          (EndorsementDelivery, EndorsementInvalidation, EndorsementInvalidationDelivery, EndorsementCorrectionRequest, EndorsementLifecycle, EndorsementRescissionChallenge, InstructorTestResult, InstructorTestResultEvent))
+                                          (TrainingNotification, EndorsementDelivery, EndorsementInvalidation, EndorsementInvalidationDelivery, EndorsementCorrectionRequest, EndorsementLifecycle, EndorsementRescissionChallenge, InstructorTestResult, InstructorTestResultEvent))
         return deleted, counts, permissions, protected
 
     def delete_model(self, request, obj):
         from .endorsements import reset_corrected_reminder
         with transaction.atomic():
             obj.delete()
-            reset_corrected_reminder(obj.user, obj)
+            if obj.user_id: reset_corrected_reminder(obj.user, obj)
 
     def delete_queryset(self, request, queryset):
         from .endorsements import reset_corrected_reminder
@@ -46,7 +46,7 @@ class EndorsementAdmin(ReadOnlyRecordAdmin):
             records = list(queryset.select_related('user'))
             queryset.delete()
             for obj in records:
-                reset_corrected_reminder(obj.user, obj)
+                if obj.user_id: reset_corrected_reminder(obj.user, obj)
 
     def get_readonly_fields(self, request, obj=None):
         return (*super().get_readonly_fields(request, obj), 'signed_text')
@@ -160,3 +160,21 @@ from .models import GroundTrainingRecord
 class GroundTrainingRecordAdmin(ReadOnlyRecordAdmin):
     list_display = ('endorsement', 'duration')
     search_fields = ('endorsement__user__username', 'endorsement__user__email')
+
+
+from .models import TrainingNotification
+
+
+@admin.register(TrainingNotification)
+class TrainingNotificationAdmin(ReadOnlyRecordAdmin):
+    list_display=('id','event','invitation','endorsement','created_at','sent_at','attempts','failed')
+    list_filter=('event','failed')
+
+
+from .models import TrainingParticipantReconciliation
+
+
+@admin.register(TrainingParticipantReconciliation)
+class TrainingParticipantReconciliationAdmin(ReadOnlyRecordAdmin):
+    list_display=('user','requested_at','completed_at','last_attempt','attempts')
+    search_fields=('user__username','user__email')

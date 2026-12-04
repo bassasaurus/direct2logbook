@@ -1,4 +1,8 @@
 document.addEventListener('DOMContentLoaded', () => {
+  // Browser support varies; an email link cannot override an iOS orientation lock.
+  if (window.matchMedia?.('(pointer: coarse)').matches) {
+    try { Promise.resolve(window.screen?.orientation?.lock?.('landscape')).catch(() => {}); } catch {}
+  }
   const form = document.querySelector('[data-instructor-sign]');
   if (!form) return;
   const button = form.querySelector('button[type="submit"]');

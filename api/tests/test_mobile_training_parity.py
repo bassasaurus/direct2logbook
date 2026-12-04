@@ -129,7 +129,7 @@ class MobileTrainingParityTests(SigningFixtures):
         self.assertEqual(GroundTrainingRecord.objects.count(),2)
         self.assertEqual(Endorsement.objects.get(pk=replacement).supersedes_id,original)
         self.assertEqual(Flight.objects.count(),before)
-        self.assertEqual(str(self.api.get('/api/mobile/ground-training/').data['totals']['given']),'1.5')
+        self.assertEqual(str(self.api.get('/api/mobile/ground-training/',{'scope':'issued'}).data['totals']['given']),'1.5')
         self.assertEqual(len(self.api.get(f'/api/mobile/ground-training/{replacement}/').data['previous']),1)
 
     def test_invalid_month_input_returns_validation_instead_of_server_error(self):

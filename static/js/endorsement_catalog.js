@@ -99,17 +99,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function signerDate() {
     const needs = entry()?.needs_instructor_date || form.elements.issuer_role?.value==='flight_instructor';
-    const issuing = form.elements.issuing_instructor?.type === 'checkbox' && form.elements.issuing_instructor.checked;
+    const issuing = form.elements.issuing_instructor?.value === 'True';
+    const pending = form.elements.instructor_details_pending?.value === 'True' || form.elements.instructor_details_pending?.value === '1';
     const summary = form.querySelector('[data-instructor-date-summary]');
     if (summary) summary.hidden = !issuing;
     const controls = form.querySelector('[data-instructor-date-controls]');
     if (controls) {
-      controls.hidden = issuing || !(needs || entry()?.show_optional_signer_date);
+      controls.hidden = pending || issuing || !(needs || entry()?.show_optional_signer_date);
       controls.toggleAttribute('data-instructor-date-from-settings', issuing);
     }
     for(const name of ['instructor_date_type','instructor_end_date']) {
       const control=form.elements[name];
-      if (issuing) {control.required=false;continue;}
+      if (issuing || pending) {control.required=false;continue;}
       if(name==='instructor_end_date') {
         window.setupEndorsementMonth?.(control);
         window.setEndorsementMonthRequired?.(control,!!needs);
@@ -117,7 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
   function signingMethod() {
-    const here = form.elements.issuing_instructor?.checked && form.querySelector('[name="signing_method"]:checked')?.value === 'here';
+    const here = form.elements.issuing_instructor?.value === 'True' && form.querySelector('[name="signing_method"]:checked')?.value === 'here';
     button.textContent = here ? 'Continue to Signature' : 'Email Instructor to Sign';
     const note = form.querySelector('[data-signing-method-note]');
     if (note) note.textContent = here ? 'Review and Sign on This Device Using Your Instructor Account.' : 'The instructor receives a private link to review and sign on their own device. No account is required. The invitation expires in 24 hours.';
@@ -137,6 +138,11 @@ document.addEventListener('DOMContentLoaded', () => {
       control.dataset.conditionActive=String(active);
     }
     signerDate();
+    if (['True','1'].includes(form.elements.instructor_details_pending?.value)) {
+      for (const name of ['instructor_name','instructor_certificate','issuer_role']) {
+        if (form.elements[name]) form.elements[name].required=false;
+      }
+    }
     clearTimeout(timer); controller?.abort(); const ticket=++generation;
     button.disabled=true;
     timer=setTimeout(async()=> {

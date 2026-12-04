@@ -1,3 +1,4 @@
+from endorsement.participants import issued,can_sign_on_device
 """Instructor records and test metadata, using the same rules as Training on web."""
 from django.shortcuts import get_object_or_404
 from django.core.paginator import Paginator
@@ -47,7 +48,25 @@ class MobileInstructorView(APIView):
         enabled = request.user.profile.cfi_features_enabled
         if request.query_params.get('availability')=='1' or not enabled:
             return Response({'enabled':enabled})
-        items = retained_instructor_records(Endorsement.objects.filter(user=request.user)).select_related(
+        if request.query_params.get('section')=='lessons':
+            from .mobile_lessons import lesson_snapshot
+            items=issued(request.user,Endorsement.objects.filter(kind='LES')).select_related(
+                'flight','replacement','invalidation','correction_request').order_by('-completed_date','-pk')
+            page=Paginator(items,50).get_page(request.query_params.get('page'))
+            pending=[]
+            from .mobile_lessons import correction
+            for row in issued(request.user,EndorsementInvitation.objects.filter(consumed_at__isnull=True,endorsement__isnull=True)).select_related('correction_request'):
+                draft=decrypt_payload(row.encrypted_data,row.user_id)['invitation']
+                changes=correction(row)
+                if draft['kind']!='LES' or (row.revoked_at and not changes): continue
+                pending.append({'id':row.pk,'kind':'LES','kind_label':'Flight Lesson','flight_id':row.flight_id,'pilot_name':draft['pilot_name'],
+                    'status':'Correction Requested' if changes else 'Invitation Expired' if row.expires_at<=timezone.now() else 'Awaiting Instructor Signature',
+                    'can_edit':row.user_id==request.user.pk,'can_resend':row.user_id==request.user.pk and not row.revoked_at and not row.account_signing,
+                    'can_sign_here':can_sign_on_device(request.user,row) and not row.revoked_at and row.expires_at>timezone.now(),
+                    'correction_reason':changes.reason if changes else ''})
+            return Response({'enabled':True,'invitations':pending,'lessons':[dict(lesson_snapshot(item),student=item.signed_data['document']['pilot_name'],date=item.completed_date) for item in page],
+                'page':page.number,'pages':page.paginator.num_pages})
+        items = retained_instructor_records(issued(request.user,Endorsement.objects.all())).select_related(
             'test_result','replacement','invalidation').prefetch_related('deliveries').order_by('-completed_date','-pk')
         page = Paginator(items,50).get_page(request.query_params.get('page'))
         rows = []
@@ -68,7 +87,7 @@ class MobileInstructorResultView(APIView):
 
     def record(self,request,pk):
         require_enabled(request.user)
-        item=get_object_or_404(Endorsement.objects.select_related('test_result'),pk=pk,user=request.user,issuing_instructor=True)
+        item=get_object_or_404(issued(request.user,Endorsement.objects.select_related('test_result')),pk=pk)
         if not tracks_test_result(item):
             from django.http import Http404
             raise Http404('This endorsement does not track a test result.')
@@ -101,9 +120,8 @@ class MobileInstructorSigningView(APIView):
 
     def invitation(self,request,pk):
         require_enabled(request.user)
-        row=get_object_or_404(EndorsementInvitation.objects.select_related('user','endorsement'),pk=pk,
-            user=request.user,issuing_instructor=True)
-        if not row.account_signing:
+        row=get_object_or_404(issued(request.user,EndorsementInvitation.objects.select_related('user','endorsement')),pk=pk)
+        if not can_sign_on_device(request.user,row):
             from django.http import Http404
             raise Http404('Use the instructor email invitation for this request.')
         return row
@@ -113,6 +131,13 @@ class MobileInstructorSigningView(APIView):
             return {'signed':True,'endorsement':snapshot(row.endorsement)}
         if row.revoked_at or row.expires_at<=timezone.now():
             raise ValidationError('This signing request expired or was cancelled. Start a new request.')
+        from endorsement.instructor_details import pending, details_form, SIGNER_FIELDS
+        if pending(row):
+            from .mobile_endorsement_forms import schema
+            form = details_form(row, actor=getattr(self, 'signing_user', None))
+            result = schema(form, form['kind'].value())
+            return {'signed':False, 'needs_instructor_details':True,
+                    'fields':[dict(field, hidden=False, readonly=False) for field in result['fields'] if field['name'] in SIGNER_FIELDS]}
         from endorsement.invitations import invitation_form
         from endorsement.endorsements import consent_for
         from endorsement.catalog import faa_designator
@@ -125,11 +150,22 @@ class MobileInstructorSigningView(APIView):
             'credentials':draft_preview(form)['credentials'],'consent':consent_for(form)}
 
     def get(self,request,pk):
+        self.signing_user=request.user
         return Response(self.response(self.invitation(request,pk)))
 
     def post(self,request,pk):
         row=self.invitation(request,pk)
         if row.consumed_at: return Response(self.response(row))
+        self.signing_user=request.user
+        if isinstance(request.data,dict) and request.data.get('action')=='instructor_details':
+            if set(request.data)-{'action','fields'} or not isinstance(request.data.get('fields'),dict):
+                raise ValidationError('Supply instructor details only.')
+            from endorsement.instructor_details import complete_details
+            from django.core.exceptions import ValidationError as FormValidationError
+            try: row=complete_details(row, request.data['fields'])
+            except FormValidationError as error:
+                return Response({'errors':getattr(error,'message_dict',{}), 'detail':'Complete the instructor details before signing.'},status=400)
+            return Response(self.response(row))
         self.response(row)  # Apply the same expiry and immutable-draft checks as web.
         fields={'strokes','stroke_aspect_ratio','signed_at','signing_timezone','consent'}
         if not isinstance(request.data,dict) or set(request.data)-fields or request.data.get('consent') is not True:
@@ -140,7 +176,7 @@ class MobileInstructorSigningView(APIView):
         form=invitation_form(row,request.data)
         if not form.is_valid():
             return Response({'errors':form.errors.get_json_data(),'detail':'Draw your signature and confirm before signing.'},status=400)
-        try: sign_endorsement(request.user,None,form,invitation=row,signing_actor=request.user)
+        try: sign_endorsement(row.user,None,form,invitation=row,signing_actor=request.user)
         except FormValidationError as error: raise ValidationError(error.messages[0])
         row.refresh_from_db()
         return Response(self.response(row))

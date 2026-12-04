@@ -6,7 +6,6 @@ from django.conf import settings
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
-from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -45,7 +44,6 @@ def load_rescission(token):
 
 @transaction.atomic
 def send_confirmation(endorsement, reason):
-    get_user_model().objects.select_for_update().get(pk=endorsement.user_id)
     item=Endorsement.objects.select_for_update().get(pk=endorsement.pk,kind__in=SOLO_AUTHORIZATIONS)
     from .expiry import is_expired
     if is_expired(item.signed_data):
@@ -73,7 +71,7 @@ def send_confirmation(endorsement, reason):
 
 @transaction.atomic
 def confirm_rescission(challenge):
-    get_user_model().objects.select_for_update().get(pk=challenge.endorsement.user_id)
+    Endorsement.objects.select_for_update().get(pk=challenge.endorsement_id)
     row=EndorsementRescissionChallenge.objects.select_for_update().select_related('endorsement').get(pk=challenge.pk)
     item=row.endorsement
     if row.consumed_at:
