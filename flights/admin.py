@@ -217,14 +217,14 @@ class MapDataAdmin(admin.ModelAdmin):
         return ' | '.join(f"{kind.upper()}: {', '.join(codes)}"
                           for kind, codes in sorted(obj.identifiers.items())) or '—'
 
-class TotalAdmin(admin.ModelAdmin):
+class AllTotalAdmin(admin.ModelAdmin):
     readonly_fields = ('rolling_as_of',)
     list_display = ('user', 'pk', 'total', 'total_time', 'pilot_in_command', 'second_in_command', 'cross_country', 'instructor', 'dual', 'solo', 'instrument', 'night', 'simulated_instrument', 'simulator', 'landings_day', 'landings_night', 'landings_total')
     empty_value_display = ''
 
     list_filter = ('user',)
 
-class StatAdmin(admin.ModelAdmin):
+class AircraftTotalAdmin(admin.ModelAdmin):
     readonly_fields = ('rolling_as_of',)
     list_display = ('user', 'pk', 'aircraft_type', 'total_time')
     empty_value_display = ''
@@ -265,8 +265,8 @@ admin.site.register(Approach, ApproachAdmin)
 admin.site.register(TailNumber, TailnumberAdmin)
 
 admin.site.register(Imported)
-admin.site.register(Total, TotalAdmin)
-admin.site.register(Stat, StatAdmin)
+admin.site.register(AllTotal, AllTotalAdmin)
+admin.site.register(AircraftTotal, AircraftTotalAdmin)
 admin.site.register(Power, PowerAdmin)
 admin.site.register(Regs, RegAdmin)
 admin.site.register(AircraftAttributeTotal)

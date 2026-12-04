@@ -110,7 +110,7 @@ class CategoryEntrySummaryTests(TestCase):
 
     def test_new_category_class_entries_populate_all_related_tables(self):
         from django.utils import timezone
-        from flights.models import MapData, Total, Stat
+        from flights.models import MapData, AllTotal, AircraftTotal
         from pdf_output import pdf_generate_task as pdf_module
         user = with_part_91_default(get_user_model().objects.create_user('category-entry-summaries'))
         user.profile.free_access = True
@@ -166,8 +166,8 @@ class CategoryEntrySummaryTests(TestCase):
                 self.assertEqual(Regs.objects.get(user=user,reg_type='91').pilot_in_command, Decimal('1.5')*index)
                 self.assertEqual(Weight.objects.get(user=user,weight='Small').total, Decimal('1.5')*index)
                 self.assertContains(page, model)
-        self.assertEqual(set(row.total for row in Total.objects.filter(user=user)) & set(SUMMARY_CLASSIFICATIONS), seen)
-        self.assertEqual(Stat.objects.filter(user=user).count(), 10)
+        self.assertEqual(set(row.total for row in AllTotal.objects.filter(user=user)) & set(SUMMARY_CLASSIFICATIONS), seen)
+        self.assertEqual(AircraftTotal.objects.filter(user=user).count(), 10)
         self.assertEqual({row['instrument_category'] for row in page.context['instrument_categories']}, {'A','R','PL','AS'})
         self.assertEqual(next(row for row in page.context['iacra_launches'] if row['code']=='GL')['aerotow'], 1)
         # Build the real PDF and inspect its source table cells, without sending email.

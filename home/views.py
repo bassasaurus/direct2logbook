@@ -1,6 +1,6 @@
 from pdf_output.models import PDFRequest
 from flights.models import (
-    Flight, TailNumber, Aircraft, Total, Imported, Stat,
+    Flight, TailNumber, Aircraft, AllTotal, Imported, AircraftTotal,
     Regs, Weight, AircraftAttributeTotal, Power)
 from flights.views import LoginRequiredMixin
 from profile.views import ProfileNotActiveMixin
@@ -59,7 +59,7 @@ class HomeView(LoginRequiredMixin, ProfileNotActiveMixin, TemplateView):  # Prof
 
         # One request-owned snapshot supplies legacy currency contexts and the
         # Totals table. Never cache personal summaries across accounts/requests.
-        all_totals = list(Total.objects.filter(user=user))
+        all_totals = list(AllTotal.objects.filter(user=user))
         totals_by_category = {row.total: row for row in all_totals}
         for category in ('ASEL', 'AMEL', 'ASES', 'AMES', 'HELO', 'GYRO'):
             context[category.lower()+'_total'] = totals_by_category.get(category, 0)
@@ -132,7 +132,7 @@ class HomeView(LoginRequiredMixin, ProfileNotActiveMixin, TemplateView):  # Prof
         for total in context['totals']:
             total.display_name = SUMMARY_LABELS.get(total.total, total.total)
             total.launch_counts = next((row for row in pilot_time['launches'] if row['code'] == total.total == 'GL'), None)
-        context['stats'] = Stat.objects.filter(user=user)
+        context['stats'] = AircraftTotal.objects.filter(user=user)
         context['regs'] = Regs.objects.filter(user=user)
         context['weights'] = Weight.objects.filter(
             user=user).exclude(total__lte=.1)
@@ -142,3 +142,16 @@ class HomeView(LoginRequiredMixin, ProfileNotActiveMixin, TemplateView):  # Prof
         context['title'] = 'D-> | Home'
         context['page_title'] = "Home"
         return context
+
+
+class StatisticsView(LoginRequiredMixin, ProfileNotActiveMixin, TemplateView):
+    template_name = 'home/statistics_cards.html'
+
+    def get(self, request, *args, **kwargs):
+        from .statistics import flight_statistics
+        from django.http import HttpResponseBadRequest
+        try:
+            report = flight_statistics(request.user, request.GET.get('year'))
+        except ValueError as error:
+            return HttpResponseBadRequest(str(error))
+        return render(request, self.template_name, {'report': report})

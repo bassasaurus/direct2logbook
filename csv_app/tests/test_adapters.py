@@ -23,7 +23,7 @@ from csv_app.tests.test_mapping import choices
 from csv_app.tests.record_fixtures import seed_records
 from decimal import Decimal
 from csv_app.tests.airport_fixtures import seed_airports
-from flights.models import Flight, Aircraft, Total
+from flights.models import Flight, Aircraft, AllTotal
 
 
 def source(headers, records, delimiter=','):
@@ -293,7 +293,7 @@ class NativeAdapterWizardTests(TestCase):
         self.assertEqual(list(Flight.objects.filter(pk=original.pk).values())[0],before)
         self.assertFalse(TailNumber.objects.filter(user=self.user,registration='SIM').exists())
         self.assertIsNone(Flight.objects.get(user=self.user,simulator=True).registration)
-        total = Total.objects.get(user=self.user,total='All')
+        total = AllTotal.objects.get(user=self.user,total='All')
         self.assertEqual(str(total.total_time),'3.0')
         self.assertEqual(str(total.simulator),'2.0')
 
@@ -314,7 +314,7 @@ class NativeAdapterWizardTests(TestCase):
             dict(choices(table),time_units='minutes',ignore_unused='on'))
         self.assertTrue(response.context['preview_ready'])
         confirm_csv_import(SimpleNamespace(user=self.user),batch.pk)
-        total = Total.objects.get(user=self.user,total='All')
+        total = AllTotal.objects.get(user=self.user,total='All')
         self.assertEqual(str(total.total_time),'1.5')
         self.assertEqual(str(total.simulator),'2.0')
         self.assertEqual(str(total.pilot_in_command),'1.5')
@@ -339,7 +339,7 @@ class NativeAdapterWizardTests(TestCase):
         response = self.client.post(reverse('csv_mapping',args=[batch.pk]),data)
         self.assertTrue(response.context['preview_ready'])
         confirm_csv_import(SimpleNamespace(user=self.user),batch.pk)
-        total = Total.objects.get(user=self.user,total='All')
+        total = AllTotal.objects.get(user=self.user,total='All')
         self.assertEqual(str(total.total_time),'2.7')
         self.assertEqual(str(total.simulator),'2.0')
         self.assertEqual(str(total.pilot_in_command),'1.5')
@@ -377,7 +377,7 @@ class NativeAdapterWizardTests(TestCase):
         _,duplicate=confirm_csv_import(SimpleNamespace(user=self.user),batch.pk)
         self.assertTrue(duplicate)
         self.assertEqual(Flight.objects.count(),1)
-        self.assertEqual(str(Total.objects.get(user=self.user,total='All').total_time),'1.5')
+        self.assertEqual(str(AllTotal.objects.get(user=self.user,total='All').total_time),'1.5')
 
     def test_missing_units_cannot_advance_or_queue(self):
         batch,table,_=self.upload(source(MFB,[['11/20/2026','N12345','C172','90','90','0','90','0','1','0','0','IAH-CLL','']]))
@@ -413,7 +413,7 @@ class NativeAdapterWizardTests(TestCase):
         self.assertTrue(flight.simulator)
         self.assertIsNone(flight.registration)
         self.assertEqual(str(flight.duration),'4.0')
-        self.assertEqual(Total.objects.get(user=self.user,total='All').total_time,0)
+        self.assertEqual(AllTotal.objects.get(user=self.user,total='All').total_time,0)
 
     def test_foreflight_joins_aircraft_and_builds_complete_route(self):
         batch,table,_=self.upload(ff_file())
@@ -444,7 +444,7 @@ class NativeAdapterWizardTests(TestCase):
         self.assertTrue(flight.hold)
         self.assertTrue(flight.holding_set.filter(hold=True).exists())
         self.assertIn('Circle',flight.remarks)
-        self.assertEqual(Total.objects.get(user=self.user,total='All').total_time, Decimal('1.2'))
+        self.assertEqual(AllTotal.objects.get(user=self.user,total='All').total_time, Decimal('1.2'))
 
     def test_uncertain_duplicate_mapping_stays_pending(self):
         batch,table,_=self.upload(source(MFB+['PIC'],[['11/20/2026','N12345','C172','1.5','1.5','0','1.5','0','1','0','0','IAH-CLL','','0']]))

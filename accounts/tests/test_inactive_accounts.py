@@ -21,7 +21,7 @@ from accounts.inactivity import deletion_deadline, eligible
 from accounts.models import AccountActivity
 from api.authentication import DeviceTokenAuthentication
 from api.device_sessions import issue_device_session
-from flights.models import Aircraft, Total, TailNumber, Flight
+from flights.models import Aircraft, AllTotal, TailNumber, Flight
 from payments.models import BillingProvisioning
 
 
@@ -193,7 +193,7 @@ class InactiveAccountTests(TestCase):
         self.assertIn('canceled=1', self.run_cleanup(now=self.now + timedelta(days=31)))
         self.assertTrue(Aircraft.objects.filter(pk=aircraft.pk).exists())
         aircraft.delete()
-        Total.objects.filter(user=self.user).update(total_time=1)
+        AllTotal.objects.filter(user=self.user).update(total_time=1)
         self.assertFalse(eligible(self.user, self.user.account_activity, self.now))
 
     def test_signed_endorsements_are_preserved_by_both_automatic_cleanups(self):

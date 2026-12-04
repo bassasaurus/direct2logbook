@@ -20,7 +20,7 @@ from endorsement import test_endorsements as fixtures, test_signing_security as 
 from endorsement.endorsements import EndorsementForm, sign_endorsement
 from endorsement.endorsement_pdf import endorsement_pdf
 from endorsement.models import Endorsement
-from flights.models import Flight, Total
+from flights.models import Flight, AllTotal
 from profile.models import Profile
 
 
@@ -100,7 +100,7 @@ class PostgreSQLRecoveryTests(TransactionTestCase):
                     other=Profile.objects.using(alias).get(user_id=self.other.pk)
                     self.assertEqual(other.instructor_certificate_number,'7654321CFI');self.assertTrue(other.over_40)
                     self.assertEqual(str(Flight.objects.using(alias).get(pk=self.flight.pk).duration),'1.5')
-                    self.assertEqual(str(Total.objects.using(alias).get(user_id=self.user.pk,total='All').total_time),'1.5')
+                    self.assertEqual(str(AllTotal.objects.using(alias).get(user_id=self.user.pk,total='All').total_time),'1.5')
                     with self.assertRaises(DatabaseError),transaction.atomic(using=alias):
                         Endorsement.objects.using(alias).filter(pk=signed.pk).update(fingerprint='0'*64)
                 keyfile=folder/'restored.keys'

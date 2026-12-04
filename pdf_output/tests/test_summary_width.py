@@ -33,8 +33,8 @@ def populated_sample():
     original_build = module._build_pdf
 
     def build(user):
-        with patch.object(module.Total.objects, 'filter', return_value=SummaryRows([fixture])), \
-             patch.object(module.Stat.objects, 'filter', return_value=[fixture]):
+        with patch.object(module.AllTotal.objects, 'filter', return_value=SummaryRows([fixture])), \
+             patch.object(module.AircraftTotal.objects, 'filter', return_value=[fixture]):
             return original_build(user)
 
     with patch('pdf_output.tests.test_pdf_rendering_security._build_pdf', side_effect=build):

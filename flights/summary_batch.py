@@ -52,7 +52,7 @@ def batch_flight_summaries(user):
 
 def rebuild_flight_summaries(user, aircraft_ids):
     from flights.aircraft_classification import summary_key
-    from flights.models import Aircraft, Total
+    from flights.models import Aircraft, AllTotal
     from flights.signal_stat import stat_update
     from flights.signal_total import total_all_update
     from flights.signal_extra import weight_update, regs_update, power_update, endorsement_update
@@ -64,7 +64,7 @@ def rebuild_flight_summaries(user, aircraft_ids):
     # every newly imported category exists before that single pass starts.
     keys = {'All'} | {summary_key(item.aircraft_category, item.aircraft_class) for item in aircraft}
     for key in sorted(keys - {None, ''}):
-        Total.objects.get_or_create(user=user, total=key)
+        AllTotal.objects.get_or_create(user=user, total=key)
     instance = SimpleNamespace(user=user, user_id=user.pk, aircraft_type=aircraft[0])
     total_all_update(None, instance)
     for item in aircraft:

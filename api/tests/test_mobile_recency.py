@@ -3,7 +3,7 @@ import datetime
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APITestCase
-from flights.models import Aircraft, Approach, Flight, TailNumber, Total
+from flights.models import Aircraft, Approach, Flight, TailNumber, AllTotal
 from home.currency import instrument_recency
 
 
@@ -38,7 +38,7 @@ class MobileRecencyTests(APITestCase):
         self.flight(self.owner, days=250, approaches=20)
         self.flight(self.owner, days=-1, approaches=30)
         self.flight(self.other, approaches=40)
-        Total.objects.get_or_create(user=self.owner, total='ASES', defaults={'total_time': 0})
+        AllTotal.objects.get_or_create(user=self.owner, total='ASES', defaults={'total_time': 0})
         self.client.force_authenticate(self.owner)
         response = self.client.get('/api/mobile/recency/?user_id=' + str(self.other.pk))
         self.assertEqual(response.status_code, 200)

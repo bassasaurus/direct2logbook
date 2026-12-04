@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
-from flights.models import Total
+from flights.models import AllTotal
 from home.reminders import medical_expiration_alert, ordered_reminders
 from profile.models import Reminder
 
@@ -20,7 +20,7 @@ class ReminderBannerTests(TestCase):
         self.client.force_login(self.user)
         self.mobile = APIClient(); self.mobile.force_authenticate(self.user)
         self.today = date(2026, 11, 21)
-        Total.objects.filter(user=self.user, total='All').update(total_time=Decimal('100'))
+        AllTotal.objects.filter(user=self.user, total='All').update(total_time=Decimal('100'))
 
     def test_medical_45_day_and_due_month_boundaries(self):
         expiry = date(2026, 11, 30)

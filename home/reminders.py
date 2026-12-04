@@ -6,14 +6,14 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from flights.models import Flight, Stat, Total
+from flights.models import Flight, AircraftTotal, AllTotal
 from flights.queryset_helpers import avoid_none
 from home.currency import medical_expiry_date
 from profile.models import Profile, Reminder
 
 
 def total_hours(user):
-    return Total.objects.filter(user=user, total='All').values_list('total_time', flat=True).first() or Decimal('0')
+    return AllTotal.objects.filter(user=user, total='All').values_list('total_time', flat=True).first() or Decimal('0')
 
 
 def medical_expiration_alert(expiry_date, dismissed_for=None):
@@ -57,7 +57,7 @@ def milestone_hours(reminder, today, all_hours=None):
     if reminder.kind == Reminder.Kind.FLIGHT_CONDITION:
         if reminder.condition not in Reminder.FlightCondition.values:
             return Decimal('0')
-        return Total.objects.filter(user=reminder.user_id, total='All').values_list(
+        return AllTotal.objects.filter(user=reminder.user_id, total='All').values_list(
             reminder.condition, flat=True).first() or Decimal('0')
     if reminder.kind == Reminder.Kind.COMPANY_TIME:
         if not reminder.company_start_date:
@@ -72,7 +72,7 @@ def milestone_hours(reminder, today, all_hours=None):
         field = reminder.crew_position
         if field not in Reminder.CrewPosition.values:
             return Decimal('0')
-    return Stat.objects.filter(
+    return AircraftTotal.objects.filter(
         user=reminder.user_id, aircraft_type=reminder.aircraft.aircraft_type,
     ).values_list(field, flat=True).first() or Decimal('0')
 

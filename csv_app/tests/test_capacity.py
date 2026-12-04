@@ -33,7 +33,7 @@ from csv_app.tests.airport_fixtures import seed_airports
 from csv_app.tests.record_fixtures import seed_records
 from csv_app.tests.test_atomic_import import content, row
 from csv_app.validation import HEADERS, OPTIONAL_HEADERS, MAX_BYTES, MAX_ROWS
-from flights.models import Flight, Aircraft, TailNumber, Approach, Holding, Total, Stat, Regs, MapData
+from flights.models import Flight, Aircraft, TailNumber, Approach, Holding, AllTotal, AircraftTotal, Regs, MapData
 
 
 COUNT = 10_000
@@ -160,11 +160,11 @@ class CSVCapacityTests(TransactionTestCase):
                 actual+=Decimal(raw[4])
                 for name in roles:
                     if expected[name]:roles[name]+=Decimal(raw[4])
-        totals=Total.objects.get(user=user,total='All')
+        totals=AllTotal.objects.get(user=user,total='All')
         self.assertEqual(totals.total_time,actual);self.assertEqual(totals.simulator,device)
         for name,amount in roles.items():self.assertEqual(getattr(totals,name),amount,name)
-        self.assertEqual(Stat.objects.filter(user=user).aggregate(n=Sum('total_time'))['n'],actual)
-        self.assertEqual(Stat.objects.filter(user=user).aggregate(n=Sum('simulator'))['n'],device)
+        self.assertEqual(AircraftTotal.objects.filter(user=user).aggregate(n=Sum('total_time'))['n'],actual)
+        self.assertEqual(AircraftTotal.objects.filter(user=user).aggregate(n=Sum('simulator'))['n'],device)
         self.assertEqual(Regs.objects.filter(user=user).aggregate(n=Sum('pilot_in_command'))['n'],roles['pilot_in_command'])
         self.assertEqual(Regs.objects.filter(user=user).aggregate(n=Sum('second_in_command'))['n'],roles['second_in_command'])
         self.assertEqual(Approach.objects.filter(flight_object__user=user).count(),4000)
@@ -266,7 +266,7 @@ class CSVCapacityTests(TransactionTestCase):
                 with self.assertRaises(DatabaseError):pending.result(timeout=30)
         self.metric('interrupted_rollback',time.perf_counter()-started,attempted=len(attempted))
         self.assertEqual(Flight.objects.filter(user=user).count(),1)
-        self.assertEqual(Total.objects.get(user=user,total='All').total_time,Decimal('.5'))
+        self.assertEqual(AllTotal.objects.get(user=user,total='All').total_time,Decimal('.5'))
         self.assertFalse(Approach.objects.filter(flight_object__user=user).exists())
         batch.refresh_from_db()
         if batch.status==CSVImportBatch.Status.PROCESSING:

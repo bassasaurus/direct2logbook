@@ -63,7 +63,7 @@ class UserDeletionTests(TestCase):
                 self.assertFalse(Session.objects.filter(pk=self.session_key).exists())
                 self.assertTrue(Session.objects.filter(pk=self.other_session_key).exists())
                 self.assertTrue(get_user_model().objects.filter(pk=self.other.pk).exists())
-                self.assertTrue(self.other.total_set.filter(total='All').exists())
+                self.assertTrue(self.other.alltotal_set.filter(total='All').exists())
                 # Reuse exactly the same fixture for the two deletion entry points.
                 transaction.set_rollback(True)
             self.user.pk = user_id
@@ -129,7 +129,7 @@ class UserDeletionTests(TestCase):
             'action': 'delete_selected', '_selected_action': [str(user_id)], 'post': 'yes'})
         self.assertEqual(response.status_code, 302)
         self.assertFalse(get_user_model().objects.filter(pk=user_id).exists())
-        self.assertFalse(self.user.total_set.exists())
+        self.assertFalse(self.user.alltotal_set.exists())
 
     @override_settings(SECURE_SSL_REDIRECT=False)
     def test_admin_shows_provisioning_protection_instead_of_a_server_error(self):

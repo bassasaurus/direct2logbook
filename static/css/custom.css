@@ -1076,18 +1076,6 @@ table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a,
   text-align: left;
 }
 
-/* Home cards can be arranged with a mouse, touch, or a focused drag handle. */
-.home-overview .overview-heading-row h5 { flex: 1; }
-.overview-drag-handle { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 28px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: .25rem; color: var(--bs-secondary-color, #6c757d); background: transparent; cursor: grab; touch-action: none; user-select: none; }
-.overview-drag-handle:focus-visible { outline: 2px solid var(--bs-primary, #0d6efd); outline-offset: 2px; }
-.overview-dragging > section { outline: 2px dashed var(--bs-primary, #0d6efd); outline-offset: 2px; opacity: .75; }
-.overview-dragging .overview-drag-handle { cursor: grabbing; }
-
-.home-overview .overview-heading-row, .home-overview .overview-summary-heading { touch-action: none; }
-.home-overview > [data-overview-card] > section { cursor: grab; }
-.home-overview > [data-overview-card] a, .home-overview > [data-overview-card] button { cursor: pointer; }
-.home-overview > .overview-dragging > section { cursor: grabbing; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
-
 /* Flight details keep the route alongside the summary on larger displays. */
 .flight-detail-layout {
   display: grid;
@@ -1156,3 +1144,74 @@ form fieldset[data-required-choice]:not(:has(input:checked)) .form-check-input {
 [aria-label="Instructor Record Types"] .nav-link.active {
   border-color: var(--bs-border-color, #dee2e6) var(--bs-border-color, #dee2e6) var(--app-surface-bg, var(--bs-body-bg, #fff));
 }
+
+/* Keep the All Totals scroll arrows without a visible native scrollbar. */
+#totals .table-responsive {
+  scrollbar-width: none;
+}
+#totals .table-responsive::-webkit-scrollbar {
+  display: none;
+}
+
+.statistics-cards .card { margin: 0; }
+.statistics-cards h5 { font-size: 1rem; font-weight: 600; margin-bottom: .75rem; }
+.statistics-chart { width: 100%; height: 330px; }
+.statistics-value { font-size: clamp(2rem, 4vw, 3rem); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; margin: .35rem 0; }
+.statistics-value > span { font-size: 1rem; font-weight: 400; }
+.statistics-airport { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr) auto; align-items: center; gap: .7rem; padding: .6rem 0; border-bottom: 1px solid var(--bs-border-color, #dfe3e9); }
+.statistics-airport:last-child { border-bottom: 0; }
+.statistics-airport-name { display: flex; gap: .65rem; align-items: baseline; min-width: 0; }
+.statistics-airport-name strong { min-width: 3rem; }
+.statistics-airport-name span { font-size: .82rem; overflow-wrap: anywhere; }
+.statistics-visit-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 575px) {
+  .statistics-airport-name { flex-direction: column; gap: .1rem; }
+  .statistics-chart { height: 355px; }
+}
+.statistics-year-select {
+  width: auto;
+  min-width: 6rem;
+  color: var(--bs-body-color);
+  background-color: var(--app-surface-bg, var(--bs-body-bg));
+  border-color: var(--bs-border-color);
+  border-radius: var(--bs-border-radius, .375rem);
+  color-scheme: inherit;
+}
+.statistics-year-select option { color: var(--bs-body-color); background: var(--app-surface-bg, var(--bs-body-bg)); }
+.statistics-year-select:focus { border-color: var(--bs-link-color); box-shadow: 0 0 0 .2rem rgba(91, 140, 218, .2); }
+.statistics-duration-range > div { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding-top: .35rem; }
+.statistics-duration-range dt { color: var(--bs-secondary-color); font-size: .85rem; font-weight: 400; }
+.statistics-duration-range dd { margin: 0; text-align: right; font-size: .85rem; }
+
+
+/* Fixed responsive Stats cards. */
+.statistics-cards p { white-space: normal; overflow-wrap: anywhere; }
+.statistics-value { white-space: nowrap; }
+.statistics-career .card-body > .row {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 1rem; margin: 0;
+}
+.statistics-career .card-body > .row > div { width: auto; padding: 0; margin: 0; }
+.statistics-career .card-body > .row > div > div { white-space: nowrap; }
+.home-overview > .home-overview-column { margin-bottom: 0; }
+.home-overview-column > section.card { margin-bottom: 4px; }
+.home-overview > .home-overview-summary > section.card { margin-top: 4px !important; }
+.home-overview > .home-overview-summary { margin-top: 0; }
+
+@media (min-width: 1200px) {
+  .statistics-monthly-card > .card-body { display: flex; flex-direction: column; }
+  .statistics-monthly-card .statistics-chart { flex: 1 1 auto; min-height: 330px; }
+}
+
+.statistics-distance-comparisons > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .25rem .75rem; padding: .4rem 0; border-bottom: 1px solid var(--bs-border-color); }
+.statistics-distance-comparisons dt { font-weight: 400; color: var(--bs-secondary-color); }
+.statistics-distance-comparisons dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.statistics-distance-card .card-body { padding-block: .5rem; }
+.statistics-distance-card h5 { margin-bottom: .25rem; }
+.statistics-distance-card .statistics-value { margin-block: .15rem; }
+.statistics-distance-card .card-body > p { margin-bottom: .5rem; }
+.statistics-distance-card .statistics-distance-comparisons > div { padding-block: .25rem; }
+.statistics-distance-comparisons > div:last-child { border-bottom: 0; }
+
+.statistics-distance-units .btn { padding: .1rem .35rem; font-size: .75rem; }

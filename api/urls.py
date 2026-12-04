@@ -19,7 +19,7 @@ from api.mobile_profile import MobileProfileView
 from api.distance_preference import DistancePreferenceView
 from api.tailnumber_sync import MobileTailnumberSyncView
 from api.mobile_recency import MobileRecencyView
-from api.mobile_stats import MobileStatsView
+from api.mobile_stats import MobileStatsView, MobileFlightStatisticsView
 from api.aircraft_default import MobileDefaultAircraftView
 from django.urls import path
 from api.token_auth import LimitedTokenAuthView
@@ -72,6 +72,7 @@ urlpatterns = [
     path('mobile/profile/', MobileProfileView.as_view(), name='mobile_profile'),
     path('mobile/default-aircraft/', MobileDefaultAircraftView.as_view(), name='mobile_default_aircraft'),
     path('mobile/recency/', MobileRecencyView.as_view(), name='mobile_recency'),
+    path('mobile/flight-statistics/', MobileFlightStatisticsView.as_view(), name='mobile_flight_statistics'),
     path('mobile/stats/', MobileStatsView.as_view(), name='mobile_stats'),
     path('mobile/tailnumber-sync/', MobileTailnumberSyncView.as_view(), name='mobile_tailnumber_sync'),
     path('mobile/route-airport-check/', RouteAirportCheckView.as_view(), name='mobile_route_airport_check'),

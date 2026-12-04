@@ -14,7 +14,7 @@ from csv_app.tests.record_fixtures import seed_records
 from csv_app.tests.airport_fixtures import seed_airports
 from csv_app.csv_import import confirm_csv_import
 from csv_app.validation import CSVValidationError
-from flights.models import Flight, Total, Aircraft, TailNumber
+from flights.models import Flight, AllTotal, Aircraft, TailNumber
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -41,7 +41,7 @@ class CSVRowCorrectionTests(TestCase):
         response=self.client.post(self.url(batch), self.post_data(batch,{(2,5):'2.0',(2,6):'0'}))
         self.assertTrue(response.context['preview_ready'])
         confirm_csv_import(SimpleNamespace(user=self.user),batch.pk)
-        total=Total.objects.get(user=self.user,total='All')
+        total=AllTotal.objects.get(user=self.user,total='All')
         self.assertEqual((total.total_time,total.pilot_in_command,total.second_in_command),
             (Decimal('2.0'),Decimal('2.0'),Decimal('0')))
         flights,_=source_groups(self.user)
@@ -119,7 +119,7 @@ class CSVRowCorrectionTests(TestCase):
         self.assertEqual(batch.row_data['rows'][0]['original'][4], 'bad')
         confirm_csv_import(SimpleNamespace(user=self.user), batch.pk)
         self.assertEqual(str(Flight.objects.get().duration), '2.5')
-        self.assertEqual(str(Total.objects.get(user=self.user, total='All').total_time), '2.5')
+        self.assertEqual(str(AllTotal.objects.get(user=self.user, total='All').total_time), '2.5')
 
     def test_exclude_invalid_row_imports_only_included_and_reports_count(self):
         batch = self.upload([row(), row(**{'4': 'bad'})]).context['batch']

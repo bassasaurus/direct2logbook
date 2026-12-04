@@ -72,7 +72,7 @@ class MapData(models.Model):
 
 
 
-class Stat(models.Model):
+class AircraftTotal(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     aircraft_type = models.CharField(max_length=15)
     total_time = models.DecimalField(
@@ -121,6 +121,8 @@ class Stat(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['user', 'aircraft_type'], name='stat_user_aircraft_unique')]
+        verbose_name = 'Aircraft Total'
+        verbose_name_plural = 'Aircraft Totals'
         ordering = ['user', '-last_flown']
 
     def __str__(self):
@@ -128,7 +130,7 @@ class Stat(models.Model):
         return title
 
 
-class Total(models.Model):
+class AllTotal(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     total = models.CharField(max_length=20, default='')
     total_time = models.DecimalField(
@@ -179,6 +181,8 @@ class Total(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['user', 'total'], name='total_user_category_unique')]
+        verbose_name = 'All Total'
+        verbose_name_plural = 'All Totals'
         ordering = ['user', '-total_time']
 
     def __str__(self):

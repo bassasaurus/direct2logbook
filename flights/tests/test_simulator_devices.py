@@ -12,7 +12,7 @@ from rest_framework.test import APIClient
 
 from api.revisions import flight_revision
 from flights.forms import FlightForm
-from flights.models import Aircraft, Flight, Imported, MapData, Stat, TailNumber, Total
+from flights.models import Aircraft, Flight, Imported, MapData, AircraftTotal, TailNumber, AllTotal
 from home.iacra import device_totals, iacra_tables
 
 
@@ -88,9 +88,9 @@ class SimulatorDeviceTests(TestCase):
         flight = self.flight(night='0.3', landings_night=1)
         sim = self.flight(simulator=True, device_type='FFS', device_id='DEV',
                           duration='4.0', night='3.0', simulated_instrument='2.5', landings_night=6)
-        for row in (Total.objects.get(user=self.user, total='All'),
-                    Total.objects.get(user=self.user, total='AMEL'),
-                    Stat.objects.get(user=self.user, aircraft_type='B737')):
+        for row in (AllTotal.objects.get(user=self.user, total='All'),
+                    AllTotal.objects.get(user=self.user, total='AMEL'),
+                    AircraftTotal.objects.get(user=self.user, aircraft_type='B737')):
             self.assertEqual(row.total_time, Decimal('2.0'))
             self.assertEqual(row.pilot_in_command, Decimal('2.0'))
             self.assertEqual(row.simulator, Decimal('4.0'))
@@ -98,15 +98,15 @@ class SimulatorDeviceTests(TestCase):
             self.assertEqual(row.landings_night, 1)
         sim.duration = Decimal('5.0')
         sim.save()
-        row = Total.objects.get(user=self.user, total='All')
+        row = AllTotal.objects.get(user=self.user, total='All')
         self.assertEqual(row.total_time, flight.duration)
         self.assertEqual(row.simulator, Decimal('5.0'))
         sim.delete()
-        self.assertEqual(Total.objects.get(user=self.user, total='All').simulator, 0)
+        self.assertEqual(AllTotal.objects.get(user=self.user, total='All').simulator, 0)
 
     def test_simulator_only_aircraft_retains_stat_with_zero_flight_time(self):
         self.flight(simulator=True, device_type='ATD', atd_type='AATD', device_id='A1', registration=None, route='')
-        stat = Stat.objects.get(user=self.user, aircraft_type='B737')
+        stat = AircraftTotal.objects.get(user=self.user, aircraft_type='B737')
         self.assertEqual(stat.total_time, 0)
         self.assertEqual(stat.simulator, Decimal('2.0'))
         self.assertIsNone(stat.last_flown)
@@ -119,7 +119,7 @@ class SimulatorDeviceTests(TestCase):
         self.assertEqual(stat.simulator, Decimal('2.0'))
         self.assertIsNone(stat.last_flown)
         self.assertEqual(stat.last_30, 0)
-        self.assertEqual(Total.objects.get(user=self.user, total='All').total_time, 0)
+        self.assertEqual(AllTotal.objects.get(user=self.user, total='All').total_time, 0)
 
     def test_legacy_metadata_can_remain_blank_and_revisions_stay_compatible(self):
         from api.serializers import FlightSerializer
@@ -161,12 +161,12 @@ class SimulatorDeviceTests(TestCase):
         migration = import_module('flights.migrations.0074_separate_simulator_summaries')
         schema = SimpleNamespace(connection=connection)
         migration.rebuild(apps, schema)
-        total = Total.objects.get(user=self.user, total='All')
+        total = AllTotal.objects.get(user=self.user, total='All')
         self.assertEqual(total.total_time, Decimal('10.0'))
         self.assertEqual(total.simulator, Decimal('7.0'))
         self.assertEqual(list(Flight.objects.values()), before)
         migration.rebuild(apps, schema)  # Idempotent.
-        self.assertEqual(Total.objects.get(pk=total.pk).total_time, total.total_time)
+        self.assertEqual(AllTotal.objects.get(pk=total.pk).total_time, total.total_time)
 
     def test_night_landings_populate_requested_iacra_count_columns(self):
         row = iacra_tables({'airplane_ldg_night': 7, 'airplane_night_ldg_pic': 5,
@@ -209,8 +209,8 @@ class SimulatorDeviceTests(TestCase):
         self.flight(simulator=True, device_type='FFS', device_id='F1', duration='4.0')
         self.aircraft.aircraft_type = 'B738'
         self.aircraft.save()
-        self.assertFalse(Stat.objects.filter(user=self.user, aircraft_type='B737').exists())
-        stat = Stat.objects.get(user=self.user, aircraft_type='B738')
+        self.assertFalse(AircraftTotal.objects.filter(user=self.user, aircraft_type='B737').exists())
+        stat = AircraftTotal.objects.get(user=self.user, aircraft_type='B738')
         self.assertEqual(stat.total_time, Decimal('2.0'))
         self.assertEqual(stat.simulator, Decimal('4.0'))
 
@@ -222,8 +222,8 @@ class SimulatorDeviceTests(TestCase):
         before = list(Flight.objects.values())
         migration = import_module('flights.migrations.0074_separate_simulator_summaries')
         migration.rebuild(apps, SimpleNamespace(connection=connection))
-        self.assertFalse(Stat.objects.filter(user=self.user, aircraft_type='B737').exists())
-        stat = Stat.objects.get(user=self.user, aircraft_type='B738')
+        self.assertFalse(AircraftTotal.objects.filter(user=self.user, aircraft_type='B737').exists())
+        stat = AircraftTotal.objects.get(user=self.user, aircraft_type='B738')
         self.assertEqual(stat.total_time, Decimal('12.0'))
         self.assertEqual(stat.simulator, Decimal('4.0'))
         self.assertEqual(list(Flight.objects.values()), before)

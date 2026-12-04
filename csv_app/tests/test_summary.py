@@ -12,7 +12,7 @@ from csv_app.csv_import import confirm_csv_import
 from csv_app.tests.test_atomic_import import content, row, device_row
 from csv_app.tests.record_fixtures import seed_records
 from csv_app.tests.airport_fixtures import seed_airports
-from flights.models import Flight, Total
+from flights.models import Flight, AllTotal
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -53,7 +53,7 @@ class ImportSummaryTests(TestCase):
         self.assertContains(response,'Import 3 entries')
         self.assertFalse(Flight.objects.exists())
         confirm_csv_import(SimpleNamespace(user=self.user),response.context['batch'].pk)
-        totals=Total.objects.get(user=self.user,total='All')
+        totals=AllTotal.objects.get(user=self.user,total='All')
         self.assertEqual(totals.total_time,summary['flight_hours'])
         self.assertEqual(totals.simulator,summary['device_hours'])
         self.assertEqual(Flight.objects.filter(simulator=False).count(),summary['flight_count'])
@@ -77,7 +77,7 @@ class ImportSummaryTests(TestCase):
         self.assertContains(response,'Excluded rows: 3')
         confirm_csv_import(SimpleNamespace(user=self.user),batch.pk)
         self.assertEqual(Flight.objects.count(),1)
-        self.assertEqual(Total.objects.get(user=self.user,total='All').total_time,summary['flight_hours'])
+        self.assertEqual(AllTotal.objects.get(user=self.user,total='All').total_time,summary['flight_hours'])
         self.assertEqual(sum(Flight.objects.values_list('duration',flat=True)),summary['flight_hours'])
 
     def test_devices_only_summary_has_zero_flight_hours(self):

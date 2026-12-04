@@ -3,7 +3,7 @@ from unittest.mock import patch
 from django.contrib.auth.models import Group, User
 from django.test import TestCase
 
-from flights.models import Total
+from flights.models import AllTotal
 from profile.models import Profile
 
 
@@ -30,7 +30,7 @@ class UserProfileSignalTests(TestCase):
         )
 
         self.assertTrue(
-            Total.objects.filter(
+            AllTotal.objects.filter(
                 user=user,
                 total='All',
             ).exists()
@@ -59,7 +59,7 @@ class UserProfileSignalTests(TestCase):
         )
 
         self.assertEqual(
-            Total.objects.filter(
+            AllTotal.objects.filter(
                 user=user,
                 total='All',
             ).count(),

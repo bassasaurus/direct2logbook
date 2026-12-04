@@ -177,10 +177,10 @@ class RegulatoryDateTests(TestCase):
             self.assertNotIn('approaches', alert['message'])
 
     def test_no_actual_or_hood_time_excludes_automatic_ifr_even_with_approach_entries(self):
-        from flights.models import Total
+        from flights.models import AllTotal
         self.approaches(date(2026, 6, 5), 6)
         Flight.objects.filter(user=self.user).update(instrument=None, simulated_instrument=None)
-        Total.objects.filter(user=self.user).update(instrument=0, simulated_instrument=0)
+        AllTotal.objects.filter(user=self.user).update(instrument=0, simulated_instrument=0)
         with patch('django.utils.timezone.localdate', return_value=date(2026, 7, 1)):
             snapshot = instrument_recency(self.user)
             self.assertFalse(snapshot['instrument_applicable'])

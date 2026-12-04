@@ -13,7 +13,7 @@ from csv_app.tests.record_fixtures import seed_records
 from csv_app.tests.test_atomic_import import content, row
 from csv_app.csv_import import confirm_csv_import
 from csv_app.models import CSVImportBatch
-from flights.models import Flight, Total
+from flights.models import Flight, AllTotal
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -44,7 +44,7 @@ class PreviewPaginationTests(TestCase):
         with patch('csv_app.csv_import.email_confirmation'):
             confirm_csv_import(SimpleNamespace(user=self.user),self.batch.pk)
         self.assertEqual(Flight.objects.filter(user=self.user).count(),121)
-        self.assertEqual(Total.objects.get(user=self.user,total='All').total_time,Decimal('181.5'))
+        self.assertEqual(AllTotal.objects.get(user=self.user,total='All').total_time,Decimal('181.5'))
 
     def test_preview_is_owned_read_only_and_expires(self):
         url=reverse('csv_preview',args=[self.batch.pk])

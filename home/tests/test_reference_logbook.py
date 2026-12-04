@@ -17,7 +17,7 @@ from csv_app.csv_import import csv_import
 from csv_app.validation import HEADERS, OPTIONAL_HEADERS, parse_csv
 from csv_app.tests.test_atomic_import import content
 from csv_app.tests.airport_fixtures import seed_airports
-from flights.models import Aircraft, TailNumber, Flight, Total
+from flights.models import Aircraft, TailNumber, Flight, AllTotal
 from flights.tests.factories import with_part_91_default
 from home.pilot_time import pilot_time_report
 from home.passenger_currency import passenger_currency
@@ -88,7 +88,7 @@ class ReferenceLogbookTests(TestCase):
 
     def assert_outputs(self,expected):
         # This oracle is explicit arithmetic, independent of production aggregators.
-        total=Total.objects.get(user=self.user,total='All')
+        total=AllTotal.objects.get(user=self.user,total='All')
         for field,value in expected.items():
             self.assertEqual(getattr(total,field),Decimal(str(value)),field)
         report=pilot_time_report(self.user)

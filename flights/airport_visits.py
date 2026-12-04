@@ -12,7 +12,7 @@ def airport_key(airport):
     return ('coordinates', *point) if point is not None else None
 
 
-def aggregate_visits(dated_routes, targets):
+def aggregate_visits(dated_routes, targets, year=None):
     """Count stays from chronological routes, joining connected flight legs."""
     totals = {}
     journey_start = previous_end = None
@@ -22,7 +22,7 @@ def aggregate_visits(dated_routes, targets):
             journey_start = previous_end = None
             continue
         keys = [airport_key(airport) for airport in airports]
-        for key in set(key for key in keys if key is not None and key in targets):
+        for key in set(key for key in keys if key is not None and (targets is None or key in targets)):
             total = totals.setdefault(key, {'first_visit': day, 'last_visit': day, 'total_visits': 0})
             total['first_visit'] = min(total['first_visit'], day)
             total['last_visit'] = max(total['last_visit'], day)
@@ -36,7 +36,8 @@ def aggregate_visits(dated_routes, targets):
             occurrences.pop()
         # Repeated intermediate stops remain separate visits. Only a shared
         # arrival/departure boundary or return to the trip's start is collapsed.
-        for key, count in Counter(key for key in occurrences if key is not None and key in targets).items():
+        counts = Counter(key for key in occurrences if key is not None and (targets is None or key in targets))
+        for key, count in (counts.items() if year is None or day.year == year else ()):
             totals[key]['total_visits'] += count
         if None in keys or keys[-1] == journey_start:
             journey_start = previous_end = None

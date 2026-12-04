@@ -19,7 +19,7 @@ from csv_app.validation import CSVValidationError, parse_csv
 from csv_app.tests.test_atomic_import import content, row, device_row
 from csv_app.tests.airport_fixtures import seed_airports
 from csv_app.tests.record_fixtures import seed_records
-from flights.models import Aircraft, TailNumber, Flight, Total
+from flights.models import Aircraft, TailNumber, Flight, AllTotal
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -57,7 +57,7 @@ class CSVRecordResolutionTests(TestCase):
         self.assertEqual((flight.aircraft_type_id, flight.registration_id), (self.aircraft.pk, self.tail.pk))
         self.assertEqual(Aircraft.objects.filter(user=self.user).count(), 1)
         self.assertEqual(TailNumber.objects.filter(user=self.user).count(), 1)
-        self.assertEqual(Total.objects.get(user=self.user, total='All').total_time, flight.duration)
+        self.assertEqual(AllTotal.objects.get(user=self.user, total='All').total_time, flight.duration)
 
     def test_unknown_aircraft_is_not_auto_created_or_matched_across_accounts(self):
         Aircraft.objects.create(user=self.other, aircraft_type='PA28')

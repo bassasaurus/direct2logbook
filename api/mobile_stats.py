@@ -5,7 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from flights.models import Stat, Total
+from flights.models import AircraftTotal, AllTotal
 
 SUMMARY_FIELDS = (
     'total_time', 'pilot_in_command', 'second_in_command', 'cross_country',
@@ -23,13 +23,13 @@ class TotalSummarySerializer(serializers.ModelSerializer):
         return SUMMARY_LABELS.get(obj.total, obj.total)
 
     class Meta:
-        model = Total
+        model = AllTotal
         fields = ('total', 'display_name', 'landings_total') + SUMMARY_FIELDS
 
 
 class AircraftSummarySerializer(serializers.ModelSerializer):
     class Meta:
-        model = Stat
+        model = AircraftTotal
         fields = ('aircraft_type',) + SUMMARY_FIELDS
 
 
@@ -49,7 +49,21 @@ class MobileStatsView(APIView):
             'schema_version': 1,
             'downloaded_at': timezone.now().isoformat(),
             'totals': TotalSummarySerializer(
-                Total.objects.filter(user=request.user).order_by('total', 'pk'), many=True).data,
+                AllTotal.objects.filter(user=request.user).order_by('total', 'pk'), many=True).data,
             'aircraft': AircraftSummarySerializer(
-                Stat.objects.filter(user=request.user).order_by('aircraft_type', 'pk'), many=True).data,
+                AircraftTotal.objects.filter(user=request.user).order_by('aircraft_type', 'pk'), many=True).data,
         })
+
+
+class MobileFlightStatisticsView(APIView):
+    """Dated-flight analytics shared with Home; existing totals API is unchanged."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from home.statistics import flight_statistics
+        try:
+            report = flight_statistics(request.user, request.query_params.get('year'))
+        except ValueError as error:
+            return Response({'detail': str(error)}, status=400)
+        report.pop('charts')
+        return Response({'schema_version': 1, 'downloaded_at': timezone.now().isoformat(), **report})
