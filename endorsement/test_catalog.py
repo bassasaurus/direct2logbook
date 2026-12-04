@@ -138,7 +138,7 @@ class CatalogTests(TestCase):
                          {row['kind']: group['key'] for group in groups for row in group['entries']})
         self.assertNotIn('other', mobile['groups'])
         self.client.force_login(self.user)
-        page = self.client.get(reverse('training'))
+        page = self.client.get(reverse('endorsement_catalog'))
         for group in groups:
             self.assertContains(page, group['label'])
         self.assertNotContains(page, 'Other Endorsements')
@@ -186,6 +186,8 @@ class CatalogTests(TestCase):
         data=self.data('LES',detail_1='Slow flight and power-off stalls')
         self.assertEqual(self.client.post(url,data).status_code,302)
         invitation=EndorsementInvitation.objects.get()
+        from .instructor_details import complete_details, SIGNER_FIELDS
+        invitation=complete_details(invitation,{key:data.get(key,'') for key in SIGNER_FIELDS})
         signed=invitation_form(invitation,{'strokes':[[[.1,.2],[.7,.4]]], 'stroke_aspect_ratio':3,
             'signed_at':timezone.now().isoformat(),'consent':True})
         self.assertTrue(signed.is_valid(),signed.errors)
@@ -200,7 +202,7 @@ class CatalogTests(TestCase):
 
     def test_training_has_separate_solo_heading_and_all_categories_start_collapsed(self):
         self.client.force_login(self.user)
-        page=self.client.get(reverse('training'))
+        page=self.client.get(reverse('endorsement_catalog'))
         groups=page.context['catalog_groups']
         solo=next(group for group in groups if group['key']=='solo')
         self.assertEqual(solo['label'],'Solo Endorsements')
@@ -373,9 +375,11 @@ class CatalogTests(TestCase):
         self.assertNotContains(listing,'Add from Flight')
         self.assertNotContains(listing,'Signed Endorsements')
         self.assertNotContains(listing,'Add from Training')
-        self.assertContains(listing,'Knowledge Tests')
-        self.assertContains(listing,'Practical Tests')
-        self.assertContains(listing,reverse('endorsement_new')+'?kind=A36')
+        self.assertContains(listing,reverse('endorsement_catalog'))
+        choices=self.client.get(reverse('endorsement_catalog'))
+        self.assertContains(choices,'Knowledge Tests')
+        self.assertContains(choices,'Practical Tests')
+        self.assertContains(choices,reverse('endorsement_new')+'?kind=A36')
         training=self.client.get(reverse('endorsement_new'))
         self.assertContains(training,'Pre-Solo Aeronautical Knowledge')
         self.assertContains(training,'type="hidden" name="kind"')

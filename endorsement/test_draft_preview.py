@@ -67,8 +67,12 @@ class DraftPreviewTests(TestCase):
         self.client.force_login(self.user)
         page=self.client.get(reverse('endorsement_new')+'?kind=A03')
         self.assertContains(page,'[Aircraft Make and Model]')
-        self.assertContains(page,'[Instructor Signature]')
+        self.assertContains(page,'Instructor details will be completed before signing.')
         self.assertNotContains(page,'Complete the details above to review')
+        self.user.profile.cfi_features_enabled=True
+        self.user.profile.save(update_fields=['cfi_features_enabled'])
+        issuing=self.client.get(reverse('endorsement_new')+'?kind=A03&issuing_instructor=1')
+        self.assertContains(issuing,'[Instructor Signature]')
 
     def test_partial_preview_does_not_create_an_invitation_or_allow_submission(self):
         from .models import EndorsementInvitation

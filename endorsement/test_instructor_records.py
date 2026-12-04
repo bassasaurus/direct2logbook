@@ -37,7 +37,7 @@ class InstructorRecordsTests(TestCase):
     def signed(self, kind='BFR'):
         return self.sign_form(*self.cfi_form(kind))[0]
 
-    def test_cfi_entry_prefills_only_own_instructor_with_the_mode_checkbox(self):
+    def test_issue_entry_prefills_only_own_instructor_with_fixed_mode(self):
         self.user.first_name='Indy'; self.user.last_name='Instructor'; self.user.save()
         self.client.force_login(self.user)
         response = self.client.get(reverse('endorsement_new')+'?kind=A36&issuing_instructor=1')
@@ -47,8 +47,8 @@ class InstructorRecordsTests(TestCase):
             self.assertEqual(form[key].value(), '')
         self.assertEqual(form['instructor_name'].value(), 'Indy Instructor')
         self.assertEqual(form['instructor_email'].value(), self.user.email)
-        self.assertContains(response, 'I Am the Issuing Instructor')
-        self.assertContains(response, 'type="checkbox" name="issuing_instructor"')
+        self.assertNotContains(response, 'I Am the Issuing Instructor')
+        self.assertContains(response, 'type="hidden" name="issuing_instructor"')
         html = response.content.decode()
         self.assertLess(html.index('id="id_issuing_instructor"'), html.index('id="endorsement-instructor-heading"'))
         self.assertNotContains(response, '7654321CFI')  # Never borrow a previous student's instructor.
@@ -231,13 +231,14 @@ class InstructorRecordsTests(TestCase):
         self.assertNotContains(student, '?kind=A14&amp;issuing_instructor=1')
         self.assertEqual(student.context['form']['pilot_name'].value(), 'Current Instructor')
 
-    def test_checkbox_and_prefill_data_only_appear_with_instructor_features(self):
+    def test_issue_choice_and_instructor_prefills_require_instructor_features(self):
         self.user.first_name = 'Instructor'
         self.user.last_name = 'Example'
         self.user.save(update_fields=['first_name','last_name'])
         self.client.force_login(self.user)
         page = self.client.get(reverse('endorsement_new'), {'kind':'A14'})
-        self.assertContains(page, 'I Am the Issuing Instructor')
+        self.assertNotContains(page, 'I Am the Issuing Instructor')
+        self.assertContains(self.client.get(reverse('endorsement_catalog')), 'Issue an Endorsement')
         self.assertFalse(page.context['form']['issuing_instructor'].value())
         prefills = page.context['person_prefills']
         self.assertEqual(prefills['instructor']['instructor_name'], 'Instructor Example')
@@ -250,6 +251,7 @@ class InstructorRecordsTests(TestCase):
         page = self.client.get(reverse('endorsement_new'), {'kind':'A14'})
         self.assertNotContains(page, 'I Am the Issuing Instructor')
         self.assertNotContains(page, 'id="endorsement-person-prefills"')
+        self.assertNotContains(self.client.get(reverse('endorsement_catalog')), 'Issue an Endorsement')
         self.assertFalse(page.context['form']['issuing_instructor'].value())
         self.assertEqual(page.context['form']['pilot_name'].value(), 'Instructor Example')
         legacy = self.client.get(reverse('endorsement_new'), {'kind':'A14', 'issuing_instructor':'1'})
@@ -266,7 +268,8 @@ class InstructorRecordsTests(TestCase):
         student = self.client.get(reverse('endorsement_new')+'?kind=A36')
         self.assertNotEqual(student.context['form']['instructor_certificate'].value(), '1234567CFI')
         self.assertFalse(student.context['form']['issuing_instructor'].value())
-        self.assertContains(student, 'I Am the Issuing Instructor')
+        self.assertNotContains(student, 'I Am the Issuing Instructor')
+        self.assertTrue(student.context['form'].instructor_details_pending)
 
     def test_endorsement_certificate_validation_respects_instructor_role(self):
         form, _ = self.cfi_form('A36', instructor_certificate='1234567 cfi')

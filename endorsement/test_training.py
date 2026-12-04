@@ -29,7 +29,8 @@ class TrainingTests(TestCase):
 
     def test_training_navigation_requires_training_link_and_has_no_certificate_selector(self):
         self.client.force_login(self.user)
-        self.assertContains(self.client.get(reverse('training')),reverse('endorsement_new')+'?kind=')
+        self.assertContains(self.client.get(reverse('training')), reverse('endorsement_catalog'))
+        self.assertContains(self.client.get(reverse('endorsement_catalog')), reverse('endorsement_new')+'?kind=')
         self.assertContains(self.client.get(reverse('endorsement_new')), 'Pre-Solo Aeronautical Knowledge')
         page=self.client.get(reverse('endorsement_create',args=[self.flight.pk]))
         self.assertNotContains(page,'Choose Certificate')

@@ -73,6 +73,15 @@ class CatalogSaveTests(TestCase):
         instructor=Client()
         review=instructor.get(path)
         self.assertEqual(review.status_code,200)
+        if review.context.get('needs_instructor_details'):
+            # Requested endorsements collect credentials from the recipient,
+            # then freeze the completed wording for a separate signature review.
+            credentials={field.name:data.get(field.name,'') for field in review.context['instructor_detail_fields']}
+            completed=instructor.post(path,credentials)
+            self.assertEqual(completed.status_code,302,completed.context)
+            review=instructor.get(path)
+            self.assertEqual(review.status_code,200)
+            self.assertFalse(review.context.get('needs_instructor_details'))
         self.assertEqual(review.context['body'],expected)
         signature={'strokes':json.dumps([[[.1,.2],[.3,.4],[.7,.2]]]),'stroke_aspect_ratio':'3',
                    'signed_at':timezone.now().isoformat(),'consent':'on'}
