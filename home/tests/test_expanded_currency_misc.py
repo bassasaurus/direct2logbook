@@ -142,6 +142,7 @@ class CategoryEntrySummaryTests(TestCase):
                     'instrument':'0.2' if instrument else '',
                     'approach_set-TOTAL_FORMS':'1' if instrument else '0', 'approach_set-INITIAL_FORMS':'0',
                     'approach_set-0-approach_type':'ILS', 'approach_set-0-number':'6',
+                    'approach_set-0-runway':'01', 'approach_set-0-airport':'IAH',
                     'holding_set-TOTAL_FORMS':'1' if instrument else '0', 'holding_set-INITIAL_FORMS':'0',
                     'holding_set-0-hold':'on' if instrument else '',
                 })

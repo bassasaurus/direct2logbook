@@ -84,6 +84,7 @@ class ReferenceLogbookTests(TestCase):
             'night':'.5','simulated_instrument':'.1','landings_night':2,'night_full_stop_count':2,'remarks':'TEST WEB',
             'approach_set-TOTAL_FORMS':1,'approach_set-INITIAL_FORMS':0,
             'approach_set-0-approach_type':'LPV','approach_set-0-number':2,
+            'approach_set-0-runway':'01','approach_set-0-airport':'MCO',
             'holding_set-TOTAL_FORMS':1,'holding_set-INITIAL_FORMS':0,'holding_set-0-hold':True}
 
     def assert_outputs(self,expected):

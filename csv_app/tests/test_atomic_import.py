@@ -251,7 +251,7 @@ class CSVRequiredValueTests(SimpleTestCase):
                 parse_csv(content([row(**{field: ''})]))
 
     def test_optional_numeric_blanks_are_still_allowed(self):
-        rows, _ = parse_csv(content([row(**{'8': '', '9': '', '11': '', '12': '', '13': ''})]))
+        rows, _ = parse_csv(content([row(**{'8': '', '9': '', '10': '', '11': '', '12': '', '13': ''})]))
         self.assertEqual(rows[0]['duration'], Decimal('1.5'))
         self.assertEqual(rows[0]['night'], Decimal('0.0'))
 

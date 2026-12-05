@@ -138,7 +138,7 @@ class MobileSyncTests(APITestCase):
         _, first = self.create()
         operation = {'operation_id': str(uuid.uuid4()), 'action': 'update',
                      'flight_id': first['flight']['id'], 'base_revision': first['flight']['revision'],
-                     'data': {**self.data, 'remarks': 'mobile edit', 'approaches': [{'approach_type': 'ILS', 'number': 1}]}}
+                     'data': {**self.data, 'remarks': 'mobile edit', 'instrument': '0.2', 'approaches': [{'approach_type': 'ILS', 'number': 1}]}}
         updated = self.send(**operation)
         self.assertEqual(updated.status_code, 200, updated.data)
         self.assertEqual(self.send(**operation).data, updated.data)
