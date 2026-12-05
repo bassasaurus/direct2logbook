@@ -40,14 +40,15 @@ def endorsement_pdf_filename(endorsement):
     state = status(endorsement)
     event = getattr(endorsement, 'invalidation', None)
     label = 'Previous Version' if state == 'previous' else 'VOID' if state == 'rescinded' else 'Invalidated' if event else 'EXPIRED' if state == 'expired' else 'Signed'
-    return record_title(endorsement.signed_data['document'], label) + '.pdf'
+    return record_title(endorsement.signed_data['document'], label, flight_number=endorsement.flight_number) + '.pdf'
 
 
 def endorsement_pdf(endorsement):
     payload = endorsement.signed_data
     data = payload['document']
     from .catalog import short_label, presentation, signer_date_applies
-    title = short_label(data['kind'])
+    from .record_names import training_record_title
+    title = training_record_title(endorsement.flight_number) if endorsement.kind == 'LES' else short_label(data['kind'])
     output = BytesIO()
     styles = getSampleStyleSheet()
     for name in ('BodyText','Normal'):
@@ -88,14 +89,17 @@ def endorsement_pdf(endorsement):
         paragraph(f'Marked invalid {display_date(invalidation.created_at.date())}. Original signed wording retained.', 'Normal')
     replacement = Endorsement.objects.filter(supersedes_id=endorsement.pk).values_list('pk', flat=True).first() if endorsement.pk else None
     if replacement:
-        paragraph('Replaced by Ground Training.' if endorsement.kind == 'GND' else f'Replaced by Lesson {endorsement.replacement.lesson_number}.' if endorsement.kind == 'LES' else f'REPLACED by Endorsement {replacement}. Original signed wording retained.', 'Heading2')
+        paragraph('Replaced by Ground Training.' if endorsement.kind == 'GND' else f'Replaced by {endorsement.replacement.display_title}.' if endorsement.kind == 'LES' else f'REPLACED by Endorsement {replacement}. Original signed wording retained.', 'Heading2')
     if getattr(endorsement, 'supersedes_id', None):
-        paragraph('Replaces Ground Training.' if endorsement.kind == 'GND' else f'Replaces Lesson {endorsement.supersedes.lesson_number}.' if endorsement.kind == 'LES' else f'Correction of Endorsement {endorsement.supersedes_id}. Original retained.', 'Normal')
+        paragraph('Replaces Ground Training.' if endorsement.kind == 'GND' else f'Replaces {endorsement.supersedes.display_title}.' if endorsement.kind == 'LES' else f'Correction of Endorsement {endorsement.supersedes_id}. Original retained.', 'Normal')
     if data['kind'] in ('LES', 'GND'):
         story.append(Spacer(1, 4))
         story.append(HRFlowable(width='100%', color=colors.HexColor('#cbd5e1')))
         story.append(Spacer(1, 6))
         # Layout only: keep the immutable signed wording and its digest intact.
+        from .training_snapshot import signed_flight_details
+        for line in signed_flight_details(payload):
+            paragraph(line, 'Normal')
         introduction, separator, details = payload['body'].partition(' Lesson details:')
         paragraph(introduction)
         if separator:
@@ -128,9 +132,7 @@ def endorsement_pdf(endorsement):
     paragraph('Signed electronically ' + display_date(signed.date()) + signed.strftime(' %H:%M UTC'), 'Normal')
     story.append(Spacer(1, 8))
     story.append(HRFlowable(width='100%', color=colors.HexColor('#cbd5e1')))
-    if endorsement.lesson_number:
-        paragraph(f'Lesson {endorsement.lesson_number}', 'Normal')
-    if endorsement.flight_index is not None:
+    if endorsement.flight_index is not None and endorsement.kind != 'LES':
         paragraph(f"Index {endorsement.flight_number or payload.get('flight_reference') or endorsement.flight_index} (correlation only)", 'Normal')
     paragraph('SHA-256: ' + endorsement.fingerprint, 'Code')
     for index in data.get('supporting_records', {}):

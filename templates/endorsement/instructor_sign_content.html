@@ -29,7 +29,7 @@
 {% if document.details.signer_organization %}<p>{{ document.details.signer_organization }}</p>{% endif %}
 {% if document.details.signer_position %}<p>{{ document.details.signer_position }}{% if document.details.designation_expiration %}<br>Designation Expiration {{ document.details.designation_expiration|display_date }}{% endif %}</p>{% endif %}
 {% if flight %}<section class="card mb-3"><div class="card-body"><h5>Linked Training Record</h5>
-<p class="mb-1">Flight {{ flight.pk }} · {{ flight.date|display_date }} · {{ flight.aircraft_type }} · {{ flight.registration }}</p>
+<p class="mb-1">Flight {{ flight.logbook_number }} · {{ flight.date|display_date }} · {{ flight.aircraft_type }} · {{ flight.registration }}</p>
 <p class="mb-1">{{ flight.route }} · {{ flight.duration }} hours</p><p class="mb-0">{{ flight.remarks }}</p>
 </div></section>{% endif %}
 {% for index,record in document.supporting_records.items %}<section class="card mb-3"><div class="card-body"><h5>Supporting Training Record · {{ index }}</h5><p>{{ record.date|display_date }} · {{ record.aircraft }} · {{ record.route }} · {{ record.duration }} hours</p><p>{{ record.remarks }}</p></div></section>{% endfor %}

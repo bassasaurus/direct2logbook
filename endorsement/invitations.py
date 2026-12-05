@@ -137,9 +137,13 @@ def flight_snapshot(flight):
         'simulator', 'device_type', 'device_id', 'training_program', 'night', 'instrument',
         'simulated_instrument', 'pilot_in_command', 'second_in_command', 'dual', 'instructor',
         'solo', 'cross_country', 'hold', 'intercepting_tracking', 'landings_day', 'landings_night', 'night_full_stop_count')
-    return {**{name: str(getattr(flight, name)) for name in fields},
+    snapshot = {**{name: str(getattr(flight, name)) for name in fields},
         'aircraft': str(flight.aircraft_type), 'registration': str(flight.registration),
         'approaches': [list(row) for row in flight.approach_set.order_by('pk').values_list('approach_type', 'number')]}
+    details = list(flight.approach_set.order_by('pk').values('approach_type', 'number', 'airport', 'runway'))
+    if any(row['airport'] or row['runway'] for row in details):
+        snapshot['approach_identification'] = details
+    return snapshot
 
 
 def email_invitation(data, token, build_url, *, resent=False, flight=None):
@@ -154,7 +158,8 @@ def email_invitation(data, token, build_url, *, resent=False, flight=None):
     introduction = f"{data['pilot_name']} has requested your signature for {display_label(data['kind'])}."
     if data['kind'] in ('LES', 'GND'):
         from logbook.date_formats import display_date
-        lesson = 'ground training' if data['kind'] == 'GND' else f'lesson {flight.logbook_number}' if flight else 'lesson'
+        from .record_names import training_record_title
+        lesson = 'ground training' if data['kind'] == 'GND' else training_record_title(flight.logbook_number if flight else None)
         introduction = f"{data['pilot_name']} has requested your signature for {lesson} on {display_date(data['completed_date'])}."
     html=action_email([introduction,
         'Review the details before signing. If anything needs correcting, request changes from the pilot.',
@@ -171,7 +176,7 @@ def email_invitation(data, token, build_url, *, resent=False, flight=None):
             'Review the details before signing. If anything needs correcting, request changes from the pilot.\n\n'
             'These private links expire in 24 hours. No account is required. Do not forward them.\n\n'
             f'Sign Now: {url}\nRequest Changes: {correction_url}')
-    sent = send_mail(record_title(data, 'Awaiting Signature (Resent)' if resent else 'Awaiting Signature'),
+    sent = send_mail(record_title(data, 'Awaiting Signature (Resent)' if resent else 'Awaiting Signature', flight_number=flight.logbook_number if flight else None),
         plain, settings.DEFAULT_FROM_EMAIL, [data['instructor_email']], fail_silently=False,html_message=html)
     if sent != 1:
         raise ValidationError('Invitation could not be emailed. Please try again.')

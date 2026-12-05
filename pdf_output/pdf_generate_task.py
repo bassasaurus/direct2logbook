@@ -198,7 +198,10 @@ def _derive_storage_key_from_signature(sig):
 
 # --- main task -------------------------------------------------------------
 
-def _build_pdf(user):
+def _build_pdf(user, *, sample=False, include_training=False, sections=None):
+    from .sections import DEFAULT_SECTIONS, validate_sections
+    chosen_sections = set(validate_sections(sections)) if sections is not None else set(DEFAULT_SECTIONS)
+    include_training = include_training or sections is not None
     user_pk = user.pk
 
     logger.info("pdf_generate: START user=%s env=%s fp=%s",
@@ -230,6 +233,9 @@ def _build_pdf(user):
     # cover page starts here
     def title_page(canvas, doc_):
         canvas.saveState()
+        if sample:
+            canvas.setFont('Helvetica-Bold', 7)
+            canvas.drawString(24, doc_.pagesize[1] - 16, 'SAMPLE - AT MOST 50 FLIGHTS - TESTING ONLY')
 
         # Draw header wings image if available from static
         # wings = _static_image_reader('pdf_output/wings.png')
@@ -248,6 +254,9 @@ def _build_pdf(user):
 
     def add_later_page_number(canvas, doc_):
         canvas.saveState()
+        if sample:
+            canvas.setFont('Helvetica-Bold', 7)
+            canvas.drawString(24, doc_.pagesize[1] - 16, 'SAMPLE - AT MOST 50 FLIGHTS - TESTING ONLY')
 
         canvas.setFont('Helvetica-Oblique', 7)
         canvas.drawRightString(
@@ -310,6 +319,8 @@ def _build_pdf(user):
     text = f"<para size=15 align=center>Data current as of {display_date(datetime.date.today())}</para>"
     story.append(Paragraph(text, style=styles["Normal"]))
     story.append(PageBreak())
+
+    cover_end = len(story)
 
     # summary page starts here
     spacer = Spacer(1, 0.25 * inch)
@@ -468,33 +479,63 @@ def _build_pdf(user):
     story.append(PageWidthTable(stat_table))
     story.append(spacer)
 
+    if include_training:
+        if 'totals' not in chosen_sections:
+            del story[cover_end:]
+        if 'cover' not in chosen_sections:
+            del story[:cover_end]
+
     # logbook section (page-level subtotals)
     # ---------------------------------------------------------------------
     # Start the logbook on a new page so we can accurately size per-page chunks.
-    story.append(PageBreak())
+    if story and not isinstance(story[-1], PageBreak):
+        story.append(PageBreak())
 
     logbook_header = [
         'Date', 'Type', 'Reg', 'Route', 'Block', 'PIC', 'SIC', 'XC', 'Night',
         'IFR', 'Appr', 'Hold', 'D Ldg', 'N Ldg', 'Hood', 'CFI', 'Dual', 'Solo', 'Sim'
     ]
 
-    if settings.DEBUG:
+    if sample:
+        flight_objects = Flight.objects.filter(user=user).order_by('date', 'pk')[:50]
+    elif settings.DEBUG:
         flight_objects = Flight.objects.filter(
-            user=user).order_by('-date')[:100]
+            user=user).order_by('-date')[:50]
     else:
         flight_objects = Flight.objects.filter(user=user).order_by('date')
+
+    if include_training:
+        if not chosen_sections.intersection(('flights', 'simulators')):
+            flight_objects = flight_objects.none()
+        flight_objects = list(flight_objects.select_related('aircraft_type', 'registration').prefetch_related('approach_set', 'holding_set'))
+        from .training_rows import signed_lessons, partition_sessions
+        lesson_records = signed_lessons(user, flight_objects) if 'lessons' in chosen_sections else {}
+        flight_objects, simulator_sessions = partition_sessions(flight_objects)
+        if 'flights' not in chosen_sections:
+            flight_objects = []
+        if not flight_objects and story and isinstance(story[-1], PageBreak):
+            story.pop()
+        logbook_header = logbook_header[:-1]
+        lesson_rows = {index: lesson_records[flight.pk] for index, flight in enumerate(flight_objects) if flight.pk in lesson_records}
+    else:
+        lesson_rows = {}
 
     approach_style = styles['Normal'].clone('LogbookApproaches')
     approach_style.fontSize = 10
     approach_style.leading = 12
+    if include_training:
+        approach_style.fontSize = 8.5
+        approach_style.leading = 10
 
     # Build raw rows with Decimals for numeric fields.
     logbook_rows = []
     for f in flight_objects:
         date_str = display_date(f.date)
         if getattr(f, 'logbook_number', None) is not None:
-            date_str = Paragraph(f'<font size="8" color="#64748b">{f.logbook_number}</font><br/>{escape(date_str)}', approach_style)
-        approach_lines = [escape(f'{approach.approach_type or "Unspecified"} × {approach.number}')
+            index_label = str(f.logbook_number)
+            date_str = Paragraph(f'<font size="8" color="#64748b">{index_label}</font><br/>{escape(date_str)}', approach_style)
+        from flights.approach_locations import approach_label
+        approach_lines = [escape(f'{approach_label(approach)} × {approach.number}')
                           for approach in f.approach_set.all()]
         appr = Paragraph('<br/>'.join(approach_lines), approach_style) if approach_lines else ''
         hold = 'Yes' if getattr(f, 'hold', False) or any(h.hold for h in f.holding_set.all()) else '-'
@@ -537,7 +578,7 @@ def _build_pdf(user):
                 "0.0"),  # Solo time = duration if logged as Solo
             dec_or_zero(f.duration) if f.simulator else Decimal("0.0"),
         ]
-        logbook_rows.append(row)
+        logbook_rows.append(row[:-1] if include_training else row)
 
     # Now, build display rows for logbook (convert Decimals to pretty strings)
     from decimal import ROUND_HALF_UP
@@ -567,14 +608,22 @@ def _build_pdf(user):
             return val
 
     logbook_display_rows = []
-    for row in logbook_rows:
+    for row_index, row in enumerate(logbook_rows):
         disp_row = [display_cell(row[i], i) for i in range(len(row))]
+        if include_training:
+            from .training_rows import aircraft_type_cell, flight_route_cell
+            disp_row[1] = aircraft_type_cell(flight_objects[row_index].aircraft_type, approach_style)
+            disp_row[3] = flight_route_cell(flight_objects[row_index], approach_style)
+            for column in (2,):
+                disp_row[column] = Paragraph(escape(disp_row[column]), approach_style)
         logbook_display_rows.append(disp_row)
     # Map each display row to its corresponding raw row index (since 1:1)
     display_row_map = list(range(len(logbook_rows)))
 
     # Fix the approach column so additional entries grow the row, not the page width.
-    numeric_cols = [4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18]
+    numeric_cols = [4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17]
+    if not include_training:
+        numeric_cols.append(18)
     all_data = [logbook_header] + logbook_display_rows
     total_width_row = [''] * len(logbook_header)
     for col in numeric_cols:
@@ -612,6 +661,27 @@ def _build_pdf(user):
         # Keep natural widths: PageWidthTable scales text, padding and columns
         # together. Shrinking columns alone makes dates overlap aircraft types.
 
+    if include_training:
+        # Reserve real print space rather than scaling a very wide table's text
+        # down to fit. Long routes and approach lists grow vertically.
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+        col_widths = [70, 45, 50, 169, 28, 24, 24, 24, 28, 24, 74, 24, 26, 26, 26, 24, 24, 24]
+        for column in numeric_cols:
+            col_widths[column] = max(col_widths[column], stringWidth(total_width_row[column], 'Helvetica', 8.5) + 4)
+        proto_style = TableStyle([
+            ('FONT', (0, 0), (-1, -1), 'Helvetica', 8.5),
+            ('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 7.5),
+            ('LINEBELOW', (0, 0), (-1, 0), .8, colors.black),
+            ('LINEBELOW', (0, 1), (-1, -1), .25, colors.lightgrey),
+            ('ALIGN', (4, 0), (-1, -1), 'RIGHT'),
+            ('ALIGN', (10, 0), (10, -1), 'LEFT'),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 2),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+            ('TOPPADDING', (0, 0), (-1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ])
+
     header_para = Paragraph(
         "<para size=15 align=left><u><b>Logbook</b></u></para>", style=styles["Normal"])
     _, header_h = header_para.wrap(doc.width, doc.height)
@@ -620,10 +690,17 @@ def _build_pdf(user):
     # SimpleDocTemplate's default frame has six-point insets on every side.
     frame_width, frame_height = doc.width - 12, doc.height - 12
     scale = min(1.0, frame_width / sum(col_widths))
-    measured_table = Table(all_data, colWidths=col_widths)
-    measured_table.setStyle(proto_style)
+    if include_training:
+        from .training_rows import display_table
+        measured_table, row_groups = display_table(logbook_header, logbook_display_rows, lesson_rows,
+            range(len(logbook_rows)), col_widths, proto_style, scale)
+    else:
+        measured_table = Table(all_data, colWidths=col_widths)
+        measured_table.setStyle(proto_style)
     measured_table.wrapOn(None, frame_width, frame_height)
-    header_height, *row_heights = measured_table._rowHeights
+    header_height = measured_table._rowHeights[0]
+    row_heights = ([sum(measured_table._rowHeights[start:end]) for start, end in row_groups]
+                   if include_training else measured_table._rowHeights[1:])
 
     # Reserve the actual footer height, including the amount-forwarded row on
     # subsequent pages. Keep each flight and its totals on the same page.
@@ -651,13 +728,17 @@ def _build_pdf(user):
             used_height += row_heights[page_end] * scale
             page_end += 1
         if page_end == page_start:
-            raise ValueError('A flight has too many approach entries to fit on one PDF page.')
+            raise ValueError('A flight and its approach or lesson details are too tall to fit on one PDF page.')
         rows_this_page = list(range(page_start, page_end))
         table_data = [logbook_header] + [logbook_display_rows[idx]
                                          for idx in rows_this_page]
-        page_table = Table(table_data, colWidths=col_widths,
-                           repeatRows=1, hAlign='LEFT')
-        page_table.setStyle(proto_style)
+        if include_training:
+            page_table, _ = display_table(logbook_header, logbook_display_rows, lesson_rows,
+                rows_this_page, col_widths, proto_style, scale)
+        else:
+            page_table = Table(table_data, colWidths=col_widths,
+                               repeatRows=1, hAlign='LEFT')
+            page_table.setStyle(proto_style)
         page_chunks.append(page_table)
         page_row_indices.append([display_row_map[idx]
                                 for idx in rows_this_page])
@@ -751,8 +832,35 @@ def _build_pdf(user):
         if not is_last:
             story.append(PageBreak())
 
+    if include_training:
+        from reportlab.platypus import KeepTogether, HRFlowable
+        from .training_rows import standalone_endorsements, signed_record_content, simulator_addendum
+        if simulator_sessions and 'simulators' in chosen_sections:
+            if story:
+                story.append(PageBreak())
+            story.append(Paragraph('Simulator Sessions - Addendum', styles['Heading2']))
+            story.append(simulator_addendum(simulator_sessions, doc.width - 12, lessons=lesson_records))
+        from .training_rows import ground_training_records, ground_training_addendum
+        ground_records = list(ground_training_records(user)) if 'ground' in chosen_sections else []
+        if ground_records:
+            if story:
+                story.append(PageBreak())
+            story.append(Paragraph('Ground Training - Addendum', styles['Heading2']))
+            story.extend(ground_training_addendum(ground_records, doc.width - 12))
+        records = list(standalone_endorsements(user)) if 'endorsements' in chosen_sections else []
+        if records:
+            if story:
+                story.append(PageBreak())
+            story.append(Paragraph('Signed Endorsements - Addendum', styles['Heading2']))
+            for record in records:
+                story.append(KeepTogether(signed_record_content(record, doc.width - 12)))
+                story.append(HRFlowable(width='100%', thickness=.5, color=colors.lightgrey, spaceBefore=8, spaceAfter=8))
+
+    if not story:
+        story.append(Paragraph('No Records for the Selected Portions', styles['Heading2']))
+
     # build pdf
-    doc.multiBuild(story, onFirstPage=title_page,
+    doc.multiBuild(story, onFirstPage=title_page if 'cover' in chosen_sections else add_later_page_number,
                    onLaterPages=add_later_page_number)
 
     pdf_bytes = buffer.getvalue()
@@ -801,7 +909,7 @@ def pdf_generate(self, user_pk, request_id=None):
     rendering_complete = False
     try:
         user = User.objects.get(pk=user_pk)
-        pdf_bytes = _build_pdf(user)
+        pdf_bytes = _build_pdf(user, sections=job.sections) if job.sections is not None else _build_pdf(user)
         rendering_complete = True
         email = EmailMessage(
             f'Logbook for {user.first_name} {user.last_name}',

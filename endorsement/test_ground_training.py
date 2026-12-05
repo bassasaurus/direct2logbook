@@ -207,3 +207,25 @@ class GroundTrainingTests(SigningFixtures):
                 self.assertEqual(len(response.context[key]),1)
                 self.assertEqual(response.context[key][0].issuing_instructor,issuing)
         self.assertFalse(Endorsement.objects.exists())
+
+    def test_pdf_addendum_uses_received_current_signed_ground_records(self):
+        from io import BytesIO
+        from reportlab.platypus import SimpleDocTemplate
+        from reportlab.lib.pagesizes import landscape, letter
+        from pdf_output.training_rows import ground_training_records, ground_training_addendum
+        from .custody import invalidate_signed_record
+        item, _, _, _ = self.ground_sign()
+        original = (item.encrypted_data, item.fingerprint)
+        records = list(ground_training_records(self.user))
+        self.assertEqual([row.pk for row in records], [item.pk])
+        self.assertFalse(ground_training_records(self.other).exists())
+        content = ground_training_addendum(records, 730)
+        block = content[-1]._content
+        self.assertEqual(block[-1].getPlainText(), 'Ground Training Total: 1.5 hr')
+        output = BytesIO()
+        SimpleDocTemplate(output, pagesize=landscape(letter)).build(content)
+        self.assertTrue(output.getvalue().startswith(b'%PDF-'))
+        item.refresh_from_db()
+        self.assertEqual((item.encrypted_data, item.fingerprint), original)
+        invalidate_signed_record(self.user, item, 'Test previous version')
+        self.assertFalse(ground_training_records(self.user).exists())

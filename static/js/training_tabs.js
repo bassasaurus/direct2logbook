@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
   tabs.addEventListener('shown.bs.tab', event => {
     const target = event.target.getAttribute('data-bs-target') || '';
     const name = target.replace(/^#training-/, '');
-    if (!['catalog', 'endorsements', 'lessons', 'ground', 'certificates', 'cfi'].includes(name)) return;
+    if (!['catalog', 'endorsements', 'lessons', 'ground', 'simulators', 'certificates', 'cfi'].includes(name)) return;
     const url = new URL(window.location.href);
     url.searchParams.set('tab', name);
     window.history.replaceState(null, '', url);

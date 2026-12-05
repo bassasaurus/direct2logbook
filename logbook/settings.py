@@ -53,6 +53,10 @@ SECRET_KEY = config('SECRET_KEY')
 SIGNATURE_ENCRYPTION_KEYS = config('SIGNATURE_ENCRYPTION_KEYS', default='', cast=Csv())
 SIGNATURE_ENCRYPTION_KEY_FILE = config('SIGNATURE_ENCRYPTION_KEY_FILE', default='')
 
+# Activate only after mobile push credentials and signed builds are ready.
+TRAINING_PUSH_ENABLED = config('TRAINING_PUSH_ENABLED', default=False, cast=bool)
+EXPO_PUSH_ACCESS_TOKEN = config('EXPO_PUSH_ACCESS_TOKEN', default='')
+
 SITE_ID = 8
 
 # SECURITY WARNING: don't run with debug turned on in production!

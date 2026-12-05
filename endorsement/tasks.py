@@ -52,7 +52,7 @@ def deliver_endorsement(self, pk):
                 from .solo_rescission import SOLO_AUTHORIZATIONS, rescission_path
                 if recipient=='instructor' and endorsement.kind in SOLO_AUTHORIZATIONS:
                     review_note += '\n\nManage or withdraw this solo authorization: ' + public_url(rescission_path(endorsement)) + '\nThe Rescind link remains available throughout this solo authorization. Withdrawal requires a fresh confirmation email to your original instructor address.'
-                message = EmailMessage(subject=endorsement_pdf_filename(endorsement)[:-4],
+                message = EmailMessage(subject=endorsement_pdf_filename(endorsement)[:-4] + (f' - Flight {endorsement.flight_index}' if endorsement.kind == 'GND' else ''),
                     body='Your signed printable PDF is attached. ' + RESPONSIBILITY + review_note,
                     to=[payload['document'][recipient + '_email']],
                     headers={'Message-ID': f'<endorsement-{endorsement.pk}-{recipient}@direct2logbook.com>'})
@@ -94,6 +94,8 @@ def recover_training_requests_task():
 
 @shared_task(name='signature.tasks.retry_pending_endorsements')
 def retry_pending_endorsements():
+    from api.push_notifications import recover_pushes
+    recover_pushes()
     cutoff = timezone.now() - timedelta(minutes=10)
     ids = EndorsementDelivery.objects.filter(sent_at__isnull=True).filter(~Q(endorsement__kind__in=('LES','GND')) | Q(requested_copy=True)).filter(
         Q(last_attempt__isnull=True) |
@@ -130,9 +132,9 @@ def deliver_lesson_invalidation_warnings():
                 endorsement = event.endorsement
                 document = endorsement.signed_data['document']
                 record = 'Lesson Details' if endorsement.kind in ('LES', 'GND') else 'Endorsement'
-                reference = f'Flight {endorsement.flight_index}' if endorsement.kind in ('LES', 'GND') else f'{endorsement.get_kind_display()} {endorsement.pk}'
+                reference = endorsement.display_title if endorsement.kind == 'LES' else f'Flight {endorsement.flight_index}' if endorsement.kind == 'GND' else f'{endorsement.get_kind_display()} {endorsement.pk}'
                 message = EmailMessage(
-                    subject=endorsement_pdf_filename(endorsement)[:-4] + (f' - Flight {endorsement.flight_index}' if endorsement.kind in ('LES', 'GND') else ''),
+                    subject=endorsement_pdf_filename(endorsement)[:-4] + (f' - Flight {endorsement.flight_index}' if endorsement.kind == 'GND' else ''),
                     body=(f'Your signed {record} ({reference}) has been invalidated. '
                           f'Reason: {event.reason}\n\n'
                           'The original signed record is retained. Any corrected replacement requires '
@@ -302,18 +304,21 @@ def deliver_training_notice(self,pk):
             if row.event=='initiated':
                 source=row.invitation
                 document=decrypt_payload(source.encrypted_data,source.user_id)['invitation']
+                from .record_names import training_record_title
+                record_label=training_record_title(source.flight.logbook_number if source.flight_id else None) if document['kind']=='LES' else display_label(document['kind'])
                 status='Awaiting Signature'
-                paragraphs=[f"{document['instructor_name']} has prepared {display_label(document['kind'])} for {document['pilot_name']}.",
+                paragraphs=[f"{document['instructor_name']} has prepared {record_label} for {document['pilot_name']}.",
                             'Your instructor has not signed this record yet. We will notify you when it is signed.']
                 tab='ground' if document['kind']=='GND' else 'lessons' if document['kind']=='LES' else 'endorsements'
                 actions=[('View Training Record',public_url(reverse('training')+'?tab='+tab))] if source.student_user_id else []
                 if not source.student_user_id: paragraphs.append('You do not need an account. Your signed copy will be emailed to you.')
             else:
                 source=row.endorsement;document=source.signed_data['document'];status='Signed'
-                paragraphs=[f"{document['instructor_name']} has signed {display_label(document['kind'])} for {document['pilot_name']}.",
+                record_label=source.display_title
+                paragraphs=[f"{document['instructor_name']} has signed {record_label} for {document['pilot_name']}.",
                             'The signed record is available in your Training records.']
                 actions=[('View Signed Record',public_url(reverse('endorsement_detail',args=[source.pk])))]
-            subject=f"{display_label(document['kind'])} - {document['pilot_name']} - {status}"
+            subject=f"{record_label} - {document['pilot_name']} - {status}"
             message=EmailMessage(subject=subject,body='\n\n'.join(paragraphs+[label+': '+url for label,url in actions]),
                 to=[document['pilot_email']],headers={'Message-ID':f'<training-notice-{row.pk}@direct2logbook.com>'})
             message.attach_alternative(action_email(paragraphs,actions),'text/html')

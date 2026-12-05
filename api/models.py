@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class MobileSyncReceipt(models.Model):
@@ -42,3 +43,43 @@ class DeviceSession(models.Model):
 
     class Meta:
         ordering = ['-last_seen_at']
+
+
+class MobilePushDevice(models.Model):
+    """Opted-in endpoint bound to one revocable sign-in, never a client-supplied user."""
+    session = models.OneToOneField(DeviceSession, on_delete=models.CASCADE, related_name='push_device')
+    token_digest = models.CharField(max_length=64, unique=True, editable=False)
+    encrypted_data = models.TextField(editable=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class TrainingPushEvent(models.Model):
+    """Durable, deduplicated event; record access is rechecked when opened or delivered."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    invitation = models.ForeignKey('signature.EndorsementInvitation', null=True, blank=True, on_delete=models.CASCADE)
+    endorsement = models.ForeignKey('signature.Endorsement', null=True, blank=True, on_delete=models.CASCADE)
+    event = models.CharField(max_length=12, choices=[('requested', 'Signature Requested'), ('initiated', 'Training Prepared'), ('signed', 'Training Signed')])
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=(models.Q(invitation__isnull=False, endorsement__isnull=True, event__in=['requested', 'initiated']) |
+                models.Q(invitation__isnull=True, endorsement__isnull=False, event='signed')), name='push_event_source'),
+            models.UniqueConstraint(fields=['user', 'invitation', 'event'], name='push_invitation_recipient_unique'),
+            models.UniqueConstraint(fields=['user', 'endorsement', 'event'], name='push_signed_recipient_unique'),
+        ]
+
+
+class TrainingPushDelivery(models.Model):
+    event = models.ForeignKey(TrainingPushEvent, on_delete=models.CASCADE, related_name='deliveries')
+    session = models.ForeignKey(DeviceSession, on_delete=models.CASCADE)
+    status = models.CharField(max_length=12, default='pending', choices=[(x, x.title()) for x in ('pending', 'accepted', 'confirmed', 'skipped', 'failed')])
+    attempts = models.PositiveSmallIntegerField(default=0)
+    next_attempt = models.DateTimeField(default=timezone.now, db_index=True)
+    ticket_id = models.CharField(max_length=100, blank=True)
+    error_code = models.CharField(max_length=40, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['event', 'session'], name='push_event_session_unique')]

@@ -81,7 +81,7 @@
       <h2 class="h6 mb-2">Approaches</h2>
       <ul class="list-unstyled mb-0">
       {% for approach in flight.approach_set.all %}
-        <li class="d-flex justify-content-between gap-3 mb-1"><span class="flight-detail-wrap">{{ approach.approach_type|default:"Unspecified" }}</span><span>{{ approach.number }}</span></li>
+        <li class="d-flex justify-content-between gap-3 mb-1"><span class="flight-detail-wrap">{{ approach.approach_type|default:"Unspecified" }}{% if approach.runway %} RWY {{ approach.runway }}{% endif %}{% if approach.airport %} — {{ approach.airport }}{% endif %}</span><span>{{ approach.number }}</span></li>
       {% empty %}<li class="text-muted">None Recorded</li>{% endfor %}
       </ul>
     </div></div>
@@ -103,7 +103,7 @@
   </summary>
   <div class="card-body pt-0">
   {% for item in lesson_history %}
-    <p class="mb-1"><a href="{% url 'endorsement_detail' item.pk %}">Lesson {{ item.lesson_number }} · {{ item.completed_date|date:'M j, Y' }}</a><span class="small text-muted"> · Previous Version</span></p>
+    <p class="mb-1"><a href="{% url 'endorsement_detail' item.pk %}">{{ item.display_title }} · {{ item.completed_date|date:'M j, Y' }}</a><span class="small text-muted"> · Previous Version</span></p>
   {% endfor %}
   </div>
 </details>

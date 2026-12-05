@@ -2,7 +2,7 @@ from flights.operating_rules import OPERATING_RULE_CHOICES
 from logbook.date_fields import NamedDateInput
 from django import forms
 from logbook.date_formats import DATE_INPUT_FORMATS
-from django.forms import inlineformset_factory
+from django.forms import inlineformset_factory, BaseInlineFormSet
 from flights.models import Flight, Aircraft, TailNumber, Imported, Holding, Approach
 from django.contrib.auth.models import User
 from dal import autocomplete
@@ -239,12 +239,18 @@ class FlightForm(UserOwnedRelationsFormMixin, forms.ModelForm):
 
 
 class ApproachForm(forms.ModelForm):
+    airport = forms.ChoiceField(required=False, choices=[('', 'Airport')], label='Airport')
+    runway = forms.CharField(required=False, max_length=3, label='Runway', widget=forms.TextInput(attrs={'placeholder':'RWY', 'autocapitalize':'characters'}))
     class Meta:
         model = Approach
-        fields = ('approach_type', 'number')
+        fields = ('approach_type', 'runway', 'airport', 'number')
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, route=None, **kwargs):
         super().__init__(*args, **kwargs)
+        from flights.approach_locations import route_airports
+        if route is None and self.instance.flight_object_id:
+            route = self.instance.flight_object.route
+        self.fields['airport'].choices += [(code, code) for code in route_airports(route)]
         from flights.approach_choices import APPROACH_CHOICES, LEGACY_APPROACH_CHOICES
         choices = [('', 'Type'), *APPROACH_CHOICES]
         current = self.initial.get('approach_type')
@@ -253,15 +259,41 @@ class ApproachForm(forms.ModelForm):
         if self.instance.pk and not self.instance.approach_type:
             self.fields['approach_type'].required = False
 
+    def clean_runway(self):
+        from flights.approach_locations import normalize_runway
+        return normalize_runway(self.cleaned_data.get('runway'))
+
     def clean(self):
         cleaned = super().clean()
         if cleaned.get('approach_type') and cleaned.get('number') is None and 'number' not in self.errors:
             self.add_error('number', 'Enter approach count.')
+        if (cleaned.get('approach_type') or cleaned.get('number') or cleaned.get('airport')) and not cleaned.get('runway') and 'runway' not in self.errors:
+            self.add_error('runway', 'Required')
         return cleaned
 
 
-ApproachFormSet = inlineformset_factory(Flight, Approach, form=ApproachForm, fields=(
-    'approach_type', 'number'), max_num=4, extra=1)
+class RouteApproachFormSet(BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        from flights.approach_instrument import approach_instrument_errors
+        count = sum(form.cleaned_data.get('number') or 0 for form in self.forms
+                    if not form.cleaned_data.get('DELETE'))
+        errors = approach_instrument_errors(count,
+            self.data.get('instrument', self.instance.instrument),
+            self.data.get('simulated_instrument', self.instance.simulated_instrument))
+        if errors:
+            raise forms.ValidationError(errors['instrument'])
+
+    def get_form_kwargs(self, index):
+        kwargs = super().get_form_kwargs(index)
+        kwargs['route'] = self.data.get('route', self.instance.route) if self.is_bound else self.instance.route
+        return kwargs
+
+
+ApproachFormSet = inlineformset_factory(Flight, Approach, form=ApproachForm, formset=RouteApproachFormSet, fields=(
+    'approach_type', 'runway', 'airport', 'number'), max_num=4, extra=1)
 
 HoldingFormSet = inlineformset_factory(
     Flight, Holding, fields=('hold',), max_num=1, extra=1)

@@ -59,7 +59,7 @@ class MobileInstructorView(APIView):
                 draft=decrypt_payload(row.encrypted_data,row.user_id)['invitation']
                 changes=correction(row)
                 if draft['kind']!='LES' or (row.revoked_at and not changes): continue
-                pending.append({'id':row.pk,'kind':'LES','kind_label':'Flight Lesson','flight_id':row.flight_id,'pilot_name':draft['pilot_name'],
+                pending.append({'id':row.pk,'kind':'LES','kind_label':row.endorsement_title,'flight_id':row.flight_id,'pilot_name':draft['pilot_name'],
                     'status':'Correction Requested' if changes else 'Invitation Expired' if row.expires_at<=timezone.now() else 'Awaiting Instructor Signature',
                     'can_edit':row.user_id==request.user.pk,'can_resend':row.user_id==request.user.pk and not row.revoked_at and not row.account_signing,
                     'can_sign_here':can_sign_on_device(request.user,row) and not row.revoked_at and row.expires_at>timezone.now(),

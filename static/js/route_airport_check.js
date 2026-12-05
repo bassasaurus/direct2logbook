@@ -61,7 +61,7 @@
           label.textContent = entry.code + ' — Which airport did you mean?';
           var select = document.createElement('select');
           select.id = label.htmlFor;
-          select.className = 'form-control form-control-sm';
+          select.className = 'form-select form-select-sm';
           select.add(new Option('Choose an airport', ''));
           entry.candidates.forEach(function (airport) { select.add(new Option(airportLabel(airport), String(airport.id))); });
           select.value = String(choices.airports[entry.position] || '');

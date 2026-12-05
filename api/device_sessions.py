@@ -48,5 +48,11 @@ class DeviceLogoutView(APIView):
         if not isinstance(request.auth, DeviceSession):
             # A shared legacy token cannot be revoked for just one device.
             return Response({'code': 'device_session_required', 'detail': 'Upgrade to a device session before logout.'}, status=409)
-        DeviceSession.objects.filter(pk=request.auth.pk, user=request.user, revoked_at__isnull=True).update(revoked_at=timezone.now())
+        from django.db import transaction
+        from .models import MobilePushDevice
+        with transaction.atomic():
+            device = DeviceSession.objects.select_for_update().get(pk=request.auth.pk, user=request.user)
+            device.revoked_at = timezone.now()
+            device.save(update_fields=['revoked_at'])
+            MobilePushDevice.objects.filter(session=device).delete()
         return Response(status=204)

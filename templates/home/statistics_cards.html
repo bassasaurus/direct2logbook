@@ -34,7 +34,7 @@
   </div></section></div>
   <div class="col-12 col-xl-4"><div class="d-flex flex-column gap-3"><section class="card"><div class="card-body"><h5>Average Flight Duration</h5>
       <div class="statistics-value">{% if report.summary.average != None %}{{ report.summary.average }}<span> hr</span>{% else %}—{% endif %}</div>
-      <p class="text-muted small mb-0">Across {{ report.summary.flights }} Dated Flight{{ report.summary.flights|pluralize }} in {{ report.year }}.</p>
+      <p class="text-muted small mb-0">Averaged from {{ report.summary.flights }} Flight{{ report.summary.flights|pluralize }} in {{ report.year|unlocalize }}.</p>
       {% if report.longest %}<dl class="statistics-duration-range mt-3 mb-0">
         <div><dt>Longest</dt><dd><a href="{% url 'flight_detail' report.longest.pk %}" title="Index {{ report.longest.logbook_number }} · {{ report.longest.date|date:'M j, Y' }} · {{ report.longest.route }}">{{ report.longest.duration }} hr - {{ report.longest.route }}</a></dd></div>
         <div><dt>Shortest</dt><dd><a href="{% url 'flight_detail' report.shortest.pk %}" title="Index {{ report.shortest.logbook_number }} · {{ report.shortest.date|date:'M j, Y' }} · {{ report.shortest.route }}">{{ report.shortest.duration }} hr - {{ report.shortest.route }}</a></dd></div>
@@ -47,13 +47,19 @@
     {% if report.new_airport_list %}<div class="text-end ms-auto flex-shrink-0"><div class="small text-muted mb-1">New Airports</div>
       <ul class="list-unstyled mb-0">{% for airport in report.new_airport_list %}<li><a href="{% url 'flight_detail' airport.first_flight_pk %}" title="{{ airport.name }} · First Visit">{{ airport.code }}</a></li>{% endfor %}</ul>
     </div>{% endif %}</div></section></div></div>
-  <div class="col-12 col-xl-7"><section class="card"><div class="card-body"><h5>Top 10 Most-Visited Airports</h5>
-    {% if report.top_airports %}<div class="statistics-airports" role="list">{% for airport in report.top_airports %}
-      <div class="statistics-airport" role="listitem"><span class="statistics-rank text-muted">{{ forloop.counter }}</span>
-        <div class="statistics-airport-name"><strong>{{ airport.code }}</strong><span class="text-muted">{{ airport.name }}</span></div>
-        <strong class="statistics-visit-count">{{ airport.visits }} <span class="small text-muted fw-normal">Visit{{ airport.visits|pluralize }}</span></strong>
-      </div>{% endfor %}</div>
-    {% else %}<p class="text-muted">No Resolved Airport Visits for This Year.</p>{% endif %}
+  <div class="col-12 col-xl-7"><section class="card"><div class="card-body"><h5 data-airport-ranking-title>Top 10 Most-Visited Airports</h5>
+    <nav class="nav nav-tabs mb-3" role="tablist" aria-label="Airport Ranking Period">
+      <button class="nav-link active" id="airports-year-tab" data-bs-toggle="tab" data-bs-target="#airports-year" type="button" role="tab" aria-controls="airports-year" aria-selected="true" data-airport-ranking-title="Top 10 Most-Visited Airports">{{ report.year|unlocalize }}</button>
+      <button class="nav-link" id="airports-all-time-tab" data-bs-toggle="tab" data-bs-target="#airports-all-time" type="button" role="tab" aria-controls="airports-all-time" aria-selected="false" data-airport-ranking-title="Top 10 Most-Visited Airports of All Time">All Time</button>
+    </nav>
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="airports-year" role="tabpanel" aria-labelledby="airports-year-tab">
+        {% include 'home/statistics_airports.html' with airports=report.top_airports empty_message='No Resolved Airport Visits for This Year.' %}
+      </div>
+      <div class="tab-pane fade" id="airports-all-time" role="tabpanel" aria-labelledby="airports-all-time-tab">
+        {% include 'home/statistics_airports.html' with airports=report.all_time_top_airports empty_message='No Resolved Airport Visits Logged.' %}
+      </div>
+    </div>
     {% if report.unresolved_routes %}<p class="small text-muted mt-2 mb-0">{{ report.unresolved_routes }} flight{{ report.unresolved_routes|pluralize }} contain{{ report.unresolved_routes|pluralize:"s," }} unresolved route identifiers; only resolved airports are counted.</p>{% endif %}
   </div></section></div>
   <div class="col-12 col-xl-5"><div class="d-flex flex-column gap-3 h-100"><section class="card"><div class="card-body"><h5>Aircraft Mix</h5>

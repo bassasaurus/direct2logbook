@@ -589,27 +589,13 @@ body.app-layout {
   width: 100% !important;
 }
 
-.flight-entry-fields #id_landings_day,
-.flight-entry-fields #id_landings_night,
-.flight-entry-fields #id_duration,
-.flight-entry-fields #id_night,
-.flight-entry-fields #id_instrument,
-.flight-entry-fields #id_simulated_instrument {
+/* Keep numeric entry and validation, without native spinner arrows. */
+input[type="number"] {
   appearance: textfield;
   -moz-appearance: textfield;
 }
-.flight-entry-fields #id_landings_day::-webkit-inner-spin-button,
-.flight-entry-fields #id_landings_day::-webkit-outer-spin-button,
-.flight-entry-fields #id_landings_night::-webkit-inner-spin-button,
-.flight-entry-fields #id_landings_night::-webkit-outer-spin-button,
-.flight-entry-fields #id_duration::-webkit-inner-spin-button,
-.flight-entry-fields #id_duration::-webkit-outer-spin-button,
-.flight-entry-fields #id_night::-webkit-inner-spin-button,
-.flight-entry-fields #id_night::-webkit-outer-spin-button,
-.flight-entry-fields #id_instrument::-webkit-inner-spin-button,
-.flight-entry-fields #id_instrument::-webkit-outer-spin-button,
-.flight-entry-fields #id_simulated_instrument::-webkit-inner-spin-button,
-.flight-entry-fields #id_simulated_instrument::-webkit-outer-spin-button {
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }

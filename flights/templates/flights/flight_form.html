@@ -81,7 +81,7 @@
   <small id="duration-review" class="form-text text-muted" role="status" aria-live="polite" hidden></small>
   <small id="duration-help" class="form-text text-muted">Hours to one decimal place, for example 1.5.</small>
 </div>
-<div class="mb-3 col-12"><fieldset class="border rounded p-3 mb-0"><legend class="float-none w-auto px-1 fs-6">Role</legend><div class="d-flex flex-wrap" role="group" aria-label="Role and flight type" id="flight-role-fields" tabindex="-1">
+<div class="mb-1 col-12"><fieldset class="border rounded p-3 mb-0"><legend class="float-none w-auto px-1 fs-6">Role</legend><div class="d-flex flex-wrap" role="group" aria-label="Role and flight type" id="flight-role-fields" tabindex="-1">
 <div class="form-check">
  {{ form.pilot_in_command|attr:"id:pic"|add_class:"form-check-input" }}
  <label class="form-check-label" for="pic">PIC</label>{{ form.pilot_in_command.errors }}
@@ -109,63 +109,21 @@
 </div>
 </div></fieldset></div>
 </div></fieldset>
-<fieldset class="mb-4"><legend class="visually-hidden">Landings</legend><div class="row gx-2">
-<div class="mb-3 col-12 col-md-6">
-  <label class="form-label" for="id_landings_day">Day landings</label>
-  {{ form.landings_day.errors }}
-  {{ form.landings_day |attr:"placeholder:#" |add_class:"form-control" }}
-
-</div>
-<div class="mb-3 col-12 col-md-6">
-  <label class="form-label" for="id_landings_night">Night landings</label>
-  {{ form.landings_night.errors }}
-  <div class="d-flex flex-wrap align-items-center gap-2"><div style="flex:1 1 9rem;min-width:5rem">{{ form.landings_night|attr:"placeholder:#"|add_class:"form-control" }}</div><div style="flex:1 1 9rem;min-width:5rem">{{ form.night_full_stop_count|attr:"placeholder:Full Stops #"|attr:"aria-label:Night Full Stops"|add_class:"form-control" }}</div></div>{{ form.night_full_stop_count.errors }}
-  {% if form.instance.night_landings_full_stop and form.instance.night_full_stop_count == None %}<small>Confirm the full-stop count to include these landings in night currency.</small>{% endif %}
-
-</div>
-</div></fieldset>
-<fieldset class="mb-4"><legend class="visually-hidden">Conditions</legend><div class="row gx-2">
-<div class="mb-3 col-12 col-md-4">
-  <label class="form-label" for="id_night">Night</label>
-  {{ form.night.errors }}
-  {{ form.night |attr:"placeholder:##.#" |attr:"aria-describedby:night-time-warning" |add_class:"form-control" }}
-  <small id="night-time-warning" class="text-warning" role="status" hidden>Night Time Required</small>
-
-</div>
-<div class="mb-3 col-12 col-md-4">
-  <label class="form-label" for="id_instrument">Actual Instrument</label>
-  {{ form.instrument.errors }}
-  {{ form.instrument |attr:"placeholder:##.#" |add_class:"form-control" }}
-
-</div>
-<div class="mb-3 col-12 col-md-4">
-  <label class="form-label" for="id_simulated_instrument">Simulated Instrument</label>
-  {{ form.simulated_instrument.errors }}
-  {{ form.simulated_instrument |attr:"placeholder:##.#" |add_class:"form-control" }}
-
-</div>
-</div></fieldset>
+<fieldset class="mb-4"><legend class="visually-hidden">Landings and Conditions</legend>
+<div class="row gx-3 align-items-start">
+  <div class="col-6">
+    <div class="mb-3">
+      <label class="form-label" for="id_landings_day">Day Landings</label>
+      {{ form.landings_day.errors }}
+      {{ form.landings_day|attr:"placeholder:#"|add_class:"form-control" }}
+    </div>
 <fieldset class="mb-4"><legend class="visually-hidden">Approaches and holding</legend>
 {{ approaches.management_form }}
 {{ approaches.non_form_errors }}
 <div class="approach-holding-layout">
 <fieldset id="approach_form" class="border rounded p-3 mb-0">
 <legend id="approaches-label" class="float-none w-auto px-1 fs-6">Approaches</legend>
-<div class="table-responsive">
-<table>
-  <tbody>
-  {% for approach in approaches %}
-    <tr class="formset_row">
-      <td>{{ approach.id }}{{ approach.non_field_errors }}{{ approach.approach_type.errors }}{% if approach.instance.pk and not approach.instance.approach_type %}{{ approach.approach_type|attr:"data-historical-untyped:true"|add_class:"form-control"|attr:"aria-label:Approach type" }}{% else %}{{ approach.approach_type|add_class:"form-control"|attr:"aria-label:Approach type" }}{% endif %}</td>
-      <td>{{ approach.number.errors }}{{ approach.number|add_class:"form-control approach-number"|attr:"placeholder:#"|attr:"aria-label:Number of approaches" }}</td>
-      <td>{% if approach.instance.pk %}{{ approach.DELETE }}{% endif %}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
-</fieldset>
-<div class="approach-holding-option d-flex flex-wrap gap-3">
+<div class="d-flex flex-wrap align-items-center gap-3 mb-2">
 {{ holding.management_form }}
 {{ holding.non_form_errors }}
 {% for hold_form in holding %}
@@ -181,6 +139,63 @@
     <label class="form-check-label" for="{{ form.intercepting_tracking.id_for_label }}">Intercepting and Tracking</label>
   </div>
 </div>
+<div class="table-responsive">
+<table>
+  <tbody>
+  {% for approach in approaches %}
+    <tr class="formset_row">
+      <td class="pe-2 pb-2 align-middle" style="min-width:100px">{{ approach.id }}{{ approach.non_field_errors }}{{ approach.airport.errors }}{{ approach.airport|add_class:"form-select approach-airport"|attr:"aria-label:Approach Airport" }}</td>
+      <td class="pe-2 pb-2 align-middle"><span class="visually-hidden">{{ approach.approach_type.errors }}</span>{% if approach.instance.pk and not approach.instance.approach_type %}{{ approach.approach_type|attr:"data-historical-untyped:true"|add_class:"form-select"|attr:"aria-label:Approach type" }}{% else %}{{ approach.approach_type|add_class:"form-select"|attr:"aria-label:Approach type" }}{% endif %}</td>
+      <td class="pe-2 pb-2 align-middle" style="width:85px;min-width:75px"><span class="visually-hidden">{{ approach.runway.errors }}</span>{{ approach.runway|add_class:"form-control"|attr:"aria-label:Approach Runway" }}</td>
+      <td class="pe-2 pb-2 align-middle" style="width:70px;min-width:60px"><span class="visually-hidden">{{ approach.number.errors }}</span>{{ approach.number|add_class:"form-control approach-number"|attr:"placeholder:#"|attr:"aria-label:Number of approaches" }}</td>
+      <td>{% if approach.instance.pk %}{{ approach.DELETE }}{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<div class="row gx-2 mt-2">
+    <div class="col-12 col-sm-6">
+      <label class="form-label" for="id_instrument">Actual Instrument</label>
+      {{ form.instrument.errors }}
+      {{ form.instrument|attr:"placeholder:##.#"|add_class:"form-control" }}
+    </div>
+    <div class="col-12 col-sm-6">
+      <label class="form-label" for="id_simulated_instrument">Simulated Instrument</label>
+      {{ form.simulated_instrument.errors }}
+      {{ form.simulated_instrument|attr:"placeholder:##.#"|add_class:"form-control" }}
+    </div>
+</div>
+</fieldset>
+
+</div>
+</fieldset>
+
+
+
+  </div>
+  <div class="col-6">
+    <fieldset class="border rounded p-3 mb-0">
+      <legend class="float-none w-auto px-1 fs-6">Night</legend>
+      <div class="mb-3">
+        <label class="form-label" for="id_night">Duration</label>
+        {{ form.night.errors }}
+        {{ form.night|attr:"placeholder:##.#"|attr:"aria-describedby:night-time-warning"|add_class:"form-control" }}
+        <small id="night-time-warning" class="text-warning" role="status" hidden>Night Time Required</small>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="id_landings_night">Landings</label>
+        {{ form.landings_night.errors }}
+        {{ form.landings_night|attr:"placeholder:#"|add_class:"form-control" }}
+      </div>
+      <div class="mb-0">
+        <label class="form-label" for="id_night_full_stop_count">Full Stops</label>
+        {{ form.night_full_stop_count.errors }}
+        {{ form.night_full_stop_count|attr:"placeholder:#"|attr:"aria-label:Night Full Stops"|add_class:"form-control" }}
+        {% if form.instance.night_landings_full_stop and form.instance.night_full_stop_count == None %}<small>Confirm the full-stop count to include these landings in night currency.</small>{% endif %}
+      </div>
+    </fieldset>
+  </div>
 </div>
 </fieldset>
 <div class="mb-3">
@@ -198,13 +213,15 @@ $(function () {
 });
 </script>
 
-<script src="{% static 'js/route_airport_check.js' %}?v=airport-validation-format-1" defer></script>
+<script src="{% static 'js/route_airport_check.js' %}?v=bootstrap-select-2" defer></script>
 
 <script src="{% static 'js/simulator_validation.js' %}?v=staged-1"></script>
 
-<script src="{% static 'js/flight_form_validation.js' %}?v=local-date-3" defer></script>
+<script src="{% static 'js/flight_form_validation.js' %}?v=approach-instrument-7" defer></script>
 <script src="{% static 'js/flight_relations.js' %}" defer></script>
 {% if not form.instance.pk %}<script src="{% static 'js/flight_aircraft_defaults.js' %}" defer></script>{% endif %}
 <script src="{% static 'js/glider_launch.js' %}" defer></script>
 
 <script src="{% static 'js/operating_rule_choices.js' %}" defer></script>
+
+<script src="{% static 'js/approach_locations.js' %}?v=3" defer></script>

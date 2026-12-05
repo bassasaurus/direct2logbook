@@ -63,9 +63,15 @@ class SharedCSVFieldParsingTests(SimpleTestCase):
         self.assertEqual(parsed[0]['approaches'],2)
 
     def test_unknown_types_and_conflicting_counts_require_correction(self):
-        for text in ('ILS:1; LPV:2','made up','ILS RWY 16','ILS:0'):
+        for text in ('ILS:1; LPV:2','made up','ILS UNKNOWN','ILS:0'):
             with self.subTest(text=text), self.assertRaisesRegex(CSVValidationError,'Approach types:'):
                 parse_csv(content([typed_row(types=text)]))
+
+    def test_runway_qualified_type_preserves_runway_and_count(self):
+        parsed,_=parse_csv(content([typed_row(types='ILS RWY 16')]))
+        self.assertEqual(parsed[0]['approach_details'],[{'approach_type':'ILS','runway':'16','number':2}])
+        with self.assertRaisesRegex(CSVValidationError,'Use runway'):
+            parse_csv(content([typed_row(types='ILS RWY 99')]))
 
     def test_device_descriptions_and_atd_subtypes_are_normalized(self):
         for kind,code,level in [('Full Flight Simulator','FFS',''),('Flight Training Device','FTD',''),
@@ -170,8 +176,8 @@ class SharedCSVFieldImportTests(TestCase):
 
     def test_safelog_verified_headings_map_through_wizard(self):
         headers=['Date','Aircraft Type','Aircraft Registration','Duration of Flight','Instrument Approaches',
-                 'From','To','PIC','Holding','Approach Types']
-        raw=source(headers,[['2026-11-20','C172','N12345','01:30','3','KIAH','KCLL','01:30','Yes','ILS:2; LPV:1']])
+                 'From','To','PIC','Holding','Approach Types','Actual Instrument']
+        raw=source(headers,[['2026-11-20','C172','N12345','01:30','3','KIAH','KCLL','01:30','Yes','ILS:2; LPV:1','00:12']])
         table=read_source(raw)
         self.assertEqual(table.source_key,'safelog')
         response=self.client.post(reverse('csv_inspect'),{'file':SimpleUploadedFile('safelog.csv',raw.encode())})
@@ -182,5 +188,6 @@ class SharedCSVFieldImportTests(TestCase):
         confirm_csv_import(self.request,batch.pk)
         flight=Flight.objects.get(user=self.user)
         self.assertEqual(flight.duration,Decimal('1.5'))
+        self.assertEqual(flight.instrument,Decimal('0.2'))
         self.assertTrue(flight.hold)
         self.assertEqual(set(flight.approach_set.values_list('approach_type','number')),{('ILS',2),('LPV',1)})

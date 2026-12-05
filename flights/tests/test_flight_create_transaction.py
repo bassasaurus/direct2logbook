@@ -29,10 +29,10 @@ class FlightCreateTransactionTests(TransactionTestCase):
         return {
             'date': '11/30/2026', 'aircraft_type': self.aircraft.pk,
             'registration': self.tail.pk, 'operating_rule': '91',
-            'route': 'IAH-MEM', 'duration': '1.5', 'pilot_in_command': True,
+            'route': 'IAH-MEM', 'duration': '1.5', 'pilot_in_command': True, 'instrument': '0.1',
             'approach_set-TOTAL_FORMS': '2', 'approach_set-INITIAL_FORMS': '0',
-            'approach_set-0-approach_type': 'ILS', 'approach_set-0-number': '1',
-            'approach_set-1-approach_type': 'LPV', 'approach_set-1-number': '2',
+            'approach_set-0-runway': '18R', 'approach_set-0-approach_type': 'ILS', 'approach_set-0-number': '1',
+            'approach_set-1-runway': '18L', 'approach_set-1-approach_type': 'LPV', 'approach_set-1-number': '2',
             'holding_set-TOTAL_FORMS': '1', 'holding_set-INITIAL_FORMS': '0',
             'holding_set-0-hold': True,
         }

@@ -1,4 +1,5 @@
 from .mobile_training_updates import TrainingUpdatesView
+from .push_notifications import MobilePushDeviceView, TrainingPushOpenView
 from .mobile_certificate_progress import MobileCertificateProgressView
 from .mobile_ground_training import MobileGroundTrainingView, MobileGroundTrainingRecordView
 from api.device_sessions import DeviceSessionUpgradeView, DeviceLogoutView
@@ -32,6 +33,8 @@ from api.mobile_sync import MobileSessionView, MobileFlightSyncView
 from .mobile_endorsements import MobileEndorsementInvitationResendView, MobileEndorsementCatalogView, MobileEndorsementInvitationView, MobileTrainingEndorsementsView, MobileEndorsementsView, MobileEndorsementPDFView, MobileEndorsementRetryView
 
 urlpatterns = [
+    path('mobile/push-device/', MobilePushDeviceView.as_view(), name='mobile_push_device'),
+    path('mobile/push-events/<uuid:pk>/', TrainingPushOpenView.as_view(), name='mobile_push_open'),
     path('mobile/training-updates/',TrainingUpdatesView.as_view(),name='mobile_training_updates'),
     path('mobile/certificate-progress/', MobileCertificateProgressView.as_view()),
     path('mobile/ground-training/', MobileGroundTrainingView.as_view()),

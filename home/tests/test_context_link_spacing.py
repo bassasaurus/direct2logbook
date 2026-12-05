@@ -29,12 +29,12 @@ class ContextLinkSpacingTests(SimpleTestCase):
                 self.assertIn('context-navigation-links', html)
 
     def test_remarks_is_absent_from_general_action_rows(self):
-        for name in ('flight_list', 'flight_detail'):
+        for name in ('home', 'flight_detail'):
             with self.subTest(name=name):
                 self.assertNotIn('>Remarks</a>', self.render(name))
 
-    def test_home_pdf_controls_are_retained_with_shared_spacing(self):
-        html = self.render('home')
+    def test_pdf_controls_live_on_logbook_with_shared_spacing(self):
+        html = self.render('flight_list')
         self.assertIn('context-navigation-links', html)
         self.assertIn('id="pdf"', html)
         self.assertIn('id="pdf-request-status"', html)
@@ -72,15 +72,15 @@ class ContextLinkSpacingTests(SimpleTestCase):
                 self.assertIn('card site-page-card', html)
                 self.assertNotIn('page-action-divider', html)
 
-    def test_home_button_spelling_and_status_url(self):
-        request = RequestFactory().get(reverse('home'))
+    def test_logbook_print_button_spelling_and_status_url(self):
+        request = RequestFactory().get(reverse('flight_list'))
         request.resolver_match = resolve(request.path)
         from uuid import UUID
         identifier = UUID('00000000-0000-0000-0000-000000000001')
         html = Template('{% load page_navigation %}{% page_actions %}').render(Context({
             'request': request, 'pdf_request': SimpleNamespace(pk=identifier),
         }))
-        self.assertIn('Print Logbook', html)
+        self.assertIn('Print PDF', html)
         self.assertIn('data-status-url="' + reverse('pdf_status', args=[identifier]) + '"', html)
 
     def test_logbook_range_is_oldest_to_newest(self):
@@ -102,3 +102,10 @@ class ContextLinkSpacingTests(SimpleTestCase):
         }))
         self.assertIn('btn btn-outline-danger', html)
         self.assertIn('text-danger detail-delete', html)
+
+    def test_logbook_training_links_follow_requested_order(self):
+        html=self.render('flight_list')
+        labels=['New Flight','Flight Training','Ground Training','Simulator Sessions','Endorsements','Remarks','Print PDF']
+        positions=[html.index('>'+label+'<') for label in labels]
+        self.assertEqual(positions,sorted(positions))
+        self.assertNotIn('id="pdf"',self.render('home'))

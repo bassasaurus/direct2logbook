@@ -39,6 +39,27 @@ class DeviceSessionStateFilter(admin.SimpleListFilter):
 
 
 from .models import DeviceSession
+from .models import MobilePushDevice, TrainingPushEvent, TrainingPushDelivery
+
+
+@admin.register(MobilePushDevice)
+class MobilePushDeviceAdmin(ReadOnlyRecordAdmin):
+    list_display = ('session', 'updated_at')
+    list_select_related = ('session',)
+
+
+@admin.register(TrainingPushEvent)
+class TrainingPushEventAdmin(ReadOnlyRecordAdmin):
+    list_display = ('id', 'user', 'event', 'created_at')
+    list_filter = ('event',)
+    list_select_related = ('user',)
+
+
+@admin.register(TrainingPushDelivery)
+class TrainingPushDeliveryAdmin(ReadOnlyRecordAdmin):
+    list_display = ('id', 'event', 'session', 'status', 'attempts', 'error_code', 'next_attempt', 'updated_at')
+    list_filter = ('status', 'error_code')
+    list_select_related = ('event', 'session')
 
 
 @admin.register(DeviceSession)

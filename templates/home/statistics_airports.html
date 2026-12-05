@@ -1,0 +1,6 @@
+{% if airports %}<div class="statistics-airports" role="list">{% for airport in airports %}
+  <div class="statistics-airport" role="listitem"><span class="statistics-rank text-muted">{{ forloop.counter }}</span>
+    <div class="statistics-airport-name"><strong>{{ airport.code }}</strong><span class="text-muted">{{ airport.name }}</span></div>
+    <strong class="statistics-visit-count">{{ airport.visits }} <span class="small text-muted fw-normal">Visit{{ airport.visits|pluralize }}</span></strong>
+  </div>
+{% endfor %}</div>{% else %}<p class="text-muted">{{ empty_message }}</p>{% endif %}

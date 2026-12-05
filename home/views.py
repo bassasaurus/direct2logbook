@@ -1,4 +1,3 @@
-from pdf_output.models import PDFRequest
 from flights.models import (
     Flight, TailNumber, Aircraft, AllTotal, Imported, AircraftTotal,
     Regs, Weight, AircraftAttributeTotal, Power)
@@ -43,8 +42,6 @@ class HomeView(LoginRequiredMixin, ProfileNotActiveMixin, TemplateView):  # Prof
         context['reminders'] = reminder_rows(user, include_saved=True, respect_dismissal=True, include_all_milestones=True)
 
         context['flight_review_currency'] = flight_review_currency(user)
-
-        context['pdf_request'] = PDFRequest.objects.filter(user=user).first()
 
         context['recent'] = Flight.objects.filter(
             user=user).select_related('aircraft_type').order_by('-date', '-pk')[:8]

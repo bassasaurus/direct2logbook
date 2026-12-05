@@ -199,7 +199,7 @@ class InlineErrorTests(TestCase):
     def test_logbook_keeps_dedicated_remarks_page_link(self):
         self.flight()
         response = self.client.get(reverse('flight_list'))
-        self.assertContains(response, 'View All Remarks')
+        self.assertContains(response, '>Remarks</a>')
         self.assertContains(response, 'href="' + reverse('remarks') + '"')
 
     @patch('flights.views.get_map_data')

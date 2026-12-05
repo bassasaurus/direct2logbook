@@ -110,9 +110,10 @@ class FlightCRUDTests(TestCase):
             response = self.client.post(reverse('flight_update', args=[self.flight.pk]), {
                 'date': '07/28/2025', 'aircraft_type': self.aircraft.pk,
                 'registration': self.tailnumber.pk, 'route': 'ATL-MEM',
-                'duration': '2.5', 'pilot_in_command': True,
+                'duration': '2.5', 'pilot_in_command': True, 'instrument': '0.2',
                 'approach_set-TOTAL_FORMS': '1', 'approach_set-INITIAL_FORMS': '0',
                 'approach_set-0-approach_type': 'ILS', 'approach_set-0-number': '1',
+                'approach_set-0-runway': '01', 'approach_set-0-airport': 'ATL',
                 'holding_set-TOTAL_FORMS': '1', 'holding_set-INITIAL_FORMS': '0',
                 'holding_set-0-hold': True,
             })

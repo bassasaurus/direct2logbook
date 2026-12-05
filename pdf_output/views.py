@@ -13,6 +13,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
 from .models import PDFRequest
+from .forms import PDFExportForm
 from kombu.exceptions import OperationalError
 
 from .pdf_generate_task import pdf_generate
@@ -25,6 +26,12 @@ logger = logging.getLogger('django.pdf_output')
 @require_POST
 @csrf_protect
 def PDFView(request, user_id):
+    sections = None
+    if 'sections_present' in request.POST or 'sections' in request.POST:
+        form = PDFExportForm(request.POST)
+        if not form.is_valid():
+            return JsonResponse({'message': ' '.join(form.errors['sections']), 'errors': form.errors.get_json_data()}, status=400)
+        sections = form.cleaned_data['sections']
     # The URL and request body must never choose another user's export.
     # Lock a stable per-account row: even concurrent first requests share a budget.
     with transaction.atomic():
@@ -44,7 +51,7 @@ def PDFView(request, user_id):
                 response = JsonResponse({'message': 'Please wait before requesting another logbook copy.'}, status=429)
                 response['Retry-After'] = str(wait)
                 return response
-        job = PDFRequest.objects.create(user=request.user, task_id=str(uuid.uuid4()))
+        job = PDFRequest.objects.create(user=request.user, task_id=str(uuid.uuid4()), sections=sections)
     status_url = reverse('pdf_status', args=[job.pk])
     try:
         pdf_generate.apply_async(

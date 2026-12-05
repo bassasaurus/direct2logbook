@@ -21,7 +21,7 @@ def page_actions(context):
         'show_page_actions': route in FLIGHT_ACTION_PAGES or route == 'aircraft_list',
         'aircraft_actions': route == 'aircraft_list',
         'show_remarks_action': route == 'flight_list',
-        'show_pdf_action': route == 'home',
+        'show_pdf_action': route == 'flight_list',
         'show_displayed_range': route == 'flight_list' and bool(context.get('page_flights')),
     })
     return values

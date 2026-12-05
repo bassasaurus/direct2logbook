@@ -351,6 +351,8 @@ class FlightList(LoginRequiredMixin, ProfileNotActiveMixin, ListView):
         context['logbook_page_links'] = page_links
         context['page_flights'] = list(page.object_list)
 
+        from pdf_output.models import PDFRequest
+        context['pdf_request'] = PDFRequest.objects.filter(user=self.request.user).first()
         context['title'] = "D-> | Logbook"
         context['parent_name'] = 'Home'
         context['parent_link'] = reverse('home')
