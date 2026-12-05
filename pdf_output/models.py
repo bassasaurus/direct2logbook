@@ -20,6 +20,7 @@ class PDFRequest(models.Model):
     task_id = models.CharField(max_length=255, unique=True)
     status = models.CharField(max_length=24, choices=Status.choices, default=Status.QUEUED)
     render_attempts = models.PositiveSmallIntegerField(default=0)
+    sections = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -51,6 +51,7 @@ class FlightStatisticsTests(TestCase):
         self.assertEqual(result['months'][0]['hours'], Decimal('2.5'))
         self.assertEqual(result['months'][1]['hours'], Decimal('0.0'))
         self.assertEqual(result['aircraft'][0]['percent'], Decimal('100.0'))
+        self.assertNotIn('CCC', [row['code'] for row in result['all_time_top_airports']])
         self.assertEqual(result['years'], [2026, 2025])
         self.assertEqual(result['longest']['duration'], Decimal('1.3'))
         self.assertEqual(result['shortest']['duration'], Decimal('1.2'))
@@ -72,7 +73,17 @@ class FlightStatisticsTests(TestCase):
         result = self.report()
         self.assertEqual([(row['code'], row['visits']) for row in result['top_airports']], [('CCC', 1)])
         self.assertEqual(result['new_airports'], 1)
+        self.assertEqual({row['code']:row['visits'] for row in result['all_time_top_airports']},{'AAA':1,'BBB':1,'CCC':1})
         self.assertEqual({row['code'] for row in self.report(2025)['top_airports']}, {'AAA', 'BBB'})
+
+    def test_all_time_airports_include_other_years_without_changing_yearly_ranking(self):
+        self.flight(date(2025,6,1),route='AAA-BBB-AAA')
+        self.flight(date(2026,1,1),route='CCC-BBB-CCC')
+        report=self.report()
+        self.assertEqual({row['code']:row['visits'] for row in report['top_airports']},{'BBB':1,'CCC':1})
+        self.assertEqual([(row['code'],row['visits']) for row in report['all_time_top_airports']],
+                         [('BBB',2),('AAA',1),('CCC',1)])
+        self.assertEqual(report['all_time_top_airports'],self.report(2025)['all_time_top_airports'])
 
     def test_unresolved_routes_are_explicit_and_saved_ambiguity_choices_are_honored(self):
         second = MapData.objects.create(iata='AAA', icao='KALT', name='Alternative A', country='United States')
@@ -91,6 +102,7 @@ class FlightStatisticsTests(TestCase):
         result = self.report()
         self.assertEqual(len(result['new_airport_list']), 12)
         self.assertEqual(len(result['top_airports']), 10)
+        self.assertEqual(len(result['all_time_top_airports']), 10)
         self.assertEqual([row['code'] for row in result['top_airports']], [f'X{i:02}' for i in range(10)])
         flight = self.flight(self.today, route='CCC')
         self.assertEqual(self.report()['airport_count'], 13)
@@ -262,3 +274,13 @@ class FlightStatisticsTests(TestCase):
         self.assertEqual(distance['km'],Decimal('128.7'))
         self.assertEqual(distance['average_bananas'],int((Decimal('40')*Decimal('1609.344')/Decimal('0.1905')).quantize(Decimal('1'))))
         first.refresh_from_db();self.assertEqual(first.route,'AAA-KAAA')
+
+    def test_stats_template_has_average_wording_and_year_all_time_tabs(self):
+        from django.template.loader import render_to_string
+        self.flight(self.today)
+        html=render_to_string('home/statistics_cards.html',{'report':self.report()})
+        self.assertIn('Averaged from 1 Flight in 2026.',html)
+        self.assertNotIn('Dated Flight',html)
+        self.assertIn('id="airports-year-tab"',html)
+        self.assertIn('id="airports-all-time-tab"',html)
+        self.assertIn('Top 10 Most-Visited Airports of All Time',html)

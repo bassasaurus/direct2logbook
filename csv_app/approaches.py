@@ -31,17 +31,27 @@ def approach_details(text, count=None):
             kind, amount = leading[2], number(leading[1], integer=True)
         else:
             kind, amount = part, count if len(parts) == 1 and count else 1
+        identifier = re.fullmatch(r'(.+?)(?:\s+RWY\s+([0-9]{1,2}[LRC]?))?(?:\s+@([A-Z0-9]+))?', kind.strip(), re.IGNORECASE)
+        kind, runway, airport = identifier.groups()
+        from flights.approach_locations import normalize_runway
+        from django.core.exceptions import ValidationError
+        try:
+            runway = normalize_runway(runway)
+        except ValidationError as error:
+            raise CSVValidationError(error.messages[0]) from error
+        airport = (airport or '').upper()
         code = TYPES.get(type_key(kind))
         if code is None:
             raise CSVValidationError('Approach types: Choose a supported type, such as ILS, LPV or VOR.')
         if amount <= 0:
             raise CSVValidationError('Approach types: Counts must be greater than zero.')
-        totals[code] = totals.get(code, 0) + amount
+        key = (code, runway, airport)
+        totals[key] = totals.get(key, 0) + amount
     total = number(str(sum(totals.values())), integer=True)
     if count is not None and total != count:
         raise CSVValidationError('Approach types: Counts must match Approaches.')
-    return [{'approach_type':code, 'number':amount} for code, amount in totals.items()]
+    return [{'approach_type':code, 'number':amount, **({'runway':runway} if runway else {}), **({'airport':airport} if airport else {})} for (code, runway, airport), amount in totals.items()]
 
 
 def format_approaches(details):
-    return '; '.join(f'{item["approach_type"] or "Unspecified"}: {item["number"]}' for item in details)
+    return '; '.join(f'{item["approach_type"] or "Unspecified"}' + (f' RWY {item["runway"]}' if item.get('runway') else '') + (f' @{item["airport"]}' if item.get('airport') else '') + f': {item["number"]}' for item in details)

@@ -365,7 +365,7 @@ class LessonCustodyTests(SigningFixtures):
         from logbook.date_formats import display_date
         from .invitations import resend_invitation
         invitation, _, _ = self.invite(kind='LES', detail_1='Lesson email wording', issuer_role='flight_instructor')
-        expected = f'Pat Pilot has requested your signature for lesson {self.flight.logbook_number} on {display_date(self.day)}.'
+        expected = f'Pat Pilot has requested your signature for Training Record — Flight {self.flight.logbook_number} on {display_date(self.day)}.'
         for text in (mail.outbox[-1].body, mail.outbox[-1].alternatives[0].content):
             self.assertIn(expected, text)
         EndorsementInvitation.objects.filter(pk=invitation.pk).update(last_sent_at=timezone.now()-timedelta(minutes=2))

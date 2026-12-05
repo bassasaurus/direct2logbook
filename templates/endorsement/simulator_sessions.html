@@ -1,0 +1,23 @@
+{% load date_display %}
+{% if simulator_rows %}
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead><tr><th>Date / Index</th><th>Aircraft</th><th>Device</th><th class="text-end">Duration</th><th class="text-end">Simulated Instrument</th><th>Lesson Details</th></tr></thead>
+    <tbody>{% for row in simulator_rows %}{% with session=row.session %}
+      <tr>
+        <td><span class="small text-muted">Index {{ session.logbook_number }}</span><br><a href="{% url 'flight_detail' session.pk %}">{{ session.date|display_date }}</a></td>
+        <td>{{ session.aircraft_type }}</td>
+        <td>{{ session.device_type|default:'—' }}{% if session.device_id %} · {{ session.device_id }}{% endif %}</td>
+        <td class="text-end">{{ session.duration|floatformat:1 }} hr</td>
+        <td class="text-end">{% if session.simulated_instrument %}{{ session.simulated_instrument|floatformat:1 }} hr{% else %}—{% endif %}</td>
+        <td>{% if row.lesson %}<a href="{% url 'endorsement_detail' row.lesson.pk %}">View Signed Lesson</a>{% else %}—{% endif %}</td>
+      </tr>
+    {% endwith %}{% endfor %}</tbody>
+  </table>
+</div>
+{% if simulator_page.has_other_pages %}<nav class="d-flex justify-content-between mt-3" aria-label="Simulator Session Pages">
+  <span>{% if simulator_page.has_previous %}<a href="?tab=simulators&amp;simulators_page={{ simulator_page.previous_page_number }}">Previous</a>{% endif %}</span>
+  <span>Page {{ simulator_page.number }} of {{ simulator_page.paginator.num_pages }}</span>
+  <span>{% if simulator_page.has_next %}<a href="?tab=simulators&amp;simulators_page={{ simulator_page.next_page_number }}">Next</a>{% endif %}</span>
+</nav>{% endif %}
+{% else %}<p class="mb-0">No Simulator Sessions Logged.</p>{% endif %}

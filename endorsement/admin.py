@@ -28,10 +28,11 @@ class EndorsementAdmin(ReadOnlyRecordAdmin):
     def get_deleted_objects(self, objs, request):
         deleted, counts, permissions, protected = super().get_deleted_objects(objs, request)
         if self.has_delete_permission(request):
+            from api.models import TrainingPushEvent, TrainingPushDelivery
             # Delete the endorsement's dependent test records in the same
             # confirmed operation; their individual Admin views stay read-only.
             permissions.difference_update(model._meta.verbose_name for model in
-                                          (TrainingNotification, EndorsementDelivery, EndorsementInvalidation, EndorsementInvalidationDelivery, EndorsementCorrectionRequest, EndorsementLifecycle, EndorsementRescissionChallenge, InstructorTestResult, InstructorTestResultEvent))
+                                          (TrainingPushEvent, TrainingPushDelivery, TrainingNotification, EndorsementDelivery, EndorsementInvalidation, EndorsementInvalidationDelivery, EndorsementCorrectionRequest, EndorsementLifecycle, EndorsementRescissionChallenge, InstructorTestResult, InstructorTestResultEvent))
         return deleted, counts, permissions, protected
 
     def delete_model(self, request, obj):

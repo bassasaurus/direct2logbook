@@ -46,7 +46,7 @@ def lesson_snapshot(item):
         credentials += f"\n{document.get('instructor_date_type','')} {display_date(document['instructor_end_date'])}"
     request = correction(item)
     signed_at = parse_datetime(data['signed_at']).astimezone(datetime_timezone.utc)
-    return {'id': item.pk, 'lesson_number': item.lesson_number, 'flight_number': item.flight_number,
+    return {'id': item.pk, 'title': item.display_title, 'lesson_number': item.lesson_number, 'flight_number': item.flight_number,
         'status': 'Previous Version' if previous else 'Signed', 'is_current':not previous, 'body': training_body(data['body'],'LES'),
         'credentials': credentials, 'signature': render_signature(data['strokes'],data['aspect_ratio']),
         'signed_at': f"{display_date(signed_at)} {signed_at.strftime('%H:%M')} UTC", 'fingerprint': item.fingerprint,
@@ -181,7 +181,8 @@ def form_schema(form):
             'display_value':display_date(value) if name=='completed_date' else value,
             'type':kind,'choices':choices,'readonly':readonly,'max_length':getattr(field,'max_length',None)})
     preview = draft_preview(form)
-    return {'schema_version':1,'title':'Lesson Details','submission_id':str(form['submission_id'].value()),
+    from endorsement.record_names import training_record_title
+    return {'schema_version':1,'title':training_record_title(form.selected_flight.logbook_number if form.selected_flight else None),'submission_id':str(form['submission_id'].value()),
         'fields':fields,'valid':form.is_bound and form.is_valid(),
         'errors':form.errors.get_json_data() if form.is_bound else {},
         'preview_body':training_body(preview['body'],'LES'),'preview_credentials':preview['credentials'],
@@ -244,7 +245,7 @@ class MobileTrainingLessonsView(APIView):
         def summary(item):
             previous = hasattr(item,'replacement') or hasattr(item,'invalidation')
             return {'id':item.pk,'flight_id':item.flight_id if item.flight_id and item.flight.user_id==request.user.pk else None,'flight_number':item.flight_number,
-                'lesson_number':item.lesson_number,'date':display_date(item.completed_date),
+                'title':item.display_title,'lesson_number':item.lesson_number,'date':display_date(item.completed_date),
                 'status':'Previous Version' if previous else 'Signed','is_current':not previous}
         rows = [lesson_group(item,summary,viewer=request.user) for item in page]
         pending = []

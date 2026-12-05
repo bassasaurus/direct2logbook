@@ -26,7 +26,7 @@ class ApproachIntegrityTests(APITestCase):
         self.aircraft,self.tail=seed_records(self.user)
         self.client.force_authenticate(self.user)
         self.data=dict(date='11/30/2026',duration='1.5',aircraft_type='C172',registration='N12345',
-            route='KIAH-KCLL',pilot_in_command=True,operating_rule='91')
+            route='KIAH-KCLL',pilot_in_command=True,operating_rule='91',instrument='0.1')
 
     def test_api_rejects_incomplete_invalid_and_zero_approaches_without_saving_flight(self):
         for approach in ({'approach_type':'ILS','number':''},{'approach_type':'ILS'},
@@ -52,7 +52,7 @@ class ApproachIntegrityTests(APITestCase):
             form=ApproachForm(data={'approach_type':'ILS','number':count})
             self.assertFalse(form.is_valid(),count)
             self.assertIn('number',form.errors)
-        self.assertTrue(ApproachForm(data={'approach_type':'ILS','number':2}).is_valid())
+        self.assertTrue(ApproachForm(data={'approach_type':'ILS','number':2,'runway':'18R'}).is_valid())
 
     def test_api_ignores_empty_rows_and_preserves_holding_tracking_on_unrelated_patch(self):
         response=self.client.post('/api/flights/',{**self.data,'approaches':[
@@ -114,7 +114,7 @@ class ApproachIntegrityTests(APITestCase):
         self.client.force_login(self.user)
         data={**self.data,'aircraft_type':self.aircraft.pk,'registration':self.tail.pk,
             'approach_set-TOTAL_FORMS':'1','approach_set-INITIAL_FORMS':'0',
-            'approach_set-0-approach_type':'ILS','approach_set-0-number':'2',
+            'approach_set-0-approach_type':'ILS','approach_set-0-number':'2','approach_set-0-runway':'18R',
             'holding_set-TOTAL_FORMS':'1','holding_set-INITIAL_FORMS':'0',
             'holding_set-0-hold':'on','intercepting_tracking':'on'}
         response=self.client.post(reverse('flight_create'),data)
@@ -170,3 +170,73 @@ class ApproachIntegrityTests(APITestCase):
         self.assertTrue(flight.intercepting_tracking)
         self.assertEqual(flight.approach_set.count(),2)
         self.assertEqual(MobileSyncReceipt.objects.filter(user=self.user).count(),1)
+
+    def test_api_requires_instrument_for_approaches_and_checks_patch(self):
+        data={**self.data, 'instrument':0, 'simulated_instrument':0,
+              'approaches':[{'approach_type':'ILS','number':1}]}
+        rejected=self.client.post('/api/flights/',data,format='json')
+        self.assertEqual(rejected.status_code,400,rejected.data)
+        self.assertIn('instrument',rejected.data)
+        self.assertFalse(Flight.objects.filter(user=self.user).exists())
+        for field in ('instrument','simulated_instrument'):
+            response=self.client.post('/api/flights/',{**data,field:'0.1'},format='json')
+            self.assertEqual(response.status_code,201,response.data)
+            patched=self.client.patch(f"/api/flights/{response.data['id']}/",{field:0},format='json')
+            self.assertEqual(patched.status_code,400,patched.data)
+
+    def test_web_formset_requires_instrument_and_ignores_deleted_rows(self):
+        from flights.forms import ApproachFormSet
+        data={'approach_set-TOTAL_FORMS':'1','approach_set-INITIAL_FORMS':'0',
+              'approach_set-0-approach_type':'ILS','approach_set-0-number':'1','approach_set-0-runway':'18R'}
+        formset=ApproachFormSet(data=data,instance=Flight(instrument=0,simulated_instrument=0))
+        self.assertFalse(formset.is_valid())
+        self.assertIn('Instrument',str(formset.non_form_errors()))
+        for field in ('instrument','simulated_instrument'):
+            self.assertTrue(ApproachFormSet(data=data,instance=Flight(**{field:'0.1'})).is_valid())
+        self.assertTrue(ApproachFormSet(data={**data,'approach_set-0-DELETE':'on'},instance=Flight()).is_valid())
+
+    def test_csv_requires_instrument_for_approaches(self):
+        from csv_app.flight_rules import flight_errors
+        values={'approaches':1,'duration':'1.5','instrument':0,'simulated_instrument':0}
+        self.assertIn('instrument',flight_errors(values))
+        self.assertNotIn('instrument',flight_errors({**values,'simulated_instrument':'0.1'}))
+
+    def test_api_preserves_locations_and_blocks_route_changes_that_orphan_airports(self):
+        response=self.client.post('/api/flights/',{**self.data,'approaches':[
+            {'approach_type':'ILS','number':1,'airport':'KIAH','runway':'9l'}]},format='json')
+        self.assertEqual(response.status_code,201,response.data)
+        flight=Flight.objects.get(pk=response.data['id'])
+        approach=flight.approach_set.get()
+        self.assertEqual((approach.airport,approach.runway),('KIAH','09L'))
+        url=f'/api/flights/{flight.pk}/'
+        self.assertEqual(self.client.patch(url,{'remarks':'Clean notes'},format='json').status_code,200)
+        invalid=self.client.patch(url,{'route':'KCLL-KCLL'},format='json')
+        self.assertEqual(invalid.status_code,400,invalid.data)
+        corrected=self.client.patch(url,{'route':'KCLL-KCLL','approaches':[
+            {'id':approach.pk,'approach_type':'ILS','number':1,'airport':'KCLL'}]},format='json')
+        self.assertEqual(corrected.status_code,200,corrected.data)
+        approach.refresh_from_db()
+        self.assertEqual((approach.airport,approach.runway),('KCLL','09L'))
+
+    def test_signed_snapshot_only_adds_location_details_when_recorded(self):
+        from endorsement.invitations import flight_snapshot
+        from endorsement.training_snapshot import signed_flight_details
+        flight=Flight.objects.create(user=self.user,aircraft_type=self.aircraft,registration=self.tail,
+            date=date(2026,11,30),duration='1.5',route='KIAH-KCLL',instrument='0.1')
+        approach=Approach.objects.create(flight_object=flight,approach_type='ILS',number=1)
+        self.assertNotIn('approach_identification',flight_snapshot(flight))
+        approach.airport='KIAH'; approach.runway='09L'; approach.save()
+        snapshot=flight_snapshot(flight)
+        self.assertEqual(snapshot['approach_identification'][0]['runway'],'09L')
+        lines=signed_flight_details({'document':{'kind':'LES'},'signing_audit':{'training_record':snapshot}})
+        self.assertTrue(any('ILS RWY 09L' in line and 'KIAH' in line for line in lines))
+
+    def test_csv_locations_round_trip_and_reject_airport_outside_route(self):
+        from csv_app.validation import parse_csv
+        extras=['']*len(OPTIONAL_HEADERS)
+        extras[OPTIONAL_HEADERS.index('approach types')]='ILS RWY 18R @IAH: 2'
+        values,_=parse_csv(content([row()+extras]))
+        self.assertEqual(values[0]['approach_details'],[{'approach_type':'ILS','number':2,'runway':'18R','airport':'IAH'}])
+        extras[OPTIONAL_HEADERS.index('approach types')]='ILS RWY 18R @AXH: 2'
+        with self.assertRaisesRegex(CSVValidationError,'airport from the route'):
+            parse_csv(content([row()+extras]))

@@ -8,13 +8,16 @@
     <a href="{% url 'flight_create' %}">New Flight</a>
     {% endif %}
     {% if show_remarks_action %}
-    <span class="context-navigation-item"><span aria-hidden="true">|</span><a href="{% url 'remarks' %}">View All Remarks</a></span>
-    <span class="context-navigation-item"><span aria-hidden="true">|</span><a href="{% url 'endorsement_list' %}">View All Endorsements</a></span>
+    <span class="context-navigation-item"><span aria-hidden="true">|</span><a href="{% url 'training' %}?tab=lessons">Flight Training</a></span>
+    <span class="context-navigation-item"><span aria-hidden="true">|</span><a href="{% url 'training' %}?tab=ground">Ground Training</a></span>
+    <span class="context-navigation-item"><span aria-hidden="true">|</span><a href="{% url 'training' %}?tab=simulators">Simulator Sessions</a></span>
+    <span class="context-navigation-item"><span aria-hidden="true">|</span><a href="{% url 'endorsement_list' %}">Endorsements</a></span>
+    <span class="context-navigation-item"><span aria-hidden="true">|</span><a href="{% url 'remarks' %}">Remarks</a></span>
     {% endif %}
     {% if show_pdf_action %}
     <span class="context-navigation-item">
       <span aria-hidden="true">|</span>
-      <button id="pdf" type="button" class="btn btn-link p-0 align-baseline text-decoration-none">Print Logbook</button>
+      <button id="pdf" type="button" class="btn btn-link p-0 align-baseline text-decoration-none">Print PDF</button>
       <span id="pdf-request-status" role="status" aria-live="polite"{% if pdf_request %} data-status-url="{% url 'pdf_status' pdf_request.pk %}"{% endif %}></span>
     </span>
     {% endif %}

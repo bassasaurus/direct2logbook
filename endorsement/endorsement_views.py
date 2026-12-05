@@ -65,7 +65,7 @@ def endorsement_list(request, instructor_destination=False, catalog_destination=
     active_tab = 'cfi' if instructor_destination else request.GET.get('tab', 'endorsements')
     if active_tab == 'cfi' and not request.user.profile.cfi_features_enabled:
         active_tab = 'endorsements'
-    if active_tab not in ('endorsements', 'lessons', 'ground', 'cfi', 'certificates'):
+    if active_tab not in ('endorsements', 'lessons', 'ground', 'simulators', 'cfi', 'certificates'):
         active_tab = 'endorsements'
     from .models import EndorsementInvitation
     from django.utils import timezone
@@ -103,7 +103,9 @@ def endorsement_list(request, instructor_destination=False, catalog_destination=
     completion = certificate_completion(progress)
     progress_context = category_context(progress, completion, progress_category, progress_class, progress_pathway) if on_training else {}
     from .ground_training import ground_context
+    from .simulator_training import simulator_context
     return render(request, 'endorsement/endorsement_list.html', {
+        **(simulator_context(request) if on_training and not instructor_destination and not catalog_destination else {}),
         **(ground_context(request, owned, records) if on_training else {}), 'ground_pending':ground_pending, 'ground_corrections':ground_corrections,
         'issued_ground_pending':issued_ground_pending, 'issued_ground_corrections':issued_ground_corrections,
         'training_now':timezone.now(), 'catalog_groups':catalog_groups('training') if on_training else [],
@@ -207,6 +209,9 @@ def create_endorsement(request, flight_id=None, corrects_id=None, correction_req
             widget=forms.RadioSelect(attrs={'class':'form-check-input float-none mt-0 ms-0'}))
         form.initial.setdefault('signing_method', 'mobile')
     endorsement_title = next((row['label'] for row in catalog['catalog'] if row['kind']==form['kind'].value()), 'Endorsement')
+    if form['kind'].value() == 'LES':
+        from .record_names import training_record_title
+        endorsement_title = training_record_title(flight.logbook_number if flight else None)
     from .catalog import catalog_groups
     groups = catalog_groups('training' if original and original.kind not in ('LES', 'GND') else 'flight' if flight else 'training')
     if request.method == 'POST':
@@ -446,7 +451,7 @@ def _signing_response(request, invitation, *, token=None, account_signing=False)
             response_context['unavailable'] = True
         else:
             from .catalog import short_label, faa_designator, signer_date_applies
-            response_context.update(endorsement_title=short_label(review.cleaned_data['kind']), endorsement_designator=faa_designator(review.cleaned_data['kind']), consent_text=consent_for(review), show_signer_date=signer_date_applies(review.document()), document=review.document(), body=review.cleaned_data['expected_body'],
+            response_context.update(endorsement_title=invitation.endorsement_title, endorsement_designator=faa_designator(review.cleaned_data['kind']), consent_text=consent_for(review), show_signer_date=signer_date_applies(review.document()), document=review.document(), body=review.cleaned_data['expected_body'],
                 flight=review.selected_flight, correction_reason=review.cleaned_data.get('correction_reason'))
             response_context['signature_form'] = EndorsementForm()
             if request.method == 'POST':
@@ -582,7 +587,7 @@ def instructor_endorsement_review(request, token):
         except ValidationError as error:
             form.add_error(None,error)
     response = render(request,'endorsement/instructor_review.html',{
-        'document':document,'body':body,'endorsement_title':short_label(document['kind']),
+        'document':document,'body':body,'endorsement_title':endorsement.display_title if endorsement else invitation.endorsement_title,
         'correction_request':existing,'form':form,'signed':bool(endorsement),
         'page_title':'Review Endorsement','title':'D-> | Review Endorsement'})
     response['Referrer-Policy']='same-origin'

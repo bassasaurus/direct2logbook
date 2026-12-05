@@ -2,20 +2,19 @@
 {% load endorsement_display %}
 {% load date_display %}
 {% block content %}
-{% if endorsement.lesson_number %}<div class="small text-muted mb-2">Lesson {{ endorsement.lesson_number }}</div>{% endif %}
 <section class="card site-page-card mb-3 endorsement-document" aria-label="Signed Endorsement"><div class="card-body">
 {% if endorsement.kind != 'LES' and endorsement.kind != 'GND' and endorsement.invalidation and endorsement.invalidation.source != 'instructor_void' %}<span class="endorsement-watermark" aria-hidden="true">INVALID</span>{% endif %}
-<h4>{{ endorsement.get_kind_display }}</h4>
+<h4>{{ endorsement.display_title }}</h4>
 <hr class="endorsement-title-separator mt-2 mb-3">
 {% if endorsement.kind == 'LES' or endorsement.kind == 'GND' %}
 {% if endorsement.invalidation %}<p class="text-muted">Previous Version · Signed Lesson Preserved in Lesson History.</p>{% endif %}
-{% if endorsement.replacement %}<p>Replaced by <a href="{% url 'endorsement_detail' endorsement.replacement.pk %}">{% if endorsement.kind == 'GND' %}Ground Training{% else %}Lesson {{ endorsement.replacement.lesson_number }}{% endif %}</a>.</p>{% endif %}
-{% if endorsement.supersedes_id %}<p>Replaces <a href="{% url 'endorsement_detail' endorsement.supersedes_id %}">{% if endorsement.kind == 'GND' %}Ground Training{% else %}Lesson {{ endorsement.supersedes.lesson_number }}{% endif %}</a>.</p>{% endif %}
+{% if endorsement.replacement %}<p>Replaced by <a href="{% url 'endorsement_detail' endorsement.replacement.pk %}">{% if endorsement.kind == 'GND' %}Ground Training{% else %}{{ endorsement.replacement.display_title }}{% endif %}</a>.</p>{% endif %}
+{% if endorsement.supersedes_id %}<p>Replaces <a href="{% url 'endorsement_detail' endorsement.supersedes_id %}">{% if endorsement.kind == 'GND' %}Ground Training{% else %}{{ endorsement.supersedes.display_title }}{% endif %}</a>.</p>{% endif %}
 {% else %}{% if endorsement.invalidation %}<div class="alert alert-danger" role="status">{% if endorsement.invalidation.source == 'instructor_void' %}VOID - Rescinded by Signing Instructor {% elif endorsement.invalidation.source == 'flight_change' %}Invalidated After Flight Edit {% else %}Invalidated by Record Owner {% endif %}{{ endorsement.invalidation.created_at|date:'M j, Y H:i' }} UTC · {{ endorsement.invalidation.reason }}<br>Original signed record retained.</div>{% endif %}
 {% if endorsement.replacement %}<p class="text-danger">Replaced by <a href="{% url 'endorsement_detail' endorsement.replacement.pk %}">Endorsement {{ endorsement.replacement.pk }}</a>. Original retained.</p>{% endif %}
 {% if endorsement.supersedes_id %}<p>Corrects <a href="{% url 'endorsement_detail' endorsement.supersedes_id %}">Endorsement {{ endorsement.supersedes_id }}</a>: {{ signed.signing_audit.correction_reason }}</p>{% endif %}
 {% endif %}
-{% if endorsement.flight_index %}<p class="small text-muted">{% if endorsement.flight_id %}<a href="{% url 'flight_detail' endorsement.flight_id %}">Index {{ endorsement.flight_number|default:signed.flight_reference|default:endorsement.flight_index }}</a>{% else %}Index {{ endorsement.flight_number|default:signed.flight_reference|default:endorsement.flight_index }} (entry removed){% endif %}</p>{% endif %}
+{% if endorsement.flight_index and endorsement.kind != 'LES' %}<p class="small text-muted">{% if endorsement.flight_id %}<a href="{% url 'flight_detail' endorsement.flight_id %}">Index {{ endorsement.flight_number|default:signed.flight_reference|default:endorsement.flight_index }}</a>{% else %}Index {{ endorsement.flight_number|default:signed.flight_reference|default:endorsement.flight_index }} (entry removed){% endif %}</p>{% endif %}
 <p class="endorsement-body">{{ signed.body|training_body:endorsement.kind }}</p>
 {% if signed.document.authorization_expires %}<p>{% if endorsement_status == 'expired' %}Expired{% else %}Authorization Until{% endif %} {{ signed.document.authorization_expires|display_date }} · Midnight ({{ expiry_timezone }})</p>{% endif %}
 {% for index,record in signed.document.supporting_records.items %}<p class="small text-muted">Supporting flight {{ index }} · {{ record.date|display_date }} · {{ record.route }}</p>{% endfor %}

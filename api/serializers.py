@@ -120,7 +120,18 @@ class FlightApproachWriteSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Approach
-        fields = ['id', 'flight_object', 'approach_type', 'number']
+        fields = ['id', 'flight_object', 'approach_type', 'runway', 'airport', 'number']
+
+    def validate_runway(self, value):
+        from flights.approach_locations import normalize_runway
+        from django.core.exceptions import ValidationError
+        try:
+            return normalize_runway(value)
+        except ValidationError as error:
+            raise serializers.ValidationError(error.messages[0])
+
+    def validate_airport(self, value):
+        return value.strip().upper()
 
 
 class FlightSerializer(FriendlyValidationSerializer):
@@ -201,7 +212,7 @@ class FlightSerializer(FriendlyValidationSerializer):
             raise serializers.ValidationError({'approaches': 'Expected a list.'})
         # Preserve the existing mobile form convention for empty approach rows.
         indexed_rows = [(index, row) for index, row in enumerate(approach_list)
-                if not isinstance(row, dict) or row.get('number') not in ('', None) or row.get('approach_type')]
+                if not isinstance(row, dict) or row.get('number') not in ('', None) or row.get('approach_type') or row.get('airport') or row.get('runway')]
         rows = [row for _, row in indexed_rows]
         nested = FlightApproachWriteSerializer(data=rows, many=True)
         if not nested.is_valid():
@@ -282,6 +293,26 @@ class FlightSerializer(FriendlyValidationSerializer):
             attrs['registration'] = None
         from flights.operating_rules import prepare_flight_rule
         prepare_flight_rule(attrs, self.instance, owner)
+        from flights.approach_locations import route_airports
+        allowed_airports = route_airports(attrs.get('route', getattr(self.instance, 'route', '')))
+        effective = {row.pk: {'airport': row.airport, 'number': row.number} for row in
+                     self.instance.approach_set.all()} if self.instance else {}
+        for index, row in enumerate(getattr(self, '_validated_approaches', [])):
+            key = row.get('id', f'new-{index}')
+            effective[key] = {**effective.get(key, {}), **row}
+        if any(row.get('airport') and row['airport'] not in allowed_airports for row in effective.values()):
+            raise serializers.ValidationError({'approaches': 'Choose an airport from the route.'})
+        from flights.approach_instrument import approach_instrument_errors
+        incoming = getattr(self, '_validated_approaches', [])
+        replaced_ids = {row.get('id') for row in incoming if row.get('id')}
+        count = sum(row.get('number', 0) or 0 for row in incoming)
+        if self.instance:
+            count += sum(self.instance.approach_set.exclude(pk__in=replaced_ids).values_list('number', flat=True))
+        instrument_errors = approach_instrument_errors(count,
+            attrs.get('instrument', getattr(self.instance, 'instrument', None)),
+            attrs.get('simulated_instrument', getattr(self.instance, 'simulated_instrument', None)))
+        if instrument_errors:
+            raise serializers.ValidationError(instrument_errors)
         errors = validate_flight(attrs, self.instance)
         if errors:
             raise serializers.ValidationError(errors)

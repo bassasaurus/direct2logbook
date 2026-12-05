@@ -40,6 +40,11 @@ class Endorsement(models.Model):
         return display_label(self.kind)
 
     @property
+    def display_title(self):
+        from .record_names import training_record_title
+        return training_record_title(self.flight_number) if self.kind == 'LES' else self.get_kind_display()
+
+    @property
     def is_test_endorsement(self):
         from .catalog import CATALOG
         return self.kind == 'A03' or CATALOG.get(self.kind, {}).get('group') in ('knowledge', 'practical')
@@ -165,7 +170,8 @@ class EndorsementInvitation(models.Model):
     def endorsement_title(self):
         from .catalog import short_label
         draft = decrypt_payload(self.encrypted_data, self.user_id)['invitation']
-        return short_label(draft['kind'])
+        from .record_names import training_record_title
+        return training_record_title(self.flight.logbook_number if self.flight_id else None) if draft['kind'] == 'LES' else short_label(draft['kind'])
 
 
 class EndorsementTestingSettings(models.Model):

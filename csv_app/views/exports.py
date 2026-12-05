@@ -20,6 +20,7 @@ def csv_download_view(request):
         user.first_name, user.last_name)
 
     flights = Flight.objects.filter(user=user)
+    from csv_app.approaches import format_approaches
     writer = csv.writer(response)
     writer.writerow([
         'date',
@@ -111,7 +112,7 @@ def csv_download_view(request):
             flight.device_type, flight.device_id, flight.atd_type,
             int(flight.instrument_credit_eligible), flight.launch_method,
             'Yes' if flight.hold or any(item.hold for item in flight.holding_set.all()) else 'No',
-            '; '.join(f'{item.approach_type or "Unspecified"}: {item.number}' for item in flight.approach_set.all() if item.number),
+            format_approaches([{'approach_type':item.approach_type, 'number':item.number, 'airport':item.airport, 'runway':item.runway} for item in flight.approach_set.all() if item.number]),
             '' if flight.night_full_stop_count is None else flight.night_full_stop_count,
             flight.operating_rule,
         ])

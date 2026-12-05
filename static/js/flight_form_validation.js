@@ -21,11 +21,18 @@
       const kind = values[prefix + 'approach_type'];
       const value = values[name];
       const filled = value != null && String(value).trim() !== '';
+      if ((kind || filled || values[prefix + 'airport']) && !String(values[prefix + 'runway'] || '').trim()) errors[prefix + 'runway'] = 'Required';
       if (kind && !filled) errors[name] = 'Enter approach count.';
       if (filled && (!Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 2147483647))
         errors[name] = 'Use a positive whole number.';
       if (filled && !kind && !values[prefix + 'historical_untyped']) errors[prefix + 'approach_type'] = 'Choose approach type.';
     });
+    const hasApproaches = Object.keys(values).some(name => /^approach_set-\d+-number$/.test(name)
+      && !values[name.slice(0, -6) + 'DELETE']
+      && ['approach_type', 'airport', 'runway', 'number'].some(field =>
+        String(values[name.slice(0, -6) + field] ?? '').trim() !== ''));
+    if (hasApproaches && !(Number(values.instrument) > 0 || Number(values.simulated_instrument) > 0))
+      errors.instrument = errors.simulated_instrument = 'Actual or Simulated Instrument time required for approaches.';
     const remarks = String(values.remarks || '');
     const separators = [];
     if (remarks.includes(',')) separators.push('Remove commas to prevent export corruption.');
@@ -176,8 +183,10 @@
         if (error) field.setAttribute('aria-invalid', 'true');
         else field.removeAttribute('aria-invalid');
         message.textContent = error === 'Required' ? '' : error;
+        const outlineOnly = /^approach_set-\d+-(number|approach_type|runway)$/.test(field.name);
+        message.classList.toggle('visually-hidden', outlineOnly);
         message.hidden = !error || error === 'Required';
-        message.classList.toggle('d-block', Boolean(error) && error !== 'Required');
+        message.classList.toggle('d-block', !outlineOnly && Boolean(error) && error !== 'Required');
       });
       group.closest('fieldset').classList.toggle('required-choice-empty', Boolean(errors.flight_role) || fields.some(function (field) { return field.type === 'checkbox' && field.required && !field.checked && !field.disabled; }));
       groupFeedback.textContent = '';

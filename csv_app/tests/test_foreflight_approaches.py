@@ -11,8 +11,8 @@ def structured_file(approaches):
     return source(['ForeFlight Logbook Import'], [[], ['Aircraft Table'],
         ['AircraftID', 'EquipmentType', 'TypeCode'], ['N12345', 'aircraft', 'C172'],
         [], ['Flights Table'], ['Date', 'AircraftID', 'From', 'To', 'TotalTime', 'PIC',
-        'Holds', 'PilotComments', *[f'Approach{i+1}' for i in range(len(approaches))]],
-        ['2026-10-20', 'N12345', 'IAH', 'IAH', '1.2', '1.2', '2', 'Training', *approaches]])
+        'Holds', 'ActualInstrument', 'PilotComments', *[f'Approach{i+1}' for i in range(len(approaches))]],
+        ['2026-10-20', 'N12345', 'IAH', 'IAH', '1.2', '1.2', '2', '0.2', 'Training', *approaches]])
 
 
 class ForeFlightApproachTests(SimpleTestCase):

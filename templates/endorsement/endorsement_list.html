@@ -14,6 +14,7 @@
     <button class="nav-link{% if active_training_tab == 'endorsements' %} active{% endif %}" id="training-endorsements-tab" data-bs-toggle="tab" data-bs-target="#training-endorsements" type="button" role="tab" aria-controls="training-endorsements" aria-selected="{% if active_training_tab == 'endorsements' %}true{% else %}false{% endif %}">Endorsements Received</button>
     <button class="nav-link{% if active_training_tab == 'lessons' %} active{% endif %}" id="training-lessons-tab" data-bs-toggle="tab" data-bs-target="#training-lessons" type="button" role="tab" aria-controls="training-lessons" aria-selected="{% if active_training_tab == 'lessons' %}true{% else %}false{% endif %}">Flight Lessons Received</button>
     <button class="nav-link{% if active_training_tab == 'ground' %} active{% endif %}" id="training-ground-tab" data-bs-toggle="tab" data-bs-target="#training-ground" type="button" role="tab" aria-controls="training-ground" aria-selected="{% if active_training_tab == 'ground' %}true{% else %}false{% endif %}">Ground Training Received</button>
+    <button class="nav-link{% if active_training_tab == 'simulators' %} active{% endif %}" id="training-simulators-tab" data-bs-toggle="tab" data-bs-target="#training-simulators" type="button" role="tab" aria-controls="training-simulators" aria-selected="{% if active_training_tab == 'simulators' %}true{% else %}false{% endif %}">Simulator Sessions</button>
     <button class="nav-link{% if active_training_tab == 'certificates' %} active{% endif %}" id="training-certificates-tab" data-bs-toggle="tab" data-bs-target="#training-certificates" type="button" role="tab" aria-controls="training-certificates" aria-selected="{% if active_training_tab == 'certificates' %}true{% else %}false{% endif %}">Certificate Progress</button>
   </nav>
 {% else %}<h4 class="mb-0">{{ page_title }}</h4>{% endif %}
@@ -32,7 +33,7 @@
 <div id="lesson-records" data-signoff-records data-endorsement-status-url="{% url 'endorsement_status' %}">
 {% include 'endorsement/endorsement_records.html' with endorsements=lessons page_obj=lesson_page is_paginated=lessons_paginated is_lessons=True %}
 </div></div>
-<div class="tab-pane fade{% if active_training_tab == 'ground' %} show active{% endif %}" id="training-ground" data-training-live-section="received_ground" role="tabpanel" aria-labelledby="training-ground-tab" tabindex="0">{% include 'endorsement/ground_training.html' %}</div><div class="tab-pane fade{% if active_training_tab == 'certificates' %} show active{% endif %}" id="training-certificates" role="tabpanel" aria-labelledby="training-certificates-tab" tabindex="0">{% include 'endorsement/certificate_requirements.html' %}</div>
+<div class="tab-pane fade{% if active_training_tab == 'ground' %} show active{% endif %}" id="training-ground" data-training-live-section="received_ground" role="tabpanel" aria-labelledby="training-ground-tab" tabindex="0">{% include 'endorsement/ground_training.html' %}</div><div class="tab-pane fade{% if active_training_tab == 'simulators' %} show active{% endif %}" id="training-simulators" role="tabpanel" aria-labelledby="training-simulators-tab" tabindex="0">{% include 'endorsement/simulator_sessions.html' %}</div><div class="tab-pane fade{% if active_training_tab == 'certificates' %} show active{% endif %}" id="training-certificates" role="tabpanel" aria-labelledby="training-certificates-tab" tabindex="0">{% include 'endorsement/certificate_requirements.html' %}</div>
 </div>{% endif %}
 {% endif %}
 {% endif %}
@@ -44,7 +45,7 @@
 <script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
 <script src="{% static 'js/endorsement_calendar.js' %}?v=past-training-2" defer></script>
 <script src="{% static 'js/instructor_test_result.js' %}?v=sharp-lock-2" defer></script>
-<script src="{% static 'js/training_tabs.js' %}?v=instructor-given-tabs-1" defer></script>
+<script src="{% static 'js/training_tabs.js' %}?v=simulator-sessions-2" defer></script>
 <script src="{% static 'js/endorsement_status.js' %}?v=training-live-1" defer></script>
 <script src="{% static 'js/certificate_progress.js' %}?v=completion-checkmark-5" defer></script>
 {% endblock %}

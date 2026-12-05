@@ -37,7 +37,7 @@ class FlightApproachOwnershipTests(APITestCase):
         return Flight.objects.create(
             user=user, aircraft_type=aircraft, registration=tail,
             date=date(2026, 1, 1), route='KJFK-KLAX', duration='1.0',
-            remarks='Original',
+            remarks='Original', instrument='0.1',
         )
 
     def patch_approaches(self, rows, **fields):

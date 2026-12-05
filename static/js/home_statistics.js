@@ -112,6 +112,10 @@
     }).finally(function () { if (id === generation) panel.removeAttribute('aria-busy'); });
   }
   document.addEventListener('shown.bs.tab', function (event) {
+    if (event.target.matches('[data-airport-ranking-title]')) {
+      var title = panel.querySelector('h5[data-airport-ranking-title]');
+      if (title) title.textContent = event.target.dataset.airportRankingTitle;
+    }
     if (event.target.id === 'statistics-tab') { if (!loaded) load(); else charts.forEach(function (chart) { chart.resize(); }); }
   });
   panel.addEventListener('click', function (event) {

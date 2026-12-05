@@ -24,7 +24,7 @@ def snapshot(item):
     return {'status':record_status,'can_open':record_status != 'expired','can_download_pdf':record_status != 'expired',
             'status_label':{'signed':'Signed','expired':'Expired','rescinded':'Rescinded','invalidated':'Invalid','previous':'Previous Version'}[record_status],
             'id': item.pk, 'submission_id': str(item.submission_id), 'flight_index': item.flight_index,
-            'flight_reference': payload.get('flight_reference'), 'flight_id': item.flight_id, 'kind': item.kind, 'kind_label':item.get_kind_display(), 'completed_date': item.completed_date.isoformat(),
+            'flight_reference': payload.get('flight_reference'), 'flight_id': item.flight_id, 'kind': item.kind, 'kind_label':item.display_title, 'completed_date': item.completed_date.isoformat(),
             'supersedes_id': item.supersedes_id, 'replaced_by_id': Endorsement.objects.filter(supersedes=item).values_list('pk', flat=True).first(),
             'invalidation': {'reason':invalidation.reason, 'source':invalidation.source, 'created_at':invalidation.created_at, 'actor_id':invalidation.actor_id} if invalidation else None,
             'fingerprint': item.fingerprint, 'body': payload['body'],

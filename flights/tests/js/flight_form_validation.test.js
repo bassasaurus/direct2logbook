@@ -118,7 +118,8 @@ test('landing counts accept zero and values above twenty but reject invalid whol
 
 test('approach feedback validates matching type and count and ignores deleted or unused rows', () => {
   const prefix='approach_set-0-';
-  const check=values => flightEntryErrors({...valid,...values},simulatorEntryErrors);
+  const check=values => flightEntryErrors({...valid,instrument:'0.1',[prefix+'runway']:'18R',...values},simulatorEntryErrors);
+  assert.equal(check({[prefix+'approach_type']:'ILS',[prefix+'number']:'1',[prefix+'runway']:''})[prefix+'runway'],'Required');
   assert.deepEqual(check({[prefix+'approach_type']:'',[prefix+'number']:''}),{});
   assert.equal(check({[prefix+'approach_type']:'ILS',[prefix+'number']:''})[prefix+'number'],'Enter approach count.');
   for (const number of ['0','-1','1.5','bad','2147483648'])
@@ -148,4 +149,21 @@ test('flight dates cannot exceed the browser local calendar date', () => {
     assert.equal(flightEntryErrors({...valid,date},simulatorEntryErrors,today).date,undefined);
   for (const date of ['Dec 2, 2026', '2026-12-02', '12/2/2026'])
     assert.equal(flightEntryErrors({...valid,date},simulatorEntryErrors,today).date,'Flight date cannot be in the future.');
+});
+
+test('approaches require some actual or simulated instrument time', () => {
+  const values={...valid,'approach_set-0-approach_type':'ILS','approach_set-0-number':'1','approach_set-0-runway':'18R'};
+  assert.ok(flightEntryErrors(values,simulatorEntryErrors).instrument);
+  assert.ok(flightEntryErrors(values,simulatorEntryErrors).simulated_instrument);
+  for (const field of ['instrument','simulated_instrument'])
+    assert.deepEqual(flightEntryErrors({...values,[field]:'0.1'},simulatorEntryErrors),{});
+  assert.deepEqual(flightEntryErrors({...values,'approach_set-0-DELETE':true},simulatorEntryErrors),{});
+});
+
+test('any filled approach field triggers instrument requirement', () => {
+  for (const field of ['approach_type','airport','runway','number']) {
+    const values={...valid,'approach_set-0-number':'',[`approach_set-0-${field}`]:'1'};
+    assert.ok(flightEntryErrors(values,simulatorEntryErrors).instrument,field);
+    assert.ok(flightEntryErrors(values,simulatorEntryErrors).simulated_instrument,field);
+  }
 });

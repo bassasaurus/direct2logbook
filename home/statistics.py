@@ -117,17 +117,22 @@ def flight_statistics(user, requested_year=None, today=None):
                     first_flights.setdefault(key, flight_pk)
             yield day, resolved
 
-    visits = aggregate_visits(routes(), None, year=year)
+    visits = aggregate_visits(routes(), None, year=year, include_lifetime=True)
     career['airport_count'] = len(airports)
-    ranking = []
+    ranking, all_time_ranking = [], []
     for key, visit in visits.items():
-        if visit['total_visits'] <= 0:
-            continue
         airport = airports[key]
-        ranking.append({'code': (airport.iata or airport.icao or str(airport.pk)).upper(),
-                        'name': airport.name, 'location': ', '.join(value for value in (airport.city, airport.state, airport.country) if value),
-                        'visits': visit['total_visits'], 'new': int(visit['first_visit'][:4]) == year, 'id': airport.pk, 'first_flight_pk': first_flights[key]})
-    ranking.sort(key=lambda row: (-row['visits'], row['code'], row['id']))
+        row = {'code': (airport.iata or airport.icao or str(airport.pk)).upper(),
+               'name': airport.name, 'location': ', '.join(value for value in (airport.city, airport.state, airport.country) if value),
+               'visits': visit['total_visits'], 'new': int(visit['first_visit'][:4]) == year,
+               'id': airport.pk, 'first_flight_pk': first_flights[key]}
+        if visit['total_visits'] > 0:
+            ranking.append(row)
+        if visit['lifetime_visits'] > 0:
+            all_time_ranking.append({**{field:value for field,value in row.items() if field != 'new'},
+                                     'visits': visit['lifetime_visits']})
+    for rows in (ranking, all_time_ranking):
+        rows.sort(key=lambda row: (-row['visits'], row['code'], row['id']))
     distance_km = distance_nm * Decimal('1.852')
     # NASA/JPL: equatorial circumference 40,075 km; lunar mean distance
     # 384,400 km; IAU astronomical unit 149,597,870.7 km. Banana = representative 7.5-inch grocery-store fruit (0.1905 m).
@@ -149,5 +154,5 @@ def flight_statistics(user, requested_year=None, today=None):
     return {'distance': distance, 'comparison': comparison, 'career': career, 'year': year, 'years': years, 'summary': summary, 'longest': longest, 'shortest': shortest, 'months': months, 'aircraft': aircraft,
             'airport_count': len(ranking), 'new_airports': sum(row['new'] for row in ranking),
             'new_airport_list': sorted((row for row in ranking if row['new']), key=lambda row: (row['code'], row['id'])),
-            'top_airports': ranking[:10], 'unresolved_routes': unresolved,
+            'top_airports': ranking[:10], 'all_time_top_airports': all_time_ranking[:10], 'unresolved_routes': unresolved,
             'charts': {'months': months, 'aircraft': chart_aircraft}}

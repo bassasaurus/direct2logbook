@@ -4,6 +4,8 @@ from .models import TrainingNotification
 
 
 def queue_notice(*,invitation=None,endorsement=None):
+    from api.push_notifications import queue_push
+    queue_push(invitation=invitation, endorsement=endorsement)
     if invitation is not None:
         if not invitation.issuing_instructor: return
         row,_=TrainingNotification.objects.get_or_create(invitation=invitation,event='initiated')
