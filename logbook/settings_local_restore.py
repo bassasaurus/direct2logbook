@@ -18,6 +18,12 @@ os.environ['DATABASE_URL'] = local_database_url(
 from .settings import *  # noqa: E402,F403
 
 LOCAL_RESTORE_MODE = True
+# Explicit local opt-in only; production and Linux deployments keep their existing key source.
+LOCAL_RESTORE_KEYCHAIN_HELPER = config('LOCAL_RESTORE_KEYCHAIN_HELPER', default='')
+if LOCAL_RESTORE_KEYCHAIN_HELPER:
+    from operations.local_keychain import load_encryption_keys
+    SIGNATURE_ENCRYPTION_KEYS = load_encryption_keys(LOCAL_RESTORE_KEYCHAIN_HELPER)
+    SIGNATURE_ENCRYPTION_KEY_FILE = ''
 if not STRIPE_SECRET_KEY.startswith('sk_test_') or not STRIPE_PUBLISHABLE_KEY.startswith('pk_test_'):
     raise ImproperlyConfigured('Local restore settings require Stripe test secret and publishable keys.')
 

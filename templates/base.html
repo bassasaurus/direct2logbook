@@ -48,7 +48,7 @@
         {% endfor %}
         {% if request.resolver_match.url_name == 'home' %}<div class="home-welcome text-success mb-1">{% include 'account/messages/logged_in.txt' %}</div>{% endif %}
         {% include 'accounts/support_access_banner.html' %}
-        {% include 'blocks/breadcrumb.html' %}
+        {% block page_breadcrumb %}{% include 'blocks/breadcrumb.html' %}{% endblock %}
         {% load page_navigation %}{% page_actions %}
         <div class="page-content-surface">
           {% block content %}
