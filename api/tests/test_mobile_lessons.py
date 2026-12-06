@@ -65,6 +65,33 @@ class MobileLessonTests(SigningFixtures):
         self.assertEqual(self.send({**values,'kind':'IPC'}).status_code,400)
         self.assertEqual(self.send({**values,'strokes':[[[1,1]]]}).status_code,400)
 
+    def test_offline_generated_submission_retries_one_student_request_without_instructor_credentials(self):
+        from uuid import uuid4
+        values = self.fields()
+        values['submission_id'] = str(uuid4())
+        for name in ('instructor_name', 'instructor_certificate', 'issuer_role',
+                     'instructor_date_type', 'instructor_end_date'):
+            values.pop(name, None)
+        preview = self.send(values, 'preview')
+        self.assertTrue(preview.data['valid'], preview.data['errors'])
+        self.assertEqual(len(mail.outbox), 0)
+        response = self.send(values)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(self.send(values).data, response.data)
+        self.assertEqual(EndorsementInvitation.objects.count(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertFalse(Endorsement.objects.exists())
+
+    def test_offline_lesson_still_requires_current_server_validation(self):
+        from uuid import uuid4
+        values = self.fields()
+        values.update(submission_id=str(uuid4()), detail_1='x' * 2001)
+        response = self.send(values)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('detail_1', response.data['errors'])
+        self.assertFalse(EndorsementInvitation.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
     def test_signed_replacement_preserves_original_until_new_signature(self):
         original=self.lesson();before=original.encrypted_data,original.fingerprint
         EndorsementInvitation.objects.update(created_at=timezone.now()-timedelta(minutes=2))
@@ -213,6 +240,11 @@ class MobileLessonTests(SigningFixtures):
         row=EndorsementInvitation.objects.get(pk=response.data['invitation_id'])
         self.assertTrue(row.account_signing)
         self.assertEqual(len(mail.outbox),0)
+        pending=self.api.get(self.url()).data['invitations'][0]
+        self.assertTrue(pending['issuing'])
+        self.assertEqual(pending['signing_method'],'account')
+        self.assertTrue(pending['can_sign_here'])
+        self.assertFalse(pending['can_resend'])
         path=f'/api/mobile/instructor/invitations/{row.pk}/sign/'
         self.assertEqual(self.api.get(path).data['kind'],'LES')
         signature={'strokes':[[[.1,.2],[.7,.5]]],'stroke_aspect_ratio':3,
@@ -227,6 +259,28 @@ class MobileLessonTests(SigningFixtures):
         self.client.force_login(self.user)
         receipt=self.client.get(reverse('endorsement_sign_here',args=[row.pk]),HTTP_ACCEPT='application/json')
         self.assertEqual(receipt.json()['redirect_url'],reverse('instructor_records')+'?instructor_section=lessons')
+
+    def test_edit_device_signing_lesson_keeps_instructor_context_and_signing_method(self):
+        values=self.issuing_fields()
+        original=self.api.post(self.url(True),{'action':'invite','context':{'issuing_instructor':True},
+            'signing_method':'account','fields':values},format='json')
+        self.assertEqual(original.status_code,200,original.data)
+        EndorsementInvitation.objects.filter(pk=original.data['invitation_id']).update(created_at=timezone.now()-timedelta(minutes=2))
+        context={'edit_invitation_id':original.data['invitation_id']}
+        schema=self.api.get(self.url(True),context).data
+        self.assertTrue(schema['issuing_instructor'])
+        edited={field['name']:field['value'] for field in schema['fields']}
+        edited.update(submission_id=schema['submission_id'],detail_1='Corrected TEST ONLY lesson details')
+        context['issuing_instructor']=True
+        response=self.api.post(self.url(True),{'action':'invite','context':context,
+            'signing_method':'account','fields':edited},format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        new=EndorsementInvitation.objects.get(pk=response.data['invitation_id'])
+        self.assertTrue(new.account_signing)
+        self.assertTrue(new.issuing_instructor)
+        old=EndorsementInvitation.objects.get(pk=original.data['invitation_id'])
+        self.assertIsNotNone(old.revoked_at)
+        self.assertEqual(len(mail.outbox),0)
 
     def test_instructor_flight_lesson_email_appears_under_lessons_given_pending(self):
         values=self.issuing_fields()

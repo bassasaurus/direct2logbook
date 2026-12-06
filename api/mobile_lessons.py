@@ -90,8 +90,12 @@ class MobileFlightLessonsView(APIView):
             changes = correction(row)
             if row.revoked_at and not changes:
                 continue
+            from endorsement.participants import can_sign_on_device
             pending.append({'id':row.pk, 'status':'Correction Requested' if changes else 'Expired' if row.expires_at <= timezone.now() else 'Awaiting Instructor Signature',
-                'can_edit':True, 'can_resend':not row.revoked_at, 'correction_reason':changes.reason if changes else ''})
+                'issuing':row.issuing_instructor, 'signing_method':'account' if row.account_signing else 'email',
+                'can_sign_here':can_sign_on_device(request.user,row),
+                'can_edit':True, 'can_resend':not row.revoked_at and not row.account_signing,
+                'correction_reason':changes.reason if changes else ''})
         return Response({'schema_version':1, 'flight':{'id':flight.pk,'index':flight.logbook_number,
             'date':display_date(flight.date),'aircraft':str(flight.aircraft_type)},
             'lessons':list(snapshots.values()),
