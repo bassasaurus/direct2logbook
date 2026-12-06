@@ -1,15 +1,8 @@
-{% extends "socialaccount/base.html" %}
-
+{% extends 'socialaccount/base.html' %}
 {% load i18n %}
-
-{% block head_title %}{% trans "Login Cancelled" %}{% endblock %}
-
+{% block head_title %}{% trans "Sign-In Cancelled" %}{% endblock %}
 {% block account_content %}
-
-<h1>{% trans "Login Cancelled" %}</h1>
-<hr>
-{% url 'account_login' as login_url %}
-
-<p>{% blocktrans %}You decided to cancel logging in to our site using one of your existing accounts. If this was a mistake, please proceed to <a href="{{login_url}}">sign in</a>.{% endblocktrans %}</p>
-
+<h1>{% trans "Sign-In Cancelled" %}</h1>
+<p class="account-intro text-muted">{% trans "Sign-in was cancelled. You can return and choose a sign-in method." %}</p>
+<a class="btn btn-primary w-100" href="{% url 'account_login' %}">{% trans "Back to Sign In" %}</a>
 {% endblock %}

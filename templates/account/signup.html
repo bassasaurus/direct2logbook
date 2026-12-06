@@ -1,51 +1,20 @@
 {% extends "account/base.html" %}
-{% load widget_tweaks %}
-
 {% load i18n %}
-
-{% block head_title %}{% trans "Signup" %}{% endblock %}
-
+{% block head_title %}{% trans "Create Account" %}{% endblock %}
 {% block account_content %}
-<div class="d-flex flex-wrap justify-content-between align-items-baseline">
-  <h1 class="mb-0">{% trans "Sign Up" %}</h1>
-  <p class="mb-0 ms-auto text-end">{% blocktrans %}Already have an account?<a href="{{ login_url }}"> Sign in</a>.{% endblocktrans %}</p>
-</div>
-<hr>
-
-{% trans "Or sign up below" as google_separator %}
+<div class="account-eyebrow">{% trans "Start Your Logbook" %}</div>
+<h1>{% trans "Create Account" %}</h1>
+<p class="account-intro text-muted">{% trans "30-Day Free Trial · No Credit Card Required" %}</p>
+{% trans "Or" as google_separator %}
 {% include "account/snippets/social_buttons.html" with separator_text=google_separator %}
-
 <form class="signup" id="signup_form" method="post" action="{% url 'account_signup' %}">
   {% csrf_token %}
   {{ form.non_field_errors }}
-  <p>{{ form.first_name |add_class:"form-control" |attr:"placeholder:First Name"}}</p>
-  <p>{{ form.first_name.errors }}</p>
-  <p>{{ form.last_name |add_class:"form-control" |attr:"placeholder:Last Name"}}</p>
-  <p>{{ form.last_name.errors }}</p>
-  <p>{{ form.email |add_class:"form-control" |attr:"placeholder:example@email.com"}}</p>
-  <p>{{ form.email.errors }}</p>
-  <p>{{ form.email2 |add_class:"form-control" |attr:"placeholder:email again" }}</p>
-  <p>{{ form.email2.errors }}</p>
-  <p>{{ form.username |add_class:"form-control" |attr:"placeholder:username" }}</p>
-  <p>{{ form.username.errors }}</p>
-  <p>{{ form.password1 |add_class:"form-control" |attr:"placeholder:password" }}</p>
-  <p>{{ form.password1.errors }}</p>
-  <p>{{ form.password2 |add_class:"form-control" |attr:"placeholder:password again" }}</p>
-  <p>{{ form.password2.errors }}</p>
-  {% if form.captcha %}
-    <div class="d-flex justify-content-center my-3">
-      {{ form.captcha }}
-    </div>
-    {% if form.captcha.errors %}
-      <div class="text-danger small text-center" role="alert">{{ form.captcha.errors }}</div>
-    {% endif %}
-  {% endif %}
-  {% if redirect_field_value %}
-  <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}" />
-  {% endif %}
-  <hr>
-  <button class="btn w-100 btn-primary" type="submit">{% trans "Sign Up" %}</button>
-
+  <div class="row gx-3"><div class="col-sm-6">{% include 'account/snippets/field.html' with field=form.first_name %}</div><div class="col-sm-6">{% include 'account/snippets/field.html' with field=form.last_name %}</div></div>
+  {% for field in form %}{% if field.name != 'first_name' and field.name != 'last_name' and field.name != 'captcha' %}{% include 'account/snippets/field.html' %}{% endif %}{% endfor %}
+  {% if form.captcha %}<div class="account-captcha mb-3">{{ form.captcha }}</div>{{ form.captcha.errors }}{% endif %}
+  {% if redirect_field_value %}<input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">{% endif %}
+  <button class="btn btn-primary w-100" type="submit">{% trans "Create Account" %}</button>
 </form>
-
+<p class="account-bottom-link">{% trans "Already Have an Account?" %} <a href="{{ login_url }}">{% trans "Sign In" %}</a></p>
 {% endblock %}

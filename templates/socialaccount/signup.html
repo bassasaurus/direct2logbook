@@ -6,7 +6,7 @@
 {% block head_title %}{% trans "Signup" %}{% endblock %}
 
 {% block account_content %}
-    <h1>{% trans "Sign Up" %}</h1>
+    <h1>{% trans "Create Account" %}</h1>
   <hr>
 
 <p>{% blocktrans with provider_name=account.get_provider.name site_name=site.name %}You are about to use your {{provider_name}} account to login to
@@ -16,12 +16,12 @@
   {% csrf_token %}
   {{ form.non_field_errors }}
   {% for field in form %}
-    <p>{{ field.label_tag }} {{ field|add_class:"form-control" }} {{ field.errors }}</p>
+    {% include 'account/snippets/field.html' %}
   {% endfor %}
   {% if redirect_field_value %}
   <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}" />
   {% endif %}
-  <button class="btn btn-outline-secondary" type="submit">{% trans "Sign Up" %} &raquo;</button>
+  <button class="btn btn-primary w-100" type="submit">{% trans "Create Account" %}</button>
 </form>
 
 {% endblock %}

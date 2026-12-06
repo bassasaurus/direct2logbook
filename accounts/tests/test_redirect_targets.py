@@ -64,9 +64,9 @@ class AnonymousPasswordResetTests(TestCase):
             response = self.client.get(reverse('account_reset_password'))
             self.assertEqual(response.status_code, 200)
             self.assertContains(response, 'name="email"')
-            self.assertContains(response, 'Reset My Password')
+            self.assertContains(response, 'Send Reset Link')
             confirmation = self.client.get(reverse('account_password_reset_done'))
-            self.assertContains(confirmation, 'We have sent you an e-mail.')
+            self.assertContains(confirmation, 'If an account exists')
 
     def test_valid_email_reset_link_does_not_require_login(self):
         user = get_user_model().objects.create_user(username='reset_redirect', email='reset@example.com', password='old-secret123')
