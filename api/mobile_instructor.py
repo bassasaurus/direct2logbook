@@ -146,6 +146,7 @@ class MobileInstructorSigningView(APIView):
         if not form.is_valid():
             raise ValidationError('Endorsement details need review. Start a new request.')
         return {'signed':False,'kind':form.cleaned_data['kind'],'title':short_label(form.cleaned_data['kind']),
+            'display_title':row.endorsement_title,
             'designator':faa_designator(form.cleaned_data['kind']),'body':form.cleaned_data['expected_body'],
             'credentials':draft_preview(form)['credentials'],'consent':consent_for(form)}
 
