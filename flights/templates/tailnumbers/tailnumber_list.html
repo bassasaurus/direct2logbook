@@ -9,7 +9,7 @@
       <label class="visually-hidden" for="aircraft-filter">Filter by aircraft type or registration</label>
       <div class="input-group">
         <input type="search" id="aircraft-filter" class="form-control" placeholder="Aircraft type or registration" autocomplete="off" aria-controls="aircraft-filter-results">
-        <button type="button" id="aircraft-filter-clear" class="btn btn-link">Clear</button>
+        <button type="button" id="aircraft-filter-clear" class="btn btn-outline-secondary">Clear</button>
       </div>
     </div>
     <span class="small text-muted">{{ aircraft_groups|length }} Aircraft · {{ tailnumbers|length }} Tailnumber{{ tailnumbers|length|pluralize }}</span>
@@ -23,7 +23,7 @@
       <section class="card aircraft-list-card mb-2" data-aircraft-group aria-labelledby="aircraft-heading-{{ aircraft.grouper.pk }}">
         <div class="card-body">
           <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <a class="text-dark"
+            <a class="aircraft-type-link"
               href="{% url 'aircraft_detail' aircraft.grouper.pk %}">
               <h4 class="h5 mb-0" id="aircraft-heading-{{ aircraft.grouper.pk }}" data-aircraft-type data-preserve-case>{{ aircraft.grouper }}</h4>
             </a>

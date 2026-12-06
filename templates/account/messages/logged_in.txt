@@ -1,4 +1,4 @@
-{% load account %}
 {% load i18n %}
-{% user_display user as name %}
-{% blocktrans %}Welcome back {{name}}.{% endblocktrans %}
+{% with name=user.get_full_name %}
+{% if name %}{% blocktrans %}Welcome back {{ name }}.{% endblocktrans %}{% else %}{% trans "Welcome back." %}{% endif %}
+{% endwith %}

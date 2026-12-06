@@ -22,7 +22,7 @@
           <p id="pdf-export-error" class="text-danger small mt-2 mb-0" role="alert" hidden></p>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
           <button id="pdf-export-submit" type="submit" class="btn btn-primary" data-validation-request>Generate PDF</button>
         </div>
       </form>
@@ -38,7 +38,7 @@
     var exportError = $('#pdf-export-error');
     function updateChoices() {
       var hasEntries = form.find('[name="sections"][value="flights"], [name="sections"][value="simulators"]').is(':checked');
-      var lessons = form.find('[name="sections"][value="lessons"]');
+      var lessons = form.find('[name="sections"][value="lessons"], [name="sections"][value="remarks"]');
       if (!hasEntries) lessons.prop('checked', false);
       lessons.prop('disabled', !hasEntries);
       $('#pdf-export-submit').prop('disabled', !form.find('[name="sections"]:checked').length);

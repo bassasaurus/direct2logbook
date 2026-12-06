@@ -20,7 +20,7 @@
           <div class="d-flex mt-1">
             <form method="post" action="{% url 'web_reminder_action' %}">{% csrf_token %}
               <input type="hidden" name="key" value="{{ card.hidden_status.token }}">
-              <button name="action" value="restore" class="btn btn-link px-0">Restore</button>
+              <button name="action" value="restore" class="btn btn-outline-secondary">Restore</button>
             </form>
           </div>
           {% else %}{% with reminder=card.reminder %}
@@ -43,16 +43,16 @@
             {% if card.hidden_status %}
             <form method="post" action="{% url 'web_reminder_action' %}" class="me-auto">{% csrf_token %}
               <input type="hidden" name="key" value="{{ card.hidden_status.token }}">
-              <button type="submit" name="action" value="restore" class="btn btn-link px-0">Restore</button>
+              <button type="submit" name="action" value="restore" class="btn btn-outline-secondary">Restore</button>
             </form>
             {% endif %}            {% if card.milestone_state and reminder.dismissed_key %}
-            <form method="post" action="{% url 'restore_dashboard_reminder' reminder.pk %}" class="me-auto">{% csrf_token %}<button type="submit" class="btn btn-link px-0">Restore</button></form>
+            <form method="post" action="{% url 'restore_dashboard_reminder' reminder.pk %}" class="me-auto">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Restore</button></form>
             {% endif %}
 
-            <a class="btn btn-link px-0 ms-auto" href="{% url 'edit_reminder' reminder.pk %}">Edit</a>
+            <a class="btn ms-auto btn-outline-secondary" href="{% url 'edit_reminder' reminder.pk %}">Edit</a>
             <form method="post" action="{% url 'remove_reminder' reminder.pk %}" data-submit-feedback="delete">
               {% csrf_token %}
-              <button class="btn btn-link text-danger px-0" type="submit" data-confirm-removal
+              <button class="btn btn-outline-danger" type="submit" data-confirm-removal
                 data-confirm-title="Remove {% if reminder.is_dated %}Reminder{% else %}Milestone{% endif %}?"
                 data-confirm-detail="{{ reminder.progress_label|default:reminder.title }}"
                 data-confirm-message="Remove this {% if reminder.is_dated %}reminder{% else %}milestone{% endif %} from your account? Its alert will be removed from all devices after sync.">Remove</button>

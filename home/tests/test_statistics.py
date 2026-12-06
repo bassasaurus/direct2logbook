@@ -284,3 +284,79 @@ class FlightStatisticsTests(TestCase):
         self.assertIn('id="airports-year-tab"',html)
         self.assertIn('id="airports-all-time-tab"',html)
         self.assertIn('Top 10 Most-Visited Airports of All Time',html)
+
+
+@override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'statistics-period-tests'}})
+class StatisticsCacheTests(TestCase):
+    today = FlightStatisticsTests.today
+    setUp = FlightStatisticsTests.setUp
+    flight = FlightStatisticsTests.flight
+    report = FlightStatisticsTests.report
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        FlightStatisticsTests.setUp(self)
+
+    def test_warm_report_uses_one_lightweight_flight_query_and_no_airport_lookup(self):
+        self.flight(date(2026, 1, 1))
+        first = self.report()
+        with patch('home.statistics.matching_airports', side_effect=AssertionError('Cached routes must be reused')):
+            with self.assertNumQueries(1):
+                self.assertEqual(self.report(), first)
+
+    def test_switching_year_reuses_route_resolution(self):
+        from home.statistics import _resolved_history
+        self.flight(date(2025, 1, 1))
+        self.flight(date(2026, 1, 1))
+        with patch('home.statistics._resolved_history', wraps=_resolved_history) as resolve:
+            self.report(2026)
+            self.report(2025)
+        self.assertEqual(resolve.call_count, 1)
+
+    def test_old_hours_change_refreshes_career_but_not_unrelated_year(self):
+        from home.statistics import _yearly_summary
+        older = self.flight(date(2024, 1, 1))
+        self.flight(date(2026, 1, 1))
+        self.report()
+        Flight.objects.filter(pk=older.pk).update(duration='5.0')
+        with patch('home.statistics._yearly_summary', wraps=_yearly_summary) as annual:
+            report = self.report()
+        annual.assert_not_called()
+        self.assertEqual(report['career']['busiest_year']['hours'], Decimal('5.0'))
+        self.assertEqual(report['summary']['hours'], Decimal('1.0'))
+
+    def test_prior_year_change_refreshes_the_comparison(self):
+        from home.statistics import _yearly_summary
+        earlier = self.flight(date(2025, 1, 1))
+        self.flight(date(2026, 1, 1))
+        self.report()
+        Flight.objects.filter(pk=earlier.pk).update(duration='3.0')
+        with patch('home.statistics._yearly_summary', wraps=_yearly_summary) as annual:
+            report = self.report()
+        self.assertEqual(annual.call_count, 1)
+        self.assertEqual(report['comparison']['rows'][0]['previous'], Decimal('3.0'))
+
+    def test_route_edits_and_deletions_refresh_airport_history(self):
+        row = self.flight(date(2026, 1, 1), route='AAA-BBB')
+        self.report()
+        Flight.objects.filter(pk=row.pk).update(route='AAA-CCC')
+        report = self.report()
+        self.assertEqual({item['code'] for item in report['top_airports']}, {'AAA', 'CCC'})
+        row.delete()
+        self.assertEqual(self.report()['summary']['flights'], 0)
+        self.assertEqual(self.report()['top_airports'], [])
+
+    def test_cached_reports_remain_account_scoped(self):
+        self.flight(date(2026, 1, 1))
+        self.report()
+        report = flight_statistics(self.other, 2026, today=self.today)
+        self.assertEqual(report['summary']['flights'], 0)
+        self.assertEqual(report['top_airports'], [])
+
+    def test_cache_outage_does_not_block_statistics(self):
+        from home.statistics import _cached
+        with patch('django.core.cache.cache.get', side_effect=RuntimeError('cache down')), \
+             patch('django.core.cache.cache.set', side_effect=RuntimeError('cache down')), \
+             self.assertLogs('home.statistics', level='WARNING'):
+            self.assertEqual(_cached('test-only', lambda: {'flights': 2}), {'flights': 2})

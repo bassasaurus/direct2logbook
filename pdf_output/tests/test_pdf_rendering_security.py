@@ -81,3 +81,42 @@ class PDFRenderingSecurityTests(SimpleTestCase):
             result = render_sample('Alex', 'Pilot', signature=signature)
         self.assertTrue(result.startswith(b'%PDF-'))
         self.assertGreaterEqual(len(calls), 2)
+
+    def test_footer_prints_pilot_name_and_exact_signature_image_hash(self):
+        import base64
+        import hashlib
+        from io import BytesIO
+        from PIL import Image
+        import pdfplumber
+        image = BytesIO()
+        Image.new('RGB', (10, 10), color='white').save(image, format='PNG')
+        signature = 'data:image/png;base64,' + base64.b64encode(image.getvalue()).decode('ascii')
+        pdf = render_sample('Alex', 'Pilot', signature=signature)
+        expected = hashlib.sha256(image.getvalue()).hexdigest()
+        with pdfplumber.open(BytesIO(pdf)) as document:
+            signed_pages = [page for page in document.pages if 'I certify' in (page.extract_text() or '')]
+            self.assertTrue(signed_pages)
+            for page in signed_pages:
+                text = page.extract_text()
+                self.assertIn('Alex Pilot', text)
+                self.assertIn('Signature Hash (SHA-256): ' + expected, text)
+
+    def test_missing_signature_does_not_claim_a_signature_hash(self):
+        from io import BytesIO
+        import pdfplumber
+        with pdfplumber.open(BytesIO(render_sample('Alex', 'Pilot'))) as document:
+            self.assertNotIn('Signature Hash (SHA-256)', '\n'.join(page.extract_text() or '' for page in document.pages))
+
+    def test_legacy_stored_signature_has_the_same_hash_footer(self):
+        import hashlib
+        from io import BytesIO
+        from PIL import Image
+        import pdfplumber
+        image = BytesIO()
+        Image.new('RGB', (10, 10), color='white').save(image, format='PNG')
+        data = image.getvalue()
+        with patch('pdf_output.pdf_generate_task._derive_storage_key_from_signature', return_value='test-signature.png'),              patch('pdf_output.pdf_generate_task.default_storage.open', side_effect=lambda *args, **kwargs: BytesIO(data)):
+            result = render_sample('Alex', 'Pilot', signature='test-signature.png')
+        with pdfplumber.open(BytesIO(result)) as document:
+            text = '\n'.join(page.extract_text() or '' for page in document.pages)
+        self.assertIn(hashlib.sha256(data).hexdigest(), text)

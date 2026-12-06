@@ -466,17 +466,40 @@ body.app-layout {
   white-space: nowrap;
 }
 
+.logbook-page-remarks, .logbook-page-lesson {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: .2rem .25rem;
+  cursor: help;
+  font-size: .55rem;
+  line-height: 1;
+  font-weight: 700;
+  color: inherit;
+}
+
+.logbook-page-remarks { top: auto; bottom: 0; left: 0; right: auto; }
+.logbook-page-lesson { top: auto; bottom: 0; }
+
+#logbook .logbook-flight-row > td { vertical-align: top; }
+.logbook-approach-grid { display: grid; grid-template-columns: repeat(2, max-content); column-gap: .75rem; line-height: 1.05rem; }
+
+.logbook-cell-primary { min-height: 1.25rem; line-height: 1.25rem; }
+.logbook-cell-secondary { min-height: 1.05rem; line-height: 1.05rem; }
+.logbook-category-total, .logbook-index, .logbook-route-remarks, .logbook-route-lesson { font-size: .65rem; }
+
 #logbook .logbook-stripe { background-color: #f2f2f2; }
 #logbook .logbook-remarks-preview > td {
   background: #f4f8fc;
   padding: .75rem;
+  padding-left: 4rem;
   border-bottom: 1px solid #dee2e6;
   text-align: left;
 }
 .logbook-remarks-content {
   position: sticky;
-  left: .75rem;
-  max-width: min(65rem, calc(100vw - 4rem));
+  left: 4rem;
+  max-width: min(65rem, calc(100vw - 8rem));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1096,7 +1119,7 @@ table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a,
 .aircraft-list-page .card-body { padding: .75rem; }
 .aircraft-list-card .aircraft-list-registrations { border-top: 1px solid var(--bs-border-color, #dee2e6); }
 .aircraft-list-card .aircraft-tailnumber-grid { column-gap: .75rem; row-gap: .4rem; }
-.aircraft-list-card [data-aircraft-type] { overflow-wrap: anywhere; }
+.aircraft-list-card [data-aircraft-type] { overflow-wrap: anywhere; color: inherit; font-size: 1.875rem; }
 
 /* Square single-choice controls keep native radio grouping and keyboard support. */
 body:not(.app-admin) .form-check-input[type="radio"] { border-radius: .25em; flex-shrink: 0; }
@@ -1204,3 +1227,11 @@ form fieldset[data-required-choice]:not(:has(input:checked)) .form-check-input {
 .statistics-distance-comparisons > div:last-child { border-bottom: 0; }
 
 .statistics-distance-units .btn { padding: .1rem .35rem; font-size: .75rem; }
+
+/* Account forms share the site's available width on phones and half on desktop. */
+.account-form-width { width: 100%; margin-inline: auto; }
+@media (min-width: 992px) {
+  .account-form-width { width: 50%; }
+}
+
+.home-welcome { font-size: 1rem; }

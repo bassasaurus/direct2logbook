@@ -116,7 +116,7 @@ def partition_sessions(records):
             [record for record in records if record.simulator])
 
 
-def simulator_addendum(records, width, *, lessons=None):
+def simulator_addendum(records, width, *, lessons=None, include_remarks=True):
     """Device hours stay separate from aircraft hours, with repeating headings."""
     from decimal import Decimal
     from reportlab.platypus import LongTable
@@ -140,7 +140,7 @@ def simulator_addendum(records, width, *, lessons=None):
                      cell(record.aircraft_type), cell(' '.join(filter(None, [record.device_type, record.atd_type, record.device_id])) or record.registration),
                      cell(record.training_program), f'{record.duration:.1f}',
                      f'{record.simulated_instrument or 0:.1f}', cell(approaches), 'Yes' if holding else '—'])
-        details = flight_record_details(record, simulator=True)
+        details = flight_record_details(record, simulator=True, include_remarks=include_remarks)
         content = [cell(line) for line in details]
         lesson = lessons.get(getattr(record, 'pk', None))
         if lesson:
@@ -179,14 +179,15 @@ def simulator_addendum(records, width, *, lessons=None):
     return table
 
 
-def aircraft_type_cell(aircraft, style):
+def aircraft_type_cell(aircraft, style, cumulative_hours=None):
     from flights.aircraft_classification import summary_key
     category = getattr(aircraft, 'aircraft_category', '')
     aircraft_class = getattr(aircraft, 'aircraft_class', '')
     classification = summary_key(category, aircraft_class)
     text = escape(str(aircraft))
     if classification:
-        text += f'<br/><font size="8" color="#64748b">{escape(classification)}</font>'
+        hours = f' {cumulative_hours:.1f}' if cumulative_hours is not None else ''
+        text += f'<br/><font size="6.5" color="#64748b">{escape(classification)}{hours}</font>'
     return Paragraph(text, style)
 
 
@@ -217,10 +218,10 @@ def ground_training_addendum(records, width):
     return content
 
 
-def flight_record_details(record, *, simulator=False):
+def flight_record_details(record, *, simulator=False, include_remarks=True):
     lines = []
     remarks = getattr(record, 'remarks', '')
-    if remarks:
+    if include_remarks and remarks:
         lines.append('Remarks: ' + str(remarks))
     full_stops = getattr(record, 'night_full_stop_count', None)
     if full_stops is not None and not simulator:
@@ -230,16 +231,39 @@ def flight_record_details(record, *, simulator=False):
     if simulator and hasattr(record, 'remarks'):
         if getattr(record, 'route', ''):
             lines.append('Recorded Route: ' + str(record.route))
-        lines.append('Training Location: Not Recorded Separately; See Remarks.')
+        lines.append('Training Location: Not Recorded Separately' + ('; See Remarks.' if include_remarks else '.'))
     if any(not getattr(item, 'airport', '') for item in record.approach_set.all()):
-        lines.append('Approach Locations: Not Recorded Separately; See Remarks.')
+        lines.append('Approach Locations: Not Recorded Separately' + ('; See Remarks.' if include_remarks else '.'))
     return lines
 
 
-def flight_route_cell(record, style):
+def flight_route_cell(record, style, *, include_remarks=True):
     text = escape(str(record.route or ''))
-    details = flight_record_details(record)
+    details = flight_record_details(record, include_remarks=include_remarks)
     if details:
         text += '<br/><font size="7.5" color="#475569">' + '<br/>'.join(
             escape(line).replace('\n', '<br/>') for line in details) + '</font>'
     return Paragraph(text, style)
+
+
+def approach_cell(approaches, style):
+    """Print airport/type/count in two columns when four or more types are logged."""
+    entries = []
+    for item in approaches:
+        parts = [getattr(item, 'airport', ''), item.approach_type or 'Unspecified']
+        if getattr(item, 'runway', ''):
+            parts.append('RWY ' + item.runway)
+        count = item.number if item.number is not None else '?'
+        entries.append(Paragraph(escape(' '.join(filter(None, parts)) + f' × {count}'), style))
+    if not entries:
+        return ''
+    if len(entries) < 4:
+        return Paragraph('<br/>'.join(item.text for item in entries), style)
+    rows = [entries[index:index+2] for index in range(0, len(entries), 2)]
+    if len(rows[-1]) == 1:
+        rows[-1].append('')
+    table = Table(rows, colWidths=[44, 44], hAlign='LEFT')
+    table.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 3),
+        ('TOPPADDING', (0, 0), (-1, -1), 0), ('BOTTOMPADDING', (0, 0), (-1, -1), 0)]))
+    return table

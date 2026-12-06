@@ -7,14 +7,16 @@ from endorsement import test_endorsements as fixtures
 class FlightIndexTests(TestCase):
     setUp = fixtures.EndorsementTests.setUp
 
-    def test_logbook_places_numeric_index_above_date_without_separate_column(self):
+    def test_logbook_places_numeric_index_below_date_without_separate_column(self):
         self.user.profile.free_access=True;self.user.profile.save(update_fields=['free_access'])
         self.client.force_login(self.user)
         response=self.client.get(reverse('flight_list'))
         self.assertContains(response,f'Index {self.flight.logbook_number}')
         self.assertNotContains(response,'>Index</th>')
         text=response.content.decode()
-        self.assertLess(text.index(f'Index {self.flight.logbook_number}'),text.index('logbook-detail-link'))
+        self.assertLess(text.index('logbook-detail-link'),text.index(f'Index {self.flight.logbook_number}'))
+        self.assertNotContains(response, '>Sim</th>')
+        self.assertNotContains(response, '>Remarks</th>')
 
     def test_index_lookup_opens_owned_flight_and_never_another_accounts_flight(self):
         self.user.profile.free_access=True;self.user.profile.save(update_fields=['free_access'])

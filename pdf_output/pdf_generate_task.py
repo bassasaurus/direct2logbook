@@ -265,6 +265,8 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None):
             "Powered by Direct2Logbook.com"
         )
 
+        # Hash the exact signature image bytes; this is not a PDF digital signature.
+        signature_hash = None
         # Draw signature from storage if exists (use storage name, not URL)
         try:
             logger.debug("PDF sig: checking signature for user=%s", user.pk)
@@ -273,18 +275,21 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None):
                 raw = sig.rendered_signature
                 if raw and isinstance(raw, str) and raw.startswith('data:image'):
                     import base64
-                    from io import BytesIO
                     header, encoded = raw.split(',', 1)
                     img_bytes = base64.b64decode(encoded)
                     reader = ImageReader(BytesIO(img_bytes))
                     canvas.drawImage(reader, 240, 50, width=100,
                                      height=40, mask='auto')
+                    signature_hash = hashlib.sha256(img_bytes).hexdigest()
                 else:
                     sig_key = _derive_storage_key_from_signature(sig)
                     if sig_key:
-                        reader = _image_reader_from_storage(sig_key)
+                        with default_storage.open(sig_key, 'rb') as fh:
+                            img_bytes = fh.read()
+                        reader = ImageReader(BytesIO(img_bytes))
                         canvas.drawImage(
                             reader, 240, 50, width=100, height=40, mask='auto')
+                        signature_hash = hashlib.sha256(img_bytes).hexdigest()
         except SoftTimeLimitExceeded:
             raise
         except Exception as e:
@@ -299,6 +304,15 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None):
         canvas.setStrokeColorRGB(0, 0, 0)
         canvas.setLineWidth(0.5)
         canvas.line(240, 50, 480, 50)
+        pilot_name = ' '.join(filter(None, [user.first_name, user.last_name]))
+        canvas.setFont('Helvetica', 8)
+        canvas.drawString(240, 39, pilot_name)
+        if signature_hash:
+            hash_label = 'Signature Hash (SHA-256): ' + signature_hash
+            from reportlab.pdfbase.pdfmetrics import stringWidth
+            hash_size = min(5.5, 240 * 5.5 / stringWidth(hash_label, 'Helvetica', 5.5))
+            canvas.setFont('Helvetica', hash_size)
+            canvas.drawString(240, 28, hash_label)
 
         canvas.setFont('Helvetica', 10)
         page_number_text = f"{doc_.page}"
@@ -507,7 +521,8 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None):
     if include_training:
         if not chosen_sections.intersection(('flights', 'simulators')):
             flight_objects = flight_objects.none()
-        flight_objects = list(flight_objects.select_related('aircraft_type', 'registration').prefetch_related('approach_set', 'holding_set'))
+        from flights.cumulative_hours import with_cumulative_category_hours
+        flight_objects = list(with_cumulative_category_hours(flight_objects).select_related('aircraft_type', 'registration').prefetch_related('approach_set', 'holding_set'))
         from .training_rows import signed_lessons, partition_sessions
         lesson_records = signed_lessons(user, flight_objects) if 'lessons' in chosen_sections else {}
         flight_objects, simulator_sessions = partition_sessions(flight_objects)
@@ -533,11 +548,14 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None):
         date_str = display_date(f.date)
         if getattr(f, 'logbook_number', None) is not None:
             index_label = str(f.logbook_number)
-            date_str = Paragraph(f'<font size="8" color="#64748b">{index_label}</font><br/>{escape(date_str)}', approach_style)
+            date_str = Paragraph(f'<font size="6.5" color="#64748b">{index_label}</font><br/>{escape(date_str)}', approach_style)
         from flights.approach_locations import approach_label
         approach_lines = [escape(f'{approach_label(approach)} × {approach.number}')
                           for approach in f.approach_set.all()]
         appr = Paragraph('<br/>'.join(approach_lines), approach_style) if approach_lines else ''
+        if include_training:
+            from .training_rows import approach_cell
+            appr = approach_cell(list(f.approach_set.all()), approach_style)
         hold = 'Yes' if getattr(f, 'hold', False) or any(h.hold for h in f.holding_set.all()) else '-'
 
         def dec_or_zero(val):
@@ -612,8 +630,8 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None):
         disp_row = [display_cell(row[i], i) for i in range(len(row))]
         if include_training:
             from .training_rows import aircraft_type_cell, flight_route_cell
-            disp_row[1] = aircraft_type_cell(flight_objects[row_index].aircraft_type, approach_style)
-            disp_row[3] = flight_route_cell(flight_objects[row_index], approach_style)
+            disp_row[1] = aircraft_type_cell(flight_objects[row_index].aircraft_type, approach_style, getattr(flight_objects[row_index], 'cumulative_category_hours', None))
+            disp_row[3] = flight_route_cell(flight_objects[row_index], approach_style, include_remarks='remarks' in chosen_sections)
             for column in (2,):
                 disp_row[column] = Paragraph(escape(disp_row[column]), approach_style)
         logbook_display_rows.append(disp_row)
@@ -665,7 +683,7 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None):
         # Reserve real print space rather than scaling a very wide table's text
         # down to fit. Long routes and approach lists grow vertically.
         from reportlab.pdfbase.pdfmetrics import stringWidth
-        col_widths = [70, 45, 50, 169, 28, 24, 24, 24, 28, 24, 74, 24, 26, 26, 26, 24, 24, 24]
+        col_widths = [70, 70, 50, 124, 28, 24, 24, 24, 28, 24, 94, 24, 26, 26, 26, 24, 24, 24]
         for column in numeric_cols:
             col_widths[column] = max(col_widths[column], stringWidth(total_width_row[column], 'Helvetica', 8.5) + 4)
         proto_style = TableStyle([
@@ -839,7 +857,7 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None):
             if story:
                 story.append(PageBreak())
             story.append(Paragraph('Simulator Sessions - Addendum', styles['Heading2']))
-            story.append(simulator_addendum(simulator_sessions, doc.width - 12, lessons=lesson_records))
+            story.append(simulator_addendum(simulator_sessions, doc.width - 12, lessons=lesson_records, include_remarks='remarks' in chosen_sections))
         from .training_rows import ground_training_records, ground_training_addendum
         ground_records = list(ground_training_records(user)) if 'ground' in chosen_sections else []
         if ground_records:

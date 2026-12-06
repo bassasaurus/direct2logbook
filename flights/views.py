@@ -316,7 +316,8 @@ class FlightList(LoginRequiredMixin, ProfileNotActiveMixin, ListView):
                                        invalidation__isnull=True, replacement__isnull=True)))
         if self.request.GET.get('errors') == '1':
             queryset = queryset.filter(flight_error_filter())
-        return (queryset
+        from .cumulative_hours import with_cumulative_category_hours
+        return (with_cumulative_category_hours(queryset)
                 .select_related('aircraft_type', 'registration')
                 .prefetch_related('approach_set', 'holding_set')
                 .order_by('-date', 'pk'))
@@ -332,7 +333,13 @@ class FlightList(LoginRequiredMixin, ProfileNotActiveMixin, ListView):
 
         page = context['page_obj']
         visible_pages = set(page.paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1))
-        page_dates = list(page.paginator.object_list.values_list('date', flat=True))
+        from django.db.models import BooleanField, Case, Value, When
+        from django.db.models.functions import Trim
+        page_records = list(page.paginator.object_list.annotate(
+            trimmed_remarks=Trim('remarks'),
+            page_has_remarks=Case(When(trimmed_remarks__gt='', then=Value(True)),
+                                  default=Value(False), output_field=BooleanField()),
+        ).values_list('date', 'page_has_remarks', 'has_signed_lesson'))
         page_links = []
         gap = 0
         in_gap = False
@@ -341,8 +348,11 @@ class FlightList(LoginRequiredMixin, ProfileNotActiveMixin, ListView):
             if hidden and not in_gap:
                 gap += 1
                 page_links.append({'gap_button': gap})
-            dates = page_dates[(number - 1) * self.paginate_by:number * self.paginate_by]
+            records = page_records[(number - 1) * self.paginate_by:number * self.paginate_by]
+            dates = [record[0] for record in records]
             page_links.append({'number': number, 'gap': gap if hidden else None,
+                               'has_remarks': any(record[1] for record in records),
+                               'has_lessons': any(record[2] for record in records),
                                'oldest': dates[-1] if dates else None,
                                'newest': dates[0] if dates else None})
             in_gap = hidden
@@ -350,6 +360,21 @@ class FlightList(LoginRequiredMixin, ProfileNotActiveMixin, ListView):
         context['jump_month'] = self.request.GET.get('jump_month', '')
         context['logbook_page_links'] = page_links
         context['page_flights'] = list(page.object_list)
+        from endorsement.models import Endorsement
+        lessons = Endorsement.objects.filter(
+            user=self.request.user, kind='LES', flight_id__in=[flight.pk for flight in context['page_flights']],
+            invalidation__isnull=True, replacement__isnull=True)
+        by_flight = {lesson.flight_id: lesson for lesson in lessons}
+        from endorsement.rendering import render_signature
+        from .aircraft_classification import summary_key
+        for flight in context['page_flights']:
+            flight.logbook_classification = summary_key(flight.aircraft_type.aircraft_category, flight.aircraft_type.aircraft_class)
+            lesson = by_flight.get(flight.pk)
+            flight.logbook_lesson = {'pk': lesson.pk, **lesson.signed_data} if lesson else None
+            if flight.logbook_lesson:
+                signed = flight.logbook_lesson
+                signed['signature_image'] = render_signature(signed['strokes'], signed['aspect_ratio'])
+        context['object_list'] = context['page_flights']
 
         from pdf_output.models import PDFRequest
         context['pdf_request'] = PDFRequest.objects.filter(user=self.request.user).first()

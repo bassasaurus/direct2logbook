@@ -85,6 +85,8 @@
     });
   }
   function load(year) {
+    // Download chart code alongside the report rather than waiting for its HTML.
+    loadLibrary().catch(function () { /* draw() provides the accessible fallback. */ });
     var id = ++generation;
     if (request) request.abort();
     request = new AbortController();
@@ -104,7 +106,7 @@
       if (id !== generation || error.name === 'AbortError') return;
       if (status) {
         status.textContent = 'Stats Could Not Be Loaded. '; status.classList.add('text-danger');
-        var retry = document.createElement('button'); retry.type = 'button'; retry.className = 'btn btn-link btn-sm p-0';
+        var retry = document.createElement('button'); retry.type = 'button'; retry.className = 'btn btn-outline-secondary btn-sm';
         retry.dataset.statisticsRetry = year || ''; retry.textContent = 'Retry'; status.appendChild(retry);
       }
       var select = panel.querySelector('[data-statistics-year]');

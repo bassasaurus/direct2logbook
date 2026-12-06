@@ -1,4 +1,4 @@
-{% extends 'layouts/card_page.html' %}
+{% extends 'layouts/account_page.html' %}
 {% load widget_tweaks %}
 
 {% load i18n %}
@@ -7,7 +7,7 @@
 
 {% block card_content %}
 <div class="row justify-content-center">
-  <div class="col-12 col-lg-6">
+  <div class="col-12">
     <h1>{% trans "E-mail Addresses" %}</h1>
     <hr>
     {% if emailaddresses %}
@@ -35,10 +35,10 @@
         {% endfor %}
         <br>
         <div class="buttonHolder">
-          <button class="btn btn-link" type="submit" name="action_primary">{% trans 'Make Primary' %}</button>
-          <button class="btn btn-link" type="submit" name="action_send">{% trans 'Re-send Verification' %}</button>
+          <button class="btn btn-outline-secondary" type="submit" name="action_primary">{% trans 'Make Primary' %}</button>
+          <button class="btn btn-outline-secondary" type="submit" name="action_send">{% trans 'Re-send Verification' %}</button>
           {% if can_remove_email %}
-          <button class="btn btn-link text-danger" type="submit" name="action_remove" data-confirm-removal data-confirm-title="Remove Email Address?" data-confirm-message="Remove this email address from your account?">{% trans 'Remove' %}</button>
+          <button class="btn btn-outline-danger" type="submit" name="action_remove" data-confirm-removal data-confirm-title="Remove Email Address?" data-confirm-message="Remove this email address from your account?">{% trans 'Remove' %}</button>
           {% endif %}
         </div>
 
@@ -56,7 +56,7 @@
     <form method="post" action="{% url 'account_email' %}" class="add_email">
       {% csrf_token %}
       <p>{{ form.email |add_class:"form-control" |attr:"placeholder: add an email here" }}</p>
-      <button class="btn w-100 btn-link" name="action_add" type="submit">{% trans "Add E-mail" %}</button>
+      <button class="btn w-100 btn-primary" name="action_add" type="submit">{% trans "Add E-mail" %}</button>
       <hr>
     </form>
   </div>

@@ -7,7 +7,7 @@
       <input type="text" id="logbook-jump-month" placeholder="Select Date" autocomplete="off" name="jump_month" class="form-control pe-5" value="{{ jump_month }}">
       <span class="ion-calendar position-absolute top-50 end-0 translate-middle-y me-3" style="pointer-events:none" aria-hidden="true"></span>
     </div>
-    <button type="submit" class="btn btn-link">Go</button>
+    <button type="submit" class="btn btn-primary">Go</button>
   </div>
 </form>
 
@@ -26,9 +26,9 @@
       {% if item.gap_button %}
         <li class="page-item"><button type="button" class="page-link" data-expand-pages="{{ item.gap_button }}" aria-label="Show hidden page numbers" aria-expanded="false">…</button></li>
       {% elif page_obj.number == item.number %}
-        <li class="page-item active"><span class="page-link fw-bold" aria-current="page" tabindex="0" data-page-dates title="{{ item.oldest|date:'M Y' }} – {{ item.newest|date:'M Y' }}">{{ item.number }}</span></li>
+        <li class="page-item active"><span class="page-link fw-bold position-relative" aria-current="page" tabindex="0" data-page-dates title="{{ item.oldest|date:'M Y' }} – {{ item.newest|date:'M Y' }}">{{ item.number }}{% include "flights/page_remarks_marker.html" %}</span></li>
       {% else %}
-        <li class="page-item"{% if item.gap %} data-page-gap="{{ item.gap }}" hidden{% endif %}><a class="page-link" data-page-dates title="{{ item.oldest|date:'M Y' }} – {{ item.newest|date:'M Y' }}" aria-label="Page {{ item.number }}: {{ item.oldest|date:'M Y' }} – {{ item.newest|date:'M Y' }}" href="?{% if errors_only %}errors=1&amp;{% endif %}page={{ item.number }}">{{ item.number }}</a></li>
+        <li class="page-item"{% if item.gap %} data-page-gap="{{ item.gap }}" hidden{% endif %}><a class="page-link position-relative" data-page-dates title="{{ item.oldest|date:'M Y' }} – {{ item.newest|date:'M Y' }}" aria-label="Page {{ item.number }}: {{ item.oldest|date:'M Y' }} – {{ item.newest|date:'M Y' }}" href="?{% if errors_only %}errors=1&amp;{% endif %}page={{ item.number }}">{{ item.number }}{% include "flights/page_remarks_marker.html" %}</a></li>
       {% endif %}
     {% endfor %}
     <li class="page-item{% if not page_obj.has_next %} disabled{% endif %}">
@@ -39,7 +39,7 @@
 {% endif %}
 
 {% load static %}
-<script src="{% static 'js/logbook_pagination.js' %}?v=bootstrap-5-tooltip" defer></script>
+<script src="{% static 'js/logbook_pagination.js' %}?v=remarks-lessons-tooltips" defer></script>
 
 
 
