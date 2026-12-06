@@ -1163,6 +1163,8 @@ form fieldset[data-required-choice]:not(:has(input:checked)) .form-check-input {
 }
 
 .statistics-cards .card { margin: 0; }
+/* Reserve the loading message's line even when it is empty. */
+.statistics-status { min-height: 1.5em; }
 .statistics-cards h5 { font-size: 1rem; font-weight: 600; margin-bottom: .75rem; }
 .statistics-chart { width: 100%; height: 330px; }
 .statistics-month-links { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0 24px 0 52px; font-size: .75rem; text-align: center; }
@@ -1235,3 +1237,21 @@ form fieldset[data-required-choice]:not(:has(input:checked)) .form-check-input {
 }
 
 .home-welcome { font-size: 1rem; }
+
+/* Shared account flow: Bootstrap inputs and theme-aware card surfaces. */
+.account-auth-card { padding: 2rem; margin-block: 1rem 2rem; color: var(--bs-body-color); }
+.account-auth-card h1 { font-size: 1.8rem; margin-bottom: .5rem; }
+.account-auth-card .account-eyebrow { color: var(--bs-secondary-color, #687281); font-size: .75rem; font-weight: 600; letter-spacing: .08em; margin-bottom: .75rem; }
+.account-auth-card .account-intro { margin-bottom: 1.5rem; }
+.account-auth-card .form-label { margin-bottom: .4rem; }
+.account-auth-card .form-text { color: var(--bs-secondary-color, #687281); overflow-wrap: anywhere; }
+.account-auth-card .form-text ul { padding-left: 1.2rem; margin-block: .4rem 0; }
+.account-auth-card .account-bottom-link { text-align: center; margin: 1.25rem 0 0; }
+.account-auth-card .account-email-address { overflow-wrap: anywhere; margin-bottom: 1.5rem; }
+.account-auth-card .errorlist { color: var(--bs-danger-text-emphasis, var(--bs-danger)); padding-left: 1.2rem; margin-top: .4rem; }
+.account-auth-card .social-signin-options { margin-block: 1.25rem; }
+.account-auth-card .account-social-divider { display: flex; align-items: center; gap: 1rem; margin-block: 1.25rem; }
+.account-auth-card .account-social-divider::before,
+.account-auth-card .account-social-divider::after { content: ''; flex: 1; height: 1px; background: var(--bs-border-color); }
+.account-auth-card .account-captcha { display: flex; justify-content: center; max-width: 100%; }
+@media (max-width: 575.98px) { .account-auth-card { padding: 1rem; } }

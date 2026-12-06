@@ -1,1 +1,7 @@
 {% extends "base.html" %}
+{% block account_container_class %}card account-auth-card{% endblock %}
+{% block content %}
+<section class="card account-form-width account-auth-card">
+  {% block account_content %}{% endblock %}
+</section>
+{% endblock %}

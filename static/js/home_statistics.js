@@ -91,7 +91,7 @@
     if (request) request.abort();
     request = new AbortController();
     var status = panel.querySelector('[data-statistics-status]');
-    if (status) status.textContent = loaded ? 'Updating Stats…' : 'Loading Stats…';
+    if (status) status.textContent = loaded ? 'Updating' : 'Loading Stats…';
     panel.setAttribute('aria-busy', 'true');
     var url = new URL(panel.dataset.url, window.location.origin);
     if (year) url.searchParams.set('year', year);

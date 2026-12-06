@@ -1,11 +1,11 @@
 {% load l10n %}
-<div class="statistics-toolbar d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+<div class="statistics-toolbar d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1">
   <h5 class="mb-0 fw-bold">{{ report.summary.flights }} Flights · {{ report.summary.hours }} hr · {{ report.year|unlocalize }}</h5>
   <div class="d-flex align-items-center gap-2"><label for="statistics-year" class="mb-0">Year</label>
     <select id="statistics-year" class="form-select form-select-sm statistics-year-select" data-statistics-year>{% for year in report.years %}<option value="{{ year|unlocalize }}" {% if year == report.year %}selected{% endif %}>{{ year|unlocalize }}</option>{% endfor %}</select>
   </div>
 </div>
-<p class="small text-muted mb-2" data-statistics-status role="status" aria-live="polite"></p>
+<p class="statistics-status small text-muted mb-2" data-statistics-status role="status" aria-live="polite"></p>
 <div class="row g-3 statistics-cards">
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body"><h5>Year-over-Year Flying</h5>
     <p class="small text-muted mb-2">Jan 1–{{ report.comparison.cutoff|date:'M j, Y' }} Compared With Jan 1–{{ report.comparison.previous_cutoff|date:'M j, Y' }}.</p>
