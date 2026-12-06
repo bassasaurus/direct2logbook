@@ -11,9 +11,9 @@
     {% if medical_actions and medical_status.severity != 'success' %}
     <form method="post" action="{% url 'web_reminder_action' %}" class="d-flex align-items-center gap-1 mt-1">
       {% csrf_token %}<input type="hidden" name="key" value="{{ medical_status.web_action_token }}">
-      <button class="btn btn-link ps-0 pe-1" type="submit" name="action" value="snooze">Snooze</button>
+      <button class="btn pe-1 btn-outline-secondary" type="submit" name="action" value="snooze">Snooze</button>
       <select name="days" class="form-select form-select-sm w-auto" aria-label="Medical snooze duration"><option>1</option><option>3</option><option selected>7</option><option>14</option><option>30</option></select>
-      {% if medical_status.severity == 'warning' %}<button class="btn btn-link p-0 ms-auto" name="action" value="dismiss_caution">Dismiss</button>{% endif %}
+      {% if medical_status.severity == 'warning' %}<button class="btn ms-auto btn-outline-secondary" name="action" value="dismiss_caution">Dismiss</button>{% endif %}
     </form>
     {% endif %}
   </div>

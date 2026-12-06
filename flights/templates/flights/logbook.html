@@ -1,4 +1,8 @@
 {% load flights_filters static %}
+<div class="d-flex justify-content-start gap-3 mb-2">
+  <button type="button" id="logbook-show-remarks" data-preference-key="logbook-show-remarks-{{ request.user.pk }}" class="btn btn-outline-secondary" aria-pressed="false" aria-controls="logbook">Show Remarks</button>
+  <button type="button" id="logbook-show-lessons" data-preference-key="logbook-show-lessons-{{ request.user.pk }}" class="btn btn-outline-secondary" aria-pressed="false" aria-controls="logbook">Show Lessons</button>
+</div>
 <div class="table-responsive" role="region" aria-label="Logbook flights" tabindex="0">
       <table id="logbook" class="custom-table">
         <thead class="custom-table"><tr>
@@ -19,8 +23,6 @@
             <th class="ps-3 text-end">CFI</th>
             <th class="ps-3 text-end">Dual</th>
             <th class="ps-3 text-end">Solo</th>
-            <th class="ps-3 text-end">Sim</th>
-            <th class="ps-3 text-center">Remarks</th>
         </tr></thead>
         <tbody>
 
@@ -28,49 +30,45 @@
             <tr data-flight-detail="{% url 'flight_detail' flight.pk %}" class="custom-table logbook-flight-row {% cycle 'logbook-stripe' '' %}
                 {% if flight.has_errors %}
                 text-danger logbook-row-error{% endif %}">
-                <td class="ps-2 pe-4 text-start">
-                  <div class="small text-muted d-flex align-items-center" aria-label="Index {{ flight.logbook_number }}">{{ flight.logbook_number }}{% if flight.has_signed_lesson %}{% include 'endorsement/lesson_lock.html' %}{% endif %}</div>
-                  <a class="logbook-detail-link" href="{% url 'flight_detail' flight.pk %}">{{flight.date|date:"M j, Y"}}</a>
+                <td class="ps-2 pe-4 text-start"><div class="logbook-cell-primary"><a class="logbook-detail-link" href="{% url 'flight_detail' flight.pk %}">{{flight.date|date:"M j, Y"}}</a>
+
                   {% if flight.has_errors and not flight.has_signed_lesson %}
                     <a href="{% url 'flight_update' flight.pk %}" class="btn btn-sm btn-outline-danger">Update</a>
-                  {% endif %}
-                </td>
-                <td class="pe-4 text-start">{{flight.aircraft_type}}</td>
-                <td class="pe-4 text-start">{% if flight.simulator %}{{ flight.device_id|default:flight.registration|default:"—" }}{% else %}{{ flight.registration }}{% endif %}</td>
-                <td class="pe-4 text-start logbook-route-cell">{{flight.route}}
+                  {% endif %}</div><div class="logbook-cell-secondary"><div class="small text-muted d-flex align-items-center logbook-index" aria-label="Index {{ flight.logbook_number }}">{{ flight.logbook_number }}{% if flight.has_signed_lesson %}{% include 'endorsement/lesson_lock.html' %}{% endif %}</div></div></td>
+                <td class="pe-4 text-start"><div class="logbook-cell-primary">{{flight.aircraft_type}}</div><div class="logbook-cell-secondary small text-muted logbook-category-total">{% if not flight.simulator and flight.logbook_classification %}{{ flight.logbook_classification }} {{ flight.cumulative_category_hours|floatformat:1 }}{% endif %}</div></td>
+                <td class="pe-4 text-start"><div class="logbook-cell-primary">{% if flight.simulator %}{{ flight.device_id|default:flight.registration|default:"—" }}{% else %}{{ flight.registration }}{% endif %}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="pe-4 text-start logbook-route-cell"><div class="logbook-cell-primary">{{flight.route}}
                   {% if flight.remarks %}
-                    <button type="button" class="logbook-remarks-toggle" data-remarks-toggle aria-expanded="false" aria-controls="flight-remarks-{{ flight.pk }}" aria-label="Toggle remarks for {{ flight.date|date:'M j, Y' }}"><span aria-hidden="true">▼</span></button>
+                    <span hidden data-flight-remarks>{{ flight.remarks|remarks_links }}</span>
                   {% endif %}
-                </td>
-                <td class="text-end">{{ flight.duration|zero_dash }}</td>
-                <td class="text-end">{{flight.pilot_in_command|iconbool}}</td>
-                <td class="text-end">{{flight.second_in_command|iconbool}}</td>
-                <td class="text-end">{{flight.cross_country|iconbool}}</td>
-                <td class="text-end">{{ flight.night|default:"-"|zero_dash }}</td>
-                <td class="pe-4 text-end">{{ flight.instrument|default:"-"|zero_dash }}</td>
-                <td class="text-start">
-                  {% for approach in flight.approach_set.all %}
-                    <small>{{ approach.approach_type|default:"Unspecified" }}-{{ approach.number|zero_dash }}</small>
-                  {% endfor %}
+                  {% if flight.logbook_lesson %}
+                    <div hidden data-flight-lessons><div>{{ flight.logbook_lesson.body }}</div><div class="small text-muted">Instructor: {{ flight.logbook_lesson.document.instructor_name }} · {{ flight.logbook_lesson.document.instructor_certificate }}</div><img src="{{ flight.logbook_lesson.signature_image }}" alt="Instructor signature" class="profile-signature-image" style="width:12rem;margin-bottom:.25rem"><a href="{% url 'endorsement_detail' flight.logbook_lesson.pk %}">View Signed Lesson</a></div>
+                  {% endif %}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="text-end"><div class="logbook-cell-primary">{{ flight.duration|zero_dash }}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="text-end"><div class="logbook-cell-primary">{{flight.pilot_in_command|iconbool}}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="text-end"><div class="logbook-cell-primary">{{flight.second_in_command|iconbool}}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="text-end"><div class="logbook-cell-primary">{{flight.cross_country|iconbool}}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="text-end"><div class="logbook-cell-primary">{{ flight.night|default:"-"|zero_dash }}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="pe-4 text-end"><div class="logbook-cell-primary">{{ flight.instrument|default:"-"|zero_dash }}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="text-start"><div class="logbook-cell-primary"><div class="d-flex align-items-center gap-2"><div{% if flight.approach_set.all|length >= 4 %} class="logbook-approach-grid"{% endif %}>{% for approach in flight.approach_set.all %}
+                    <small>{% if approach.airport %}{{ approach.airport }} {% endif %}{{ approach.approach_type|default:"Unspecified" }}-{{ approach.number|zero_dash }}</small>
+                  {% endfor %}</div></div>
 
                   {% for holding in flight.holding_set.all %}
                     <small>{% if holding.hold %}| Hold {% endif %}</small>
-                  {% endfor %}
-                </td>
-                <td class="text-end">{{ flight.landings_day|default:"-"|zero_dash }}</td>
-                <td class="text-end">{{ flight.landings_night|default:"-"|zero_dash }}</td>
-                <td class="text-end">{{ flight.simulated_instrument|default:"-"|zero_dash }}</td>
-                <td class="text-end">{{flight.instructor|iconbool}}</td>
-                <td class="text-end">{{flight.dual|iconbool}}</td>
-                <td class="text-end">{{flight.solo|iconbool}}</td>
-                <td class="text-end">{% if flight.simulator %}{{ flight.device_type|default:"Sim" }}{% else %}—{% endif %}</td>
-                <td class="ps-3 text-center" data-flight-remarks>{{ flight.remarks|default:"-"|remarks_links }}</td>
+                  {% endfor %}</div><div class="logbook-cell-secondary"{% if flight.approach_set.all|length >= 4 %} hidden{% endif %}></div></td>
+                <td class="text-end"><div class="logbook-cell-primary">{{ flight.landings_day|default:"-"|zero_dash }}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="text-end"><div class="logbook-cell-primary">{{ flight.landings_night|default:"-"|zero_dash }}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="text-end"><div class="logbook-cell-primary">{{ flight.simulated_instrument|default:"-"|zero_dash }}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="text-end"><div class="logbook-cell-primary">{{flight.instructor|iconbool}}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="text-end"><div class="logbook-cell-primary">{{flight.dual|iconbool}}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="text-end"><div class="logbook-cell-primary">{{flight.solo|iconbool}}</div><div class="logbook-cell-secondary"></div></td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
 </div>
 
-<script src="{% static 'js/logbook_rows.js' %}?v=remarks-links" defer></script>
+<script src="{% static 'js/logbook_rows.js' %}?v=remarks-lessons-markers" defer></script>
 
 <script src="{% static 'js/logbook_header.js' %}?v=1" defer></script>

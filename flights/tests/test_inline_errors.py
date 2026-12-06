@@ -187,19 +187,21 @@ class InlineErrorTests(TestCase):
     def test_pagination_date_ranges_match_page_boundaries(self):
         for _ in range(40):
             self.flight(date=date(2025, 2, 1))
-        self.flight(date=date(2024, 12, 1))
-        self.flight(user=self.other, date=date(2020, 1, 1))
+        self.flight(date=date(2024, 12, 1), remarks='Page two remarks')
+        self.flight(user=self.other, date=date(2020, 1, 1), remarks='Other user remarks')
         response = self.client.get(reverse('flight_list'))
         self.assertContains(response, 'title="Feb 2025 – Feb 2025"')
         self.assertContains(response, 'title="Dec 2024 – Dec 2024"')
         self.assertNotContains(response, 'title="Page ')
         self.assertContains(response, 'aria-label="Page 2: Dec 2024 – Dec 2024"')
         self.assertNotContains(response, 'Jan 2020')
+        pages = [item for item in response.context['logbook_page_links'] if 'number' in item]
+        self.assertEqual([item['has_remarks'] for item in pages], [False, True])
 
     def test_logbook_keeps_dedicated_remarks_page_link(self):
         self.flight()
         response = self.client.get(reverse('flight_list'))
-        self.assertContains(response, '>Remarks</a>')
+        self.assertContains(response, '>All Remarks</a>')
         self.assertContains(response, 'href="' + reverse('remarks') + '"')
 
     @patch('flights.views.get_map_data')

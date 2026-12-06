@@ -20,10 +20,10 @@ from pdf_output.pdf_generate_task import _build_pdf, pdf_generate
 
 class PDFSectionFormTests(SimpleTestCase):
     def test_sections_require_content_and_supported_choices(self):
-        for sections in ([], ['unknown'], ['lessons']):
+        for sections in ([], ['unknown'], ['lessons'], ['remarks'], ['cover', 'remarks']):
             form=PDFExportForm({'sections':sections})
             self.assertFalse(form.is_valid(),sections)
-        for sections in (['flights'], ['ground'], ['endorsements'], ['simulators','lessons']):
+        for sections in (['flights'], ['flights','remarks'], ['simulators','remarks'], ['ground'], ['endorsements'], ['simulators','lessons']):
             form=PDFExportForm({'sections':sections})
             self.assertTrue(form.is_valid(),form.errors)
 
@@ -37,7 +37,7 @@ class PDFSectionRequestTests(TestCase):
 
     @patch('pdf_output.views.pdf_generate.apply_async')
     def test_invalid_choices_never_create_or_enqueue_job(self, queue):
-        for sections in ([], ['unknown'], ['lessons']):
+        for sections in ([], ['unknown'], ['lessons'], ['remarks'], ['cover', 'remarks']):
             response=self.client.post(self.url,{'sections_present':'1','sections':sections})
             self.assertEqual(response.status_code,400,response.content)
             self.assertFalse(PDFRequest.objects.exists())
@@ -142,9 +142,18 @@ class PDFSectionRenderingTests(TestCase):
         response=self.client.get(reverse('flight_list'))
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'pdf-export-modal')
-        self.assertContains(response,reverse('training')+'?tab=ground')
-        self.assertContains(response,reverse('training')+'?tab=lessons')
+        self.assertNotContains(response,reverse('training')+'?tab=ground')
+        self.assertNotContains(response,reverse('training')+'?tab=lessons')
         simulator=self.client.get(reverse('training'),{'tab':'simulators'})
         self.assertEqual(simulator.context['active_training_tab'],'simulators')
         self.assertContains(simulator,'id="training-simulators-tab"')
         self.assertEqual([row['session'] for row in simulator.context['simulator_rows']],[self.sim])
+
+    def test_remarks_are_optional_for_both_flights_and_simulator_sessions(self):
+        Flight.objects.filter(pk=self.flight.pk).update(remarks='FLIGHTNOTE')
+        Flight.objects.filter(pk=self.sim.pk).update(remarks='SIMNOTE')
+        for sections, marker in [(['flights'], 'FLIGHTNOTE'), (['simulators'], 'SIMNOTE')]:
+            omitted, _ = self.text(sections)
+            included, _ = self.text(sections + ['remarks'])
+            self.assertNotIn(marker, omitted)
+            self.assertIn(marker, included)

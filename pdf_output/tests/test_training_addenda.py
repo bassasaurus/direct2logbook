@@ -67,3 +67,27 @@ class AircraftTypeCellTests(SimpleTestCase):
             self.assertIn(expected,cell.getPlainText())
             self.assertIn('TEST&lt;&amp;&gt;',cell.text)
             self.assertIn('color="#64748b"',cell.text)
+
+    def test_classification_includes_cumulative_hours_when_supplied(self):
+        from types import SimpleNamespace
+        from decimal import Decimal
+        from reportlab.lib.styles import ParagraphStyle
+        from pdf_output.training_rows import aircraft_type_cell
+        aircraft = SimpleNamespace(aircraft_category='A', aircraft_class='SEL')
+        cell = aircraft_type_cell(aircraft, ParagraphStyle('Test'), Decimal('123.4'))
+        self.assertIn('ASEL 123.4', cell.getPlainText())
+
+
+class ApproachCellTests(SimpleTestCase):
+    def test_four_approaches_print_airport_count_and_runway_in_two_columns(self):
+        from types import SimpleNamespace
+        from reportlab.lib.styles import ParagraphStyle
+        from pdf_output.training_rows import approach_cell
+        entries = [SimpleNamespace(airport='HOU', runway='13R', approach_type=kind, number=index+1)
+                   for index, kind in enumerate(['ILS', 'LOC', 'LPV', 'VOR'])]
+        cell = approach_cell(entries, ParagraphStyle('Test', fontSize=8.5, leading=10))
+        self.assertEqual(len(cell._cellvalues), 2)
+        for index, paragraph in enumerate(item for row in cell._cellvalues for item in row):
+            self.assertIn('HOU', paragraph.getPlainText())
+            self.assertIn(f'× {index+1}', paragraph.getPlainText())
+            self.assertIn('RWY 13R', paragraph.getPlainText())

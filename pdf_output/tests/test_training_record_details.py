@@ -22,6 +22,16 @@ class TrainingDetailPresentationTests(SimpleTestCase):
         self.assertIn('Intercepting / Tracking: Yes',cell.getPlainText())
         self.assertIn('Not Recorded Separately',cell.getPlainText())
 
+    def test_omitting_remarks_preserves_other_flight_details(self):
+        from reportlab.lib.styles import ParagraphStyle
+        flight=SimpleNamespace(route='IAH-MEM',remarks='PRIVATE REMARK', night_full_stop_count=2,
+            intercepting_tracking=True, approach_set=SimpleNamespace(all=lambda:[object()]))
+        cell=flight_route_cell(flight,ParagraphStyle('Test'),include_remarks=False)
+        self.assertNotIn('PRIVATE REMARK',cell.getPlainText())
+        self.assertNotIn('See Remarks',cell.getPlainText())
+        self.assertIn('Night Full Stops: 2',cell.getPlainText())
+        self.assertIn('Intercepting / Tracking: Yes',cell.getPlainText())
+
     def test_historical_signed_context_is_never_invented_from_live_flight(self):
         payload={'document':{'kind':'LES'}}
         self.assertEqual(signed_flight_details(payload),

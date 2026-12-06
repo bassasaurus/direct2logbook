@@ -39,9 +39,13 @@ class LoginLandingTests(TestCase):
         self.assertNotIn('_auth_user_id', self.client.session)
 
     def test_welcome_back_message_stays_visible_on_home(self):
+        self.user.first_name = 'Alex'
+        self.user.last_name = 'Pilot'
+        self.user.save(update_fields=['first_name', 'last_name'])
         self.login_with_access('home', active=True)
         response = self.client.get(reverse('home'))
-        self.assertContains(response, 'Welcome back')
+        self.assertContains(response, 'Welcome back Alex Pilot.')
+        self.assertNotContains(response, 'Welcome back landing')
         from html.parser import HTMLParser
         class Alerts(HTMLParser):
             def __init__(self):
@@ -49,10 +53,17 @@ class LoginLandingTests(TestCase):
                 self.alerts = []
             def handle_starttag(self, tag, attrs):
                 attrs = dict(attrs)
-                if attrs.get('role') == 'alert':
+                if 'home-welcome' in attrs.get('class', '').split():
                     self.alerts.append(attrs)
         parser = Alerts()
         parser.feed(response.content.decode())
-        success = [attrs for attrs in parser.alerts if attrs.get('class') == 'text-success']
+        success = parser.alerts
         self.assertTrue(success)
         self.assertNotIn('data-animate', success[0])
+        self.assertContains(response, 'Welcome back Alex Pilot.', count=1)
+        self.assertContains(self.client.get(reverse('home')), 'Welcome back Alex Pilot.', count=1)
+
+    def test_welcome_without_a_saved_name_omits_email_and_username(self):
+        from django.template.loader import render_to_string
+        text = render_to_string('account/messages/logged_in.txt', {'user': self.user}).strip()
+        self.assertEqual(text, 'Welcome back.')

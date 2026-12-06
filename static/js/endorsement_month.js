@@ -31,13 +31,13 @@ window.setupEndorsementMonth = input => {
     year.value = Math.max(1, Math.min(9999, Number(year.value) + step)); render();
   };
   const arrow = (label, text, step) => {
-    const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-link';
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-outline-secondary';
     button.textContent = text; button.setAttribute('aria-label', label);
     button.addEventListener('click', () => changeYear(step)); return button;
   };
   heading.append(arrow('Previous Year', '‹', -1), year, arrow('Next Year', '›', 1));
   months.forEach((month, index) => {
-    const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-link'; button.textContent = month;
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-outline-secondary'; button.textContent = month;
     button.addEventListener('click', () => {
       if (!year.checkValidity()) { year.reportValidity(); return; }
       selected = `${String(year.value).padStart(4,'0')}-${String(index+1).padStart(2,'0')}`;

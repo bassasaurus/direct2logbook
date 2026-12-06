@@ -3,6 +3,7 @@ SECTION_CHOICES = (
     ('cover', 'Cover Page'),
     ('totals', 'Totals'),
     ('flights', 'Flight Logbook'),
+    ('remarks', 'Remarks'),
     ('lessons', 'Signed Lesson Details'),
     ('simulators', 'Simulator Sessions'),
     ('ground', 'Ground Training'),
@@ -21,4 +22,6 @@ def validate_sections(sections):
     chosen = set(sections)
     if 'lessons' in chosen and not chosen.intersection(('flights', 'simulators')):
         raise ValueError('Include Flight Logbook or Simulator Sessions with Signed Lesson Details.')
+    if 'remarks' in chosen and not chosen.intersection(('flights', 'simulators')):
+        raise ValueError('Include Flight Logbook or Simulator Sessions with Remarks.')
     return [key for key in DEFAULT_SECTIONS if key in chosen]

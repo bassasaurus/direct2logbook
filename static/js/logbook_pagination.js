@@ -95,5 +95,17 @@
       var tooltip = tooltips.get(event.target.closest('[data-page-dates]'));
       if (tooltip) tooltip.show();
     });
+    list.querySelectorAll('.logbook-page-remarks, .logbook-page-lesson').forEach(function (marker) {
+      var tooltip = new bootstrap.Tooltip(marker, {container: 'body', trigger: 'manual', title: marker.getAttribute('title')});
+      function show() {
+        var pageTooltip = tooltips.get(marker.closest('[data-page-dates]'));
+        if (pageTooltip) pageTooltip.hide();
+        tooltip.show();
+      }
+      marker.addEventListener('mouseenter', show);
+      marker.addEventListener('focus', show);
+      marker.addEventListener('mouseleave', function () { tooltip.hide(); });
+      marker.addEventListener('blur', function () { tooltip.hide(); });
+    });
   }
 }());

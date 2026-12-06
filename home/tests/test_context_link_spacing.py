@@ -103,9 +103,11 @@ class ContextLinkSpacingTests(SimpleTestCase):
         self.assertIn('btn btn-outline-danger', html)
         self.assertIn('text-danger detail-delete', html)
 
-    def test_logbook_training_links_follow_requested_order(self):
+    def test_logbook_actions_follow_simplified_requested_order(self):
         html=self.render('flight_list')
-        labels=['New Flight','Flight Training','Ground Training','Simulator Sessions','Endorsements','Remarks','Print PDF']
+        labels=['New Flight','All Remarks','Print PDF']
         positions=[html.index('>'+label+'<') for label in labels]
         self.assertEqual(positions,sorted(positions))
+        for label in ['Flight Training','Ground Training','Simulator Sessions','Endorsements']:
+            self.assertNotIn('>'+label+'<',html)
         self.assertNotIn('id="pdf"',self.render('home'))

@@ -20,16 +20,35 @@ def one_decimal(value):
     return (value or Decimal('0')).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)
 
 
-def flight_statistics(user, requested_year=None, today=None):
-    today = today or timezone.localdate()
-    flights = Flight.objects.filter(user=user, date__lte=today).exclude(simulator=True)
-    years = sorted({today.year, *[day.year for day in flights.dates('date', 'year')]}, reverse=True)
+# Content fingerprints cover bulk imports and direct queryset updates as well as
+# forms. Cache keys never expose routes or identity, and remain owner-scoped.
+CACHE_SECONDS = 300
+
+
+def _digest(value):
+    import hashlib
+    import json
+    return hashlib.sha256(json.dumps(value, sort_keys=True, default=str, separators=(',', ':')).encode()).hexdigest()
+
+
+def _cached(key, build):
+    from django.core.cache import cache
+    import logging
     try:
-        year = int(requested_year) if requested_year not in (None, '') else today.year
-    except (ValueError, TypeError):
-        raise ValueError('Choose a Year From the List.') from None
-    if year not in years:
-        raise ValueError('Choose a Year From the List.')
+        result = cache.get(key)
+        if result is not None:
+            return result
+    except Exception:
+        logging.getLogger(__name__).warning('Statistics cache read unavailable.')
+    result = build()
+    try:
+        cache.set(key, result, CACHE_SECONDS)
+    except Exception:
+        logging.getLogger(__name__).warning('Statistics cache write unavailable.')
+    return result
+
+
+def _yearly_summary(flights, year, today):
     selected = flights.filter(date__year=year)
     summary = selected.aggregate(flights=Count('pk'), hours=Sum('duration'), average=Avg('duration'))
     summary['hours'] = one_decimal(summary['hours'])
@@ -65,6 +84,11 @@ def flight_statistics(user, requested_year=None, today=None):
             'percent': one_decimal(other_hours * 100 / summary['hours']),
             'flights': sum(row['flights'] for row in aircraft[7:])}]
 
+    return {'summary': summary, 'comparison': comparison, 'longest': longest, 'shortest': shortest,
+            'months': months, 'aircraft': aircraft, 'charts': {'months': months, 'aircraft': chart_aircraft}}
+
+
+def _career_summary(flights):
     career_months = list(flights.order_by().annotate(month=TruncMonth('date')).values('month').annotate(
         hours=Sum('duration'), flights=Count('pk')).order_by('-hours', 'month'))
     career_years = {}
@@ -75,32 +99,70 @@ def flight_statistics(user, requested_year=None, today=None):
     busiest_year = min(career_years.values(), key=lambda row: (-row['hours'], row['year'])) if career_years else None
     career = {'highest_month': career_months[0] if career_months else None, 'busiest_year': busiest_year}
 
-    # Resolve route identifiers in bulk rather than depending on asynchronous map
-    # caches. Include earlier years to retain visit continuity across New Year's.
-    history = flights
-    codes = {code for route in history.order_by().values_list('route', flat=True).distinct() for code in route_segments(route)}
+    return career
+
+
+def _resolved_history(records):
+    codes = {code for record in records for code in route_segments(record['route'])}
     candidates = defaultdict(dict)
     for airport in matching_airports(codes):
         aliases = {airport.icao.strip().upper(), airport.iata.strip().upper()}
         aliases.update(code for code, kind in identifier_pairs(airport.identifiers) if kind in ROUTABLE_CODE_KINDS)
         for code in codes.intersection(aliases):
             candidates[code][airport.pk] = airport
+    memo, history = {}, []
+    for record in sorted(records, key=lambda row: (row['date'], row['pk'])):
+        route, choices = record['route'], record['route_airport_choices']
+        key = _digest((route, choices))
+        if key not in memo:
+            matching = {pk: airport for code in route_segments(route) for pk, airport in candidates[code].items()}
+            resolved = [entry['airport'] for entry in resolve_route(route, choices=choices, airports=matching.values())]
+            miles = route_distance_nm(SimpleNamespace(route=route, route_data=resolved, simulator=False))
+            local = miles is not None and len(resolved) >= 2 and len({airport_key(airport) for airport in resolved}) == 1
+            if local:
+                miles = Decimal('40') * Decimal('1609.344') / Decimal('1852')
+            memo[key] = resolved, miles, local
+        history.append((record['pk'], record['date'], *memo[key]))
+    return history
+
+
+def flight_statistics(user, requested_year=None, today=None):
+    today = today or timezone.localdate()
+    flights = Flight.objects.filter(user=user, date__lte=today).exclude(simulator=True)
+    records = list(flights.order_by('pk').values('pk', 'logbook_number', 'date', 'duration', 'route',
+                   'route_airport_choices', 'aircraft_type__aircraft_type'))
+    years = sorted({today.year, *(row['date'].year for row in records)}, reverse=True)
+    try:
+        year = int(requested_year) if requested_year not in (None, '') else today.year
+    except (ValueError, TypeError):
+        raise ValueError('Choose a Year From the List.') from None
+    if year not in years:
+        raise ValueError('Choose a Year From the List.')
+    cutoff = today if year == today.year else date(year, 12, 31)
+    previous_cutoff = date(year - 1, cutoff.month, min(cutoff.day, calendar.monthrange(year - 1, cutoff.month)[1]))
+    selected_rows = [{key: value for key, value in row.items() if key != 'route_airport_choices'}
+                     for row in records if row['date'].year == year]
+    comparison_rows = [(row['date'], row['duration']) for row in records
+                       if row['date'].year == year - 1 and row['date'] <= previous_cutoff]
+    prefix = f'flight-statistics:v2:{user.pk}:'
+    annual = _cached(prefix + f'year:{year}:{cutoff}:' + _digest((selected_rows, comparison_rows)),
+                     lambda: _yearly_summary(flights, year, today))
+    summary, comparison = annual['summary'], annual['comparison']
+    longest, shortest = annual['longest'], annual['shortest']
+    months, aircraft = annual['months'], annual['aircraft']
+    career = _cached(prefix + 'career:' + _digest([(row['date'], row['duration']) for row in records]),
+                     lambda: _career_summary(flights))
+    route_rows = [{key: row[key] for key in ('pk', 'date', 'route', 'route_airport_choices')} for row in records]
+    history = _cached(prefix + f'routes:{today}:' + _digest(route_rows), lambda: _resolved_history(route_rows))
     airports, first_flights, unresolved = {}, {}, 0
     distance_nm, distance_flights, missing_distance, local_distance_flights = Decimal('0.0'), 0, 0, 0
     lifetime_nm = Decimal('0.0')
 
     def routes():
         nonlocal unresolved, distance_nm, distance_flights, missing_distance, local_distance_flights, lifetime_nm
-        for flight_pk, day, route, choices in history.order_by('date', 'pk').values_list('pk', 'date', 'route', 'route_airport_choices').iterator(chunk_size=400):
-            matching = {pk: airport for code in route_segments(route) for pk, airport in candidates[code].items()}
-            resolved = [entry['airport'] for entry in resolve_route(route, choices=choices, airports=matching.values())]
+        for flight_pk, day, resolved, miles, local in history:
             if day.year == year and (not resolved or any(airport is None for airport in resolved)):
                 unresolved += 1
-            miles = route_distance_nm(SimpleNamespace(route=route, route_data=resolved, simulator=False))
-            # Stats-only local-flight estimate: 40 statute miles, not 40 NM.
-            local = miles is not None and len(resolved) >= 2 and len({airport_key(airport) for airport in resolved}) == 1
-            if local:
-                miles = Decimal('40') * Decimal('1609.344') / Decimal('1852')
             if miles is not None:
                 lifetime_nm += Decimal(str(miles))
             if day.year == year:
@@ -155,4 +217,4 @@ def flight_statistics(user, requested_year=None, today=None):
             'airport_count': len(ranking), 'new_airports': sum(row['new'] for row in ranking),
             'new_airport_list': sorted((row for row in ranking if row['new']), key=lambda row: (row['code'], row['id'])),
             'top_airports': ranking[:10], 'all_time_top_airports': all_time_ranking[:10], 'unresolved_routes': unresolved,
-            'charts': {'months': months, 'aircraft': chart_aircraft}}
+            'charts': annual['charts']}

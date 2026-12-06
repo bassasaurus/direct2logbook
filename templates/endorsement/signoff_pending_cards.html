@@ -9,10 +9,10 @@
 <span data-signoff-status role="status" aria-live="polite">{% if invitation.expires_at <= training_now %}Invitation Expired{% else %}Awaiting Instructor Signature{% endif %} · {% if invitation.account_signing %}Created{% else %}Sent{% endif %} {{ invitation.created_at|date:'M j, Y' }}</span>
 <a data-signoff-open hidden>View Signed Endorsement</a>
 <div class="ms-auto" data-signoff-pending-actions>{% if invitation.user_id == request.user.pk %}<div class="d-flex gap-2">
-<a class="btn btn-link" href="{% url 'endorsement_invitation_edit' invitation.pk %}">Edit</a>
-{% if invitation.can_sign_here %}<a class="btn btn-link" href="{% url 'endorsement_sign_here' invitation.pk %}">Sign On This Device</a>{% endif %}{% if not invitation.account_signing %}<div><form method="post" data-invitation-resend action="{% url 'endorsement_invitation_resend' invitation.pk %}">{% csrf_token %}<button class="btn btn-link">Resend</button></form></div>{% endif %}
-<form method="post" action="{% url 'endorsement_invitation_cancel' invitation.pk %}">{% csrf_token %}<button class="btn btn-link">Cancel Invitation</button></form>
-</div>{% elif invitation.can_sign_here %}<a class="btn btn-link" href="{% url 'endorsement_sign_here' invitation.pk %}">Sign On This Device</a>{% endif %}</div>
+<a class="btn btn-outline-secondary" href="{% url 'endorsement_invitation_edit' invitation.pk %}">Edit</a>
+{% if invitation.can_sign_here %}<a class="btn btn-primary" href="{% url 'endorsement_sign_here' invitation.pk %}">Sign On This Device</a>{% endif %}{% if not invitation.account_signing %}<div><form method="post" data-invitation-resend action="{% url 'endorsement_invitation_resend' invitation.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary">Resend</button></form></div>{% endif %}
+<form method="post" action="{% url 'endorsement_invitation_cancel' invitation.pk %}">{% csrf_token %}<button class="btn btn-outline-danger">Cancel Invitation</button></form>
+</div>{% elif invitation.can_sign_here %}<a class="btn btn-primary" href="{% url 'endorsement_sign_here' invitation.pk %}">Sign On This Device</a>{% endif %}</div>
 </div><p data-resend-feedback class="small mb-0 text-end w-100" role="status" aria-live="polite" hidden></p></div></div>
 {% endfor %}
 </div>

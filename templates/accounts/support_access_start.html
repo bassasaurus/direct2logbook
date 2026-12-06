@@ -12,7 +12,7 @@
 <div class="text-danger small" id="reason-errors" data-reason-errors aria-live="polite">{{ form.reason.errors }}</div>
 </div>
 <button class="btn btn-primary" type="submit">Start Read-Only Support Access</button>
-<a class="btn btn-secondary" href="{% url 'admin:auth_user_changelist' %}">Cancel</a>
+<a class="btn btn-outline-secondary" href="{% url 'admin:auth_user_changelist' %}">Cancel</a>
 </form></div></div>
 <script src="{% static 'js/support_access.js' %}?v=1" defer></script>
 {% endblock %}

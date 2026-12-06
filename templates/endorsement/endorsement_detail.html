@@ -40,7 +40,7 @@
 {% if can_manage and endorsement.kind == 'LES' and endorsement.flight_id and not endorsement.replacement %}<p><a href="{% url 'lesson_correct_flight' endorsement.pk %}">Correct Flight</a></p>{% endif %}
 {% if can_manage and not endorsement.invalidation and not endorsement.is_test_endorsement and endorsement.kind != 'LES' and endorsement.kind != 'GND' %}<p><a href="{% url 'endorsement_invalidate' endorsement.pk %}">Invalidate Endorsement</a></p>{% endif %}
 {% if endorsement.kind != 'LES' and endorsement.kind != 'GND' %}{% for delivery in endorsement.deliveries.all %}<p class="mb-1">{{ delivery.get_recipient_display }}: {% if delivery.sent_at %}Email sent {{ delivery.sent_at|date:'M j, Y H:i' }} UTC{% elif delivery.failed %}Delivery needs retry{% else %}Delivery pending{% endif %}</p>{% endfor %}
-{% if can_manage %}<form method="post" action="{% url 'endorsement_resend' endorsement.pk %}" class="mt-2">{% csrf_token %}<button class="btn btn-link p-0">Retry Email Delivery</button></form>{% endif %}{% endif %}
+{% if can_manage %}<form method="post" action="{% url 'endorsement_resend' endorsement.pk %}" class="mt-2">{% csrf_token %}<button class="btn btn-outline-secondary">Retry Email Delivery</button></form>{% endif %}{% endif %}
 <p class="small text-muted mt-3">{{ responsibility }}</p>
 <p class="small text-muted text-break mb-0">Signature Hash: {{ endorsement.fingerprint }}</p>
 </div></section>
