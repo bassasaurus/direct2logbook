@@ -22,7 +22,7 @@ class UpdateProfilesTests(TestCase):
         self.addCleanup(customer.stop)
         self.addCleanup(subscription.stop)
         self.customer.return_value = SimpleNamespace(id='cus_utility')
-        self.trial_end = int((datetime.now(timezone.utc) + timedelta(days=14)).timestamp())
+        self.trial_end = int((datetime.now(timezone.utc) + timedelta(days=30)).timestamp())
         self.subscription.return_value = SimpleNamespace(id='sub_utility', trial_end=self.trial_end)
 
     def user(self, name, verified=True, **profile_values):
