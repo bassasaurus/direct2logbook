@@ -70,6 +70,26 @@ class AccountPresentationTests(TestCase):
                 self.assert_fields(markup, [field.name])
         self.assertContains(response, 'Create Account')
 
+    def test_account_flow_uses_personal_photo_cover_without_changing_form_controls(self):
+        from pathlib import Path
+        from django.conf import settings
+        from PIL import Image
+        for name in ('account_login', 'account_signup', 'account_reset_password',
+                     'account_email_verification_sent'):
+            response, _ = self.page(name)
+            self.assertContains(response, 'account-cover-layout', count=1)
+            self.assertContains(response, 'data-account-cover', count=1)
+            self.assertContains(response, 'account_cover.js')
+            self.assertContains(response, 'account_cover.css')
+            self.assertContains(response, f'data-cover-page="{name}"')
+            self.assertNotContains(response, 'cover-31.webp')
+        cover_dir = Path(settings.BASE_DIR) / 'static/img/account-covers'
+        self.assertEqual({path.name for path in cover_dir.glob('*.webp')},
+                         {f'cover-{number}.webp' for number in range(32, 38)})
+        for number in range(32, 38):
+            with Image.open(Path(settings.BASE_DIR) / f'static/img/account-covers/cover-{number}.webp') as image:
+                self.assertFalse(image.getexif())
+
     def test_invalid_signup_keeps_values_and_errors(self):
         response = self.client.post(reverse('account_signup'), {
             'first_name': 'Test', 'last_name': 'Pilot', 'email': 'invalid',

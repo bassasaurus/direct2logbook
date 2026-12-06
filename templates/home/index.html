@@ -19,6 +19,13 @@
   <style>
     a[href] { text-decoration: none; }
     body .container:not(.no-override) { width: 90%; max-width: none; margin-inline: auto; }
+    .landing-product-preview { display: grid; grid-template-columns: 1.5fr 1fr; gap: 2rem; align-items: center; padding-block: 2rem; }
+    .landing-product-image img { display: block; width: 100%; height: auto; border: 1px solid var(--bs-border-color); border-radius: 6px; }
+    .landing-product-image .landing-preview-night { display: none; }
+    [data-bs-theme="dark"] .landing-product-image .landing-preview-day { display: none; }
+    [data-bs-theme="dark"] .landing-product-image .landing-preview-night { display: block; }
+    .index-app-devices { padding-block: 2rem; }
+    @media (max-width: 767.98px) { .landing-product-preview { grid-template-columns: 1fr; gap: 1rem; } }
     body > .footer > .container-fluid { width: 90%; margin-inline: auto; padding-inline: 0 !important; }
   </style>
 
@@ -39,44 +46,35 @@
 
   <div class="index-app-hero">
       <div class="container">
-        <h2 class="customFadeInUp">
+        <h2>
           <img class="img-fluid" width="600" src="{% static 'theme/images/D2LB_LOGO_White_LtoR.png'%}"></img>
           <br>
         </h2>
-        <p class="customFadeInUp">
-          <h5 style="font-family: Lexend Exa;" class="text-white">No memory items. <br>No limitations.</h5>
+        <p>
+          <h5 style="font-family: Lexend Exa;" class="text-white">{% include 'public/tagline.html' %}</h5>
           <p class="text-white">OS independent online pilot's logbook.</p>
 
         </p>
 
-        <a href="{% url 'account_signup' %}" class="btn btn-success btn-lg customFadeInUp">Sign Up</a>
-        <!-- <a href="#" class="btn btn-success btn-lg customFadeInUp">Public access coming soon</a> -->
+        <a href="{% url 'account_signup' %}" class="btn btn-success btn-lg">Sign Up</a>
+        <a href="{% url 'public_tour' %}" class="btn btn-outline-light btn-lg">Take the Tour</a>
 
       </div>
     </div>
 
     <div class="index-app-news">
     <div class="container">
-      <span>A mobile app is coming soon!.</span>
+      <span>iOS and Android Apps Are in Beta Testing.</span>
     </div>
   </div>
 
-  <div class="index-app-features">
-    <section class="clearfix">
-        <img src="{% static '/theme/images/devices/devices-4.png' %}" class="browser" />
-
-      <div class="info">
-        <h3>Stats at a glance</h3>
-        <h4>
-          Direct2Logbook calculates everything you need as you enter new data.
-        </h4>
-        <p>
-          Your information is easily readable on a variety of devices.
-        </p>
-      </div>
-      <hr>
-    </section>
-  </div>
+  <section class="landing-product-preview container">
+    <a class="landing-product-image" href="{% url 'public_tour' %}" aria-label="Take the Tour">
+      <img class="landing-preview-day" src="{% static 'img/tour/statistics-preview-day.webp' %}" width="1440" height="700" alt="Direct2Logbook flying statistics, monthly hours, and airport activity in Light mode.">
+      <img class="landing-preview-night" src="{% static 'img/tour/statistics-preview-night.webp' %}" width="1440" height="700" alt="Direct2Logbook flying statistics, monthly hours, and airport activity in Dark mode." loading="lazy">
+    </a>
+    <div><h2>Your Experience, at a Glance.</h2><p>Review flying activity, aircraft totals, currency, and IACRA-oriented summaries. Explore the detailed views in the tour.</p><a class="btn btn-outline-primary" href="{% url 'public_tour' %}">Take the Tour</a></div>
+  </section>
 
   <div class="index-features-files index-app clearfix">
     <div class="container2">
@@ -93,7 +91,7 @@
                   Import your current logbook.
                 </strong>
                 <p>
-                  Easy upload from a variety of popular logbook programs via .csv
+                  Import CSV, Excel, and Apple Numbers files with a review step before saving.
                 </p>
               </div>
             </div>
@@ -106,7 +104,7 @@
                   This is the central storage space across all of your devices.
                 </strong>
                 <p>
-                  OS independent cloud storage for your logbook data with secure backups across the United States.
+                  OS-independent access to your logbook, with encrypted off-site database backups.
                 </p>
               </div>
             </div>
@@ -119,7 +117,7 @@
                   Every data point is automatically updated as you enter a new flight. No reports to run.
                 </strong>
                 <p>
-                  Four responsive tables provide all of the information you need for applications, insurance forms, and IACRA. Currency is divided between Category/Class as well as aircraft type. Your data is also separated between weight, power type, and command position.
+                  Responsive totals and summaries help organize your logged experience for applications, insurance forms, and IACRA. Currency is divided between Category/Class as well as aircraft type. Your data is also separated between weight, power type, and command position.
                 </p>
               </div>
             </div>
@@ -150,35 +148,10 @@
     </div>
   </div>
 
-  <div class="index-features-user">
-    <header>
-      <h3>Cloud storage across all of your devices</h3>
-      <h4>
-        Don't let another application keep you tied to an OS ecosystem.
-      </h4>
-    </header>
-    <section class="clearfix">
-      <img src="{% static 'theme/images/devices/ipad-1.png' %}" class="devices float-end" />
-
-      <h4>Responsive design looks great and works great on several device categories.</h4>
-      <p>
-        <!-- placeholder -->
-      </p>
-      <div class="icons">
-        <i class="ion-monitor"></i>
-        <i class="ion-ipad"></i>
-        <i class="ion-iphone"></i>
-      </div>
-    </section>
-  </div>
-
   <div class="business-single-client index-app">
     <div class="quote-wrapper">
       <p>
-        "We created this app because the current options are too expensive
-        and limit you to a particular operating system while making you pay
-        extra for features such as a map view and cloud syncing."</p>
-        <p>"Direct2Logbook won't do any of that."</p>
+        “Your flying deserves a logbook that goes wherever you do. Direct2Logbook brings your records, maps, and syncing together across web, iOS, and Android”</p>
       <div class="author">
         - Direct2Logbook Team
       </div>
@@ -187,7 +160,7 @@
 
   <div class="index-app-devices">
     <div class="container">
-      <img src="{% static 'theme/images/devices/devices-4-2.png' %}" class="img-fluid d-block mx-auto">
+
 
       <div class="cta">
         <h3>
