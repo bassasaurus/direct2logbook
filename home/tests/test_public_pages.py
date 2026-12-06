@@ -158,6 +158,8 @@ class PublicProductPageTests(TestCase):
 
     def test_landing_uses_real_product_images_instead_of_device_mockups(self):
         response = self.client.get(reverse('index'))
+        self.assertNotContains(response, 'customFadeInUp')
+        self.assertNotContains(response, 'landing-carousel')
         for image in ('statistics-preview-day.webp', 'statistics-preview-night.webp'):
             self.assertContains(response, image)
         for image in ('devices-4.png', 'ipad-1.png', 'devices-4-2.png'):
