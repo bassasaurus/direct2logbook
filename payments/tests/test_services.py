@@ -72,6 +72,11 @@ class TrialProvisioningTests(TestCase):
 
         # Verify Stripe receives the correct provisioning metadata.
         subscription_kwargs = mock_subscription_create.call_args.kwargs
+        trial_seconds = subscription_kwargs["trial_end"] - int(datetime.now(datetime_timezone.utc).timestamp())
+        self.assertAlmostEqual(trial_seconds, 30 * 24 * 60 * 60, delta=5)
+        self.assertEqual(subscription_kwargs["collection_method"], "send_invoice")
+        self.assertTrue(subscription_kwargs["cancel_at_period_end"])
+        self.assertNotIn("default_payment_method", subscription_kwargs)
 
         self.assertEqual(
             subscription_kwargs["metadata"],

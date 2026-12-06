@@ -452,8 +452,8 @@ def provision_trial(user):
 
             customer_id = profile.customer_id
 
-        # Create the 14-day trial subscription.
-        trial_end = datetime.now(timezone.utc) + timedelta(days=14)
+        # Create the 30-day trial subscription.
+        trial_end = datetime.now(timezone.utc) + timedelta(days=30)
 
         subscription = stripe.Subscription.create(
             customer=customer_id,
