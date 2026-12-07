@@ -65,3 +65,21 @@
 .public-feature-card .public-feature-title { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 
 .public-feature-card-wide { grid-column: 1 / -1; }
+
+/* Decorative feature icons follow the theme and share the title row. */
+.public-feature-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
+.public-feature-heading h2 { min-width: 0; margin: 0; }
+.public-feature-icon { display: block; flex: 0 0 2.025rem; width: 2.025rem; height: 2.025rem; margin-top: .08rem; color: var(--bs-secondary-color, #6c757d); background-color: currentColor; -webkit-mask: var(--public-feature-icon) center / contain no-repeat; mask: var(--public-feature-icon) center / contain no-repeat; }
+.public-feature-icon--airplane { --public-feature-icon: url('../vendor/bootstrap-icons/airplane.svg'); }
+.public-feature-icon--calculator { --public-feature-icon: url('../vendor/bootstrap-icons/calculator.svg'); }
+.public-feature-icon--map { --public-feature-icon: url('../vendor/bootstrap-icons/map.svg'); }
+.public-feature-icon--pen { --public-feature-icon: url('../vendor/bootstrap-icons/pen.svg'); }
+.public-feature-icon--person-badge { --public-feature-icon: url('../vendor/bootstrap-icons/person-badge.svg'); }
+.public-feature-icon--award { --public-feature-icon: url('../vendor/bootstrap-icons/award.svg'); }
+.public-feature-icon--airplane-engines { --public-feature-icon: url('../vendor/bootstrap-icons/airplane-engines.svg'); }
+.public-feature-icon--file-earmark-pdf { --public-feature-icon: url('../vendor/bootstrap-icons/file-earmark-pdf.svg'); }
+.public-feature-icon--upload { --public-feature-icon: url('../vendor/bootstrap-icons/upload.svg'); }
+.public-feature-icon--gear { --public-feature-icon: url('../vendor/bootstrap-icons/gear.svg'); }
+.public-feature-icon--phone { --public-feature-icon: url('../vendor/bootstrap-icons/phone.svg'); }
+.public-feature-icon--shield-check { --public-feature-icon: url('../vendor/bootstrap-icons/shield-check.svg'); }
+.public-feature-icon--journal-check { --public-feature-icon: url('../vendor/bootstrap-icons/journal-check.svg'); }

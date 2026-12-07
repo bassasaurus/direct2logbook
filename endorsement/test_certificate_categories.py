@@ -35,6 +35,35 @@ class CategoryRequirementsTests(SimpleTestCase):
     def evaluate(self, rows=(), category='R', aircraft_class='HELO', pathway='', approaches=None):
         return evaluate_category(rows, approaches or {}, TODAY, category, aircraft_class, pathway)
 
+    def test_tower_requirements_use_reference_status_and_never_auto_confirm(self):
+        for category, aircraft_class, certificate, label in (
+            ('R', 'HELO', 'private', 'Solo towered-airport full stops'),
+            ('R', 'GYRO', 'private', 'Solo towered-airport full stops'),
+            ('PL', '', 'private', 'Solo towered-airport full stops'),
+            ('PL', '', 'commercial', 'Solo / PIC-duty night towered takeoffs / landings')):
+            for status in (True, False, None):
+                with self.subTest(category=category, aircraft_class=aircraft_class, status=status):
+                    row = flight(solo=True, landings_day=3, landings_night=10, night=D('1'),
+                        aircraft_type__aircraft_category=category, aircraft_type__aircraft_class=aircraft_class,
+                        _tower_airports=[SimpleNamespace(has_control_tower=status)] * 2)
+                    result = item(self.evaluate([row], category, aircraft_class), certificate, label)
+                    self.assertEqual(result['logged'], ('10' if certificate == 'commercial' else '3') if status is True else '0')
+                    self.assertTrue(result['confirmation_required'])
+                    self.assertFalse(result['met'])
+
+    def test_glider_flight_counts_link_records_once_not_landing_counts(self):
+        rows = [flight(pk=1, landings_day=99, aircraft_type__aircraft_category='GL', aircraft_type__aircraft_class='GL'),
+                flight(pk=2, landings_day=0, aircraft_type__aircraft_category='GL', aircraft_type__aircraft_class='GL'),
+                flight(pk=3, simulator=True, aircraft_type__aircraft_category='GL', aircraft_type__aircraft_class='GL')]
+        progress = self.evaluate(rows, category='GL', aircraft_class='', pathway='standard')
+        flight_specs = [spec for spec in CATEGORY_REQUIREMENTS[('GL', '', 'standard')]['private']
+                        if spec['kind'] == 'flights' and not spec.get('filters')]
+        self.assertTrue(flight_specs)
+        for spec in flight_specs:
+            result = item(progress, 'private', spec['label'])
+            self.assertEqual(result['logged'], '2')
+            self.assertEqual([result['flight']['pk'], *[r['pk'] for r in result['other_flights']]], [2, 1])
+
     def test_each_supported_category_class_and_path_has_only_applicable_certificates(self):
         for selection in CATEGORY_REQUIREMENTS:
             with self.subTest(selection=selection):

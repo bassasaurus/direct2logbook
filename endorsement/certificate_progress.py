@@ -13,7 +13,7 @@ from .certificate_requirements import PROGRESS_CATEGORIES, MANUAL_ITEMS, PRIVATE
 from django.utils.text import slugify
 from flights.airport_resolution import route_segments
 from flights.map_routes import _coordinates
-from flights.models import Flight
+from flights.models import Flight, MapData
 from home.instrument_credit import instrument_airplane_device_credit
 
 ZERO = Decimal('0')
@@ -37,6 +37,40 @@ def _route(row):
     legs = [_distance(a, b) for a, b in zip(points, points[1:])]
     return {'total': sum(legs), 'furthest': max((_distance(points[0], point) for point in points), default=0),
             'leg': max(legs, default=0), 'points': len(set(map(tuple, points)))}
+
+
+
+# Current reference data identifies candidates, not historical tower operating hours.
+TOWER_NOTE = ('Counts include only routes whose recorded airports all match known towered airports. '
+              'Mixed, non-towered, and unknown routes are excluded from the estimate because landings '
+              'are not assigned to individual airports. Confirm landing locations, paired takeoffs, '
+              'traffic-pattern operations, and that the tower was operating on the flight date. '
+              'Day full stops are estimated; night full stops use the recorded count.')
+
+
+def tower_candidate(row):
+    codes = route_segments(row.get('route') or '')
+    airports = row.get('_tower_airports') or []
+    return bool(codes and len(codes) == len(airports) and
+                all(airport is not None and airport.has_control_tower is True for airport in airports))
+
+
+def attach_tower_airports(rows):
+    """Use live MapData by saved identity; never trust pickled tower snapshots or guess a match."""
+    ids = {getattr(airport, 'pk', None) for row in rows for airport in (row.get('route_data') or [])}
+    ids.discard(None)
+    airports = MapData.objects.only('pk', 'has_control_tower').in_bulk(ids) if ids else {}
+    for row in rows:
+        row['_tower_airports'] = [airports.get(getattr(airport, 'pk', None))
+                                  for airport in (row.get('route_data') or [])]
+
+
+
+def contributing_flights(items):
+    """Reuse the route-evidence links for positive count contributions, newest first."""
+    ordered = sorted({row['pk']: row for row in items}.values(),
+                     key=lambda row: (row['date'], row['pk']), reverse=True)
+    return {'flight': ordered[0] if ordered else None, 'other_flights': ordered[1:]}
 
 
 def evaluate(rows, approaches, device_credit, today):
@@ -65,10 +99,13 @@ def evaluate(rows, approaches, device_credit, today):
                 'met': value >= required, 'review': False, 'note': note}
     def full_stops(items):
         return count(items, 'landings_day') + count(items, 'night_full_stop_count')
-    def number(label, value, required, note='', review=False):
+    def number(label, items, required, note='', contribution=lambda row: 1, review=False):
+        contributions = [(row, contribution(row)) for row in items]
+        value = sum(amount for _, amount in contributions)
         return {'label': label, 'required': str(required), 'logged': str(value),
                 'remaining': str(max(required - value, 0)),
-                'met': value >= required and not review, 'review': value >= required and review, 'note': note}
+                'met': value >= required and not review, 'review': value >= required and review, 'note': note,
+                **contributing_flights(row for row, amount in contributions if amount > 0)}
     def route_check(label, candidates, predicate, required, review=False, note=''):
         found = [r for r in candidates if routes[r['pk']] and predicate(r, routes[r['pk']])]
         best = max(found, key=lambda r: routes[r['pk']]['total'], default=None)
@@ -95,8 +132,9 @@ def evaluate(rows, approaches, device_credit, today):
         route_check('Night training cross-country', [r for r in dual if xc(r) and (r.get('night') or 0) > 0],
             lambda r, d: d['total'] > 100, '>100 NM total', review=lambda r: r['night'] < r['duration'],
             note='Confirm the entire qualifying cross-country was night training.'),
-        number('Night training full-stop takeoffs / landings', count(dual, 'night_full_stop_count'), 10,
-            'Confirm 10 night takeoffs and full-stop landings, each landing involving a flight in the traffic pattern.'),
+        number('Night training full-stop takeoffs / landings', dual, 10,
+            'Confirm 10 night takeoffs and full-stop landings, each landing involving a flight in the traffic pattern.',
+            contribution=lambda r: r.get('night_full_stop_count') or 0),
         metric('Training by reference to instruments', hours(dual, 'simulated_instrument'), Decimal(3)),
         dict(prep), metric('Solo cross-country', hours([r for r in private_solo if xc(r)]), Decimal(5)),
         route_check('Solo long cross-country', [r for r in private_solo if xc(r)],
@@ -104,8 +142,8 @@ def evaluate(rows, approaches, device_credit, today):
                 full_stops([r]) >= 3,
             '150 NM · 3 full-stop points · one leg >50 NM',
             note='Day full stops and route landing points are estimated. Confirm full-stop landings at three points and the qualifying distances.'),
-        number('Solo towered-airport full stops', full_stops(private_solo), 3,
-            'Count estimates full-stop day landings and uses recorded night full stops. Confirm three solo takeoffs and full-stop landings in the traffic pattern with the tower operating.'),
+        number('Solo towered-airport full stops', [r for r in private_solo if tower_candidate(r)], 3,
+            TOWER_NOTE, contribution=lambda r: full_stops([r])),
     ]
     # Numerical evidence remains visible, but these five checks depend on
     # training purpose or operations that are not fully recorded in the logbook.
@@ -155,12 +193,13 @@ def evaluate(rows, approaches, device_credit, today):
             '300 NM · 3 landing points · a point ≥250 NM from departure',
             note='Standard route; Hawaii exception and supervised PIC-duty flights require review.'),
         metric('Solo night VFR', hours(solo, 'night'), Decimal(5), 'Confirm VFR conditions; the logbook does not record a VFR/IFR flight-plan field.'),
-        number('Solo night towered takeoffs / landings', count(solo, 'landings_night'), 10,
-            'Towered status and paired takeoffs assumed; confirm night VFR conditions.'),
+        number('Solo night towered takeoffs / landings', [r for r in solo if tower_candidate(r) and (r.get('night') or ZERO) > 0], 10,
+            TOWER_NOTE + ' Confirm night VFR conditions.', contribution=lambda r: r.get('landings_night') or 0),
     ]
     # Conditions not represented by a field must not receive an automatic check.
     for row in commercial:
         if row['label'] in ('Solo night VFR', 'Solo night towered takeoffs / landings'):
+            row['confirmation_required'] = True
             row['review'], row['met'] = row['met'], False
     atp = [
         metric('Total pilot flight time', hours(actual), Decimal(1500)),
@@ -188,6 +227,7 @@ def certificate_progress(user, category='A', today=None, aircraft_class='', path
               'aircraft_type__aircraft_category','aircraft_type__aircraft_class',
               'aircraft_type__compleks','aircraft_type__turbine')
     rows = list(Flight.objects.filter(user=user, date__lte=today).values(*fields))
+    attach_tower_airports(rows)
     approaches = {}
     from flights.models import Approach
     for item in Approach.objects.filter(flight_object__user=user, flight_object__date__lte=today).values('flight_object_id','approach_type','number'):

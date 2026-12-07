@@ -10,8 +10,9 @@
   const viewButtons = [...gallery.querySelectorAll('[data-tour-view]')];
   const themeButtons = [...gallery.querySelectorAll('[data-tour-theme]')];
   const mobileThemeButtons = [...document.querySelectorAll('[data-tour-mobile-theme]')];
-  const titles = {logbook: 'Logbook', totals: 'All Totals', statistics: 'Stats', iacra: 'IACRA', routes: 'Routes', 'aircraft-detail': 'Aircraft Detail', 'tailnumber-detail': 'Tailnumber Detail', 'flight-detail': 'Flight Detail'};
-  let view = 'logbook';
+  const titles = {logbook: 'Logbook', totals: 'All Totals', 'aircraft-totals': 'Aircraft Totals', statistics: 'Stats', iacra: 'IACRA', routes: 'Routes', 'aircraft-detail': 'Aircraft Detail', 'tailnumber-detail': 'Tailnumber Detail', 'flight-detail': 'Flight Detail'};
+  const requestedView = new URLSearchParams(window.location.search).get('view') || gallery.dataset.tourDefaultView;
+  let view = Object.prototype.hasOwnProperty.call(titles, requestedView) ? requestedView : 'logbook';
   let theme = document.documentElement.dataset.bsTheme === 'light' ? 'day' : 'night';
   let mobileTheme = theme;
   function setSelected(buttons, value, key) {
@@ -23,7 +24,7 @@
     });
   }
   function render() {
-    const appearance = theme === 'day' ? 'Day' : 'Night';
+    const appearance = theme === 'day' ? 'Light' : 'Dark';
     const animated = view === 'tailnumber-detail' && animationEnabled;
     const src = `${image.dataset.tourBase}${view}-${theme}.${animated ? 'gif' : 'webp'}`;
     motionButton.hidden = view !== 'tailnumber-detail';

@@ -2,7 +2,7 @@
 
 `sync_airports` reads the official OurAirports worldwide airports, countries, and
 regions CSV downloads from https://davidmegginson.github.io/ourairports-data/.
-The data is public domain: https://ourairports.com/data/.
+The OurAirports data is public domain: https://ourairports.com/data/.
 Schema: https://ourairports.com/help/data-dictionary.html.
 
 ## Protected initial production update
@@ -200,3 +200,59 @@ Route validation and CSV imports query indexed identifier arrays on `MapData`;
 there is no second airport model or separate alias-table query. The monthly job
 continues unchanged and writes reference fields and identifiers together in one
 transaction. No cron replacement is required for this consolidation.
+
+
+## Control-tower reference status
+
+The same monthly `scheduled_airport_sync` now downloads and refreshes tower
+reference status. Its existing cron schedule, locking, Admin job monitoring,
+error alerts and per-run JSON reports remain in use. No new service or cron
+entry is required. Production activates this change only after deployment and
+migration; this development branch has not been deployed.
+
+`MapData.has_control_tower` is nullable: True = Yes, False = No, NULL = Unknown.
+Existing records start Unknown. Source, FAA effective date (where supplied),
+source-file modification timestamp and the local check timestamp are separate
+fields. All are read-only in Admin, where tower status is displayed and filterable.
+This data is not used to automatically confirm certificate requirements and does
+not assert tower operating hours or historical status on a flight date.
+
+Sources:
+
+- FAA NASR: discover the latest effective (not preview) cycle from
+  https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/,
+  then read only APT_BASE.csv from the linked APT CSV ZIP. ATCT, ATCT-A/C,
+  ATCT-RAPCON, ATCT-RATCF and ATCT-TRACON mean Yes; NON-ATCT means No;
+  blank means Unknown. Unexpected codes or mixed/future cycles reject the input.
+  FAA datasets refresh every 28 days; this app checks at its existing monthly run.
+- Transport Canada: the free Canadian Airports with Air Navigation Services CSV,
+  https://ftp.cartes.canada.ca/pub/tc_tc/Airports_Aeroport/canadian_airports_w_air_navigation_services/Airports_Aeroports.csv.
+  Control Tower and Control Tower / Flight Service Station mean Yes; Flight
+  Service Station means No. Missing airports remain Unknown. The source's
+  catalogue says updates occur as needed. At implementation, HTTP Last-Modified
+  was 2024-07-26; that is file metadata, not an aeronautical effective date.
+  A stale-source notice is included in the report/log. Data includes historical
+  entries, so currently closed or unclassified MapData airports are left Unknown until the main
+  airport refresh establishes an active classification.
+
+Matching uses the current ICAO code or typed FAA identifiers for U.S./territory
+records, plus coordinates (2 km FAA; 5 km Canada because the dataset uses coarse
+positions). IATA and historical aliases are not treated as FAA IDs. Multiple
+source candidates or multiple MapData records claiming one source record remain
+Unknown. Partial FAA coverage of Canada does not override Canada's own source.
+A complete successful refresh resets unmatched status to Unknown. A download,
+parse or apply failure retains the entire previous reference snapshot: OurAirports
+and both tower sources are parsed before the single apply transaction.
+
+Downloads accept only bounded HTTPS content from the specific official hosts.
+ZIP data is read in memory without extracting paths. Source hashes and effective/
+modified dates are recorded in the JSON report. Newer FAA status cannot be
+replaced by an older FAA cycle. Reference IDs, user flights and saved airport
+choices are never changed by the tower enrichment.
+
+For a reproducible offline combined run, provide the three OurAirports files plus
+`--faa-airports-file APT_BASE.csv` (or the downloaded APT CSV ZIP) and
+`--canadian-airports-file Airports_Aeroports.csv`. Supplying only the original
+three local files still performs an offline OurAirports-only refresh, preserving
+existing tower metadata. Offline CSVs without HTTP headers have no asserted
+source modification timestamp.
