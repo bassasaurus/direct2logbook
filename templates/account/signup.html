@@ -16,5 +16,6 @@
   {% if redirect_field_value %}<input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">{% endif %}
   <button class="btn btn-primary w-100" type="submit">{% trans "Create Account" %}</button>
 </form>
+<p class="text-muted small mt-3"><span class="d-inline-flex align-items-center gap-2"><a href="{% url 'terms_of_service' %}" data-bs-toggle="modal" data-bs-target="#terms_of_service">Terms</a><span aria-hidden="true">|</span><a href="{% url 'privacy_policy' %}" data-bs-toggle="modal" data-bs-target="#privacy_policy">Privacy</a></span></p>
 <p class="account-bottom-link">{% trans "Already Have an Account?" %} <a href="{{ login_url }}">{% trans "Sign In" %}</a></p>
 {% endblock %}

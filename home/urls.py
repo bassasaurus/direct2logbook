@@ -9,6 +9,9 @@ from home.reminder_views import (
 
 urlpatterns = [
     path('', index_view, name='index'),
+    path('terms/mobile/', TemplateView.as_view(template_name='public/terms.html', extra_context={'document_base': 'public/document_base.html', 'embedded_document': True}), name='mobile_terms_of_service'),
+    path('terms/', TemplateView.as_view(template_name='public/terms.html'), name='terms_of_service'),
+    path('getting-started/', TemplateView.as_view(template_name='public/getting_started.html'), name='public_getting_started'),
     path('tour/', TemplateView.as_view(template_name='public/tour.html'), name='public_tour'),
     path('features/', TemplateView.as_view(template_name='public/features.html'), name='public_features'),
     path('pricing/', TemplateView.as_view(template_name='public/pricing.html'), name='public_pricing'),

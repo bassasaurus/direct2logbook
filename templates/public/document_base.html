@@ -1,0 +1,10 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="{% if request.GET.appearance == 'dark' %}dark{% else %}light{% endif %}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block head_title %}Direct2Logbook{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'theme/dist/bootstrap/bootstrap.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/appearance.css' %}">
+<link rel="stylesheet" href="{% static 'css/public_pages.css' %}">
+<style>.embedded-document {padding:12px;} .embedded-document .public-heading {padding:0;margin:0 0 12px;} .embedded-document h2 {font-size:1.15rem;margin-top:1rem;} .embedded-document h2:first-child {margin-top:0;}</style>
+</head><body><main class="public-pages embedded-document">{% block public_content %}{% endblock %}</main></body></html>

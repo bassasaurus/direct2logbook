@@ -47,12 +47,16 @@ def snapshot(user):
         status = 'Expired'
     elif profile.canceled:
         status = 'Canceled'
+    elif profile.expired:
+        status = 'Expired'
     elif profile.trial:
         status = 'Free trial'
     elif profile.trial_expiring:
         status = 'Expiring soon'
-    else:
+    elif profile.active:
         status = 'Active'
+    else:
+        status = 'Inactive'
     signature_image = profile.rendered_signature
     due_date = medical_expiry_date(profile)
     medical_status = medical_expiration_alert(due_date)

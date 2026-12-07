@@ -10,7 +10,7 @@
 <label class="form-check">{{ defaults_form.default_cross_country }} XC</label>
 </div></div>{{ defaults_form.default_pic.errors }}{{ defaults_form.default_sic.errors }}
 <fieldset class="mb-3" data-operating-rule-choices><legend class="form-label fs-6">Operating Rule</legend><div class="d-flex flex-wrap gap-3">{% for choice in defaults_form.operating_rule %}<label class="form-check mb-0">{{ choice.tag }} {{ choice.choice_label }}</label>{% endfor %}</div>{{ defaults_form.operating_rule.errors }}</fieldset>
-<button class="btn btn-primary mt-2" type="submit" disabled>{% if defaults_form.errors %}Save{% else %}Saved{% endif %}</button></form>
+<button class="btn btn-primary mt-2" type="submit" disabled data-save-status="saved">{% if defaults_form.errors %}Save{% else %}Saved{% endif %}</button></form>
 {{ defaults_form.aircraft_metadata|json_script:'settings-aircraft-defaults' }}
 </div></section>
 <script src="{% static 'js/settings_defaults.js' %}" defer></script>

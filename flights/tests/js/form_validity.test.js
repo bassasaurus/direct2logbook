@@ -12,7 +12,7 @@ function setup({savedState=false, errors=false} = {}) {
   const form = new EventTarget(); form.dataset = savedState ? {saveState:'true', saveErrors:String(errors)} : {};
   const field = {name:'required',type:'text',value:'original',disabled:false,willValidate:true,validity:{valid:false},closest:()=>null};
   form.elements = [field]; form.elements.namedItem = name => form.elements.find(item => item.name === name);
-  const button = {disabled:false,matches:()=>false,name:'action',value:'save'};
+  const button = {dataset:{},disabled:false,matches:()=>false,name:'action',value:'save'};
   const navigation = {disabled:false,matches:()=>true};
   const markers = [];
   form.querySelectorAll = selector => selector.startsWith('button') ? [button,navigation] : markers;
@@ -92,13 +92,13 @@ test('settings show Saved until changed, Save when edited, and Saved again when 
   const {form,field,button} = setup({savedState:true});
   field.validity.valid=true;
   form.dispatchEvent(new Event('form-validation'));
-  assert.equal(button.textContent,'Saved'); assert.equal(button.disabled,true);
+  assert.equal(button.textContent,'Saved'); assert.equal(button.disabled,true); assert.equal(button.dataset.saveStatus,'saved');
   field.value='changed'; form.dispatchEvent(new Event('input')); await Promise.resolve();
-  assert.equal(button.textContent,'Save'); assert.equal(button.disabled,false);
+  assert.equal(button.textContent,'Save'); assert.equal(button.disabled,false); assert.equal(button.dataset.saveStatus,'dirty');
   field.validity.valid=false; form.dispatchEvent(new Event('input')); await Promise.resolve();
   assert.equal(button.textContent,'Save'); assert.equal(button.disabled,true);
   field.value='original'; form.dispatchEvent(new Event('change')); await Promise.resolve();
-  assert.equal(button.textContent,'Saved'); assert.equal(button.disabled,true);
+  assert.equal(button.textContent,'Saved'); assert.equal(button.disabled,true); assert.equal(button.dataset.saveStatus,'saved');
 });
 test('settings prevent unchanged submits and display Saving during a valid changed submission', async () => {
   const {form,field,button,window} = setup({savedState:true}); field.validity.valid=true;
