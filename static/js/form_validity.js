@@ -28,7 +28,10 @@
       const disabled = !formIsValid(form) || tracksSavedState && (!dirty || saving);
       buttons().forEach(button => {
         if (button.disabled !== disabled) button.disabled = disabled;
-        if (tracksSavedState) button.textContent = saving ? 'Saving…' : dirty ? 'Save' : 'Saved';
+        if (tracksSavedState) {
+          button.textContent = saving ? 'Saving…' : dirty ? 'Save' : 'Saved';
+          button.dataset.saveStatus = saving ? 'saving' : dirty ? 'dirty' : 'saved';
+        }
       });
     }
     const schedule = () => root.queueMicrotask(update);

@@ -8,7 +8,7 @@
 <form method="post" action="{% url 'settings' %}" data-save-state="true" data-save-errors="{% if pilot_certificate_form.errors %}true{% else %}false{% endif %}">
 {% csrf_token %}<input type="hidden" name="section" value="pilot_certificate">
 <div class="mb-3"><label class="form-label" for="{{ pilot_certificate_form.pilot_certificate_number.id_for_label }}">Pilot Certificate Number</label>{{ pilot_certificate_form.pilot_certificate_number }}{{ pilot_certificate_form.pilot_certificate_number.errors }}<div class="form-text lh-sm">{{ pilot_certificate_form.pilot_certificate_number.help_text }}<br>Prefills Endorsements You Request for Yourself.</div></div>
-<button class="btn btn-primary" type="submit" disabled>{% if pilot_certificate_form.errors %}Save{% else %}Saved{% endif %}</button>
+<button class="btn btn-primary" type="submit" disabled data-save-status="saved">{% if pilot_certificate_form.errors %}Save{% else %}Saved{% endif %}</button>
 </form></div></section></div>
 <div class="col">
 
@@ -28,7 +28,7 @@
       </div>
       {% if cfi_features_form.instructor_attestation %}<div class="form-check mb-3">{{ cfi_features_form.instructor_attestation }}<label class="form-check-label" for="{{ cfi_features_form.instructor_attestation.id_for_label }}">{{ cfi_features_form.instructor_attestation.label }}</label>{{ cfi_features_form.instructor_attestation.errors }}</div>{% endif %}
       </fieldset>
-      <button class="btn btn-primary" type="submit" disabled>{% if cfi_features_form.errors %}Save{% else %}Saved{% endif %}</button>
+      <button class="btn btn-primary" type="submit" disabled data-save-status="saved">{% if cfi_features_form.errors %}Save{% else %}Saved{% endif %}</button>
     </form>
   </div>
 </section>

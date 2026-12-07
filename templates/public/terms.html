@@ -1,0 +1,8 @@
+{% extends document_base|default:'public/base.html' %}
+{% block head_title %}Terms of Service | Direct2Logbook{% endblock %}
+{% block public_content %}
+<header class="public-heading"><h1{% if embedded_document %} class="visually-hidden"{% endif %}>Terms of Service</h1></header>
+<div class="row g-3"><div class="col-lg-9"><article class="card"><div class="card-body">
+{% include 'blocks/terms_of_service.html' %}
+</div></article></div><aside class="col-lg-3"><section class="card"><div class="card-body"><h2>Need Help?</h2><p>Start with setup, syncing, training, and exports.</p><a href="{% url 'public_getting_started' %}">Getting Started</a><hr><a href="{% url 'public_faq' %}">FAQ and Support</a></div></section></aside></div>
+{% endblock %}

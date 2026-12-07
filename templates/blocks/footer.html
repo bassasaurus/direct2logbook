@@ -8,6 +8,7 @@
             <li><a href="{% url 'public_features' %}">Features</a></li>
             <li><a href="{% url 'public_pricing' %}">Pricing</a></li>
             <li><a href="{% url 'public_faq' %}">FAQ</a></li>
+            <li><a href="{% url 'public_getting_started' %}">Getting Started</a></li>
           </ul>
         </div>
         <!-- <div class="col-md-4">
@@ -44,9 +45,9 @@
               </a>
             </li> -->
             <li>
-              <a target="blank" href="https://twitter.com/direct2logbook">
-                <i class="fa fa-twitter"></i>
-                Twitter
+              <a target="_blank" rel="noopener noreferrer" href="https://x.com/direct2logbook">
+                {% include 'blocks/icons/twitter_x.svg' %}
+                X
               </a>
             </li>
             <li>
@@ -60,12 +61,20 @@
       </div>
       <div class="bottom">
         <ul>
+          <li><a href="{% url 'terms_of_service' %}" data-bs-toggle="modal" data-bs-target="#terms_of_service">Terms</a></li>
           <li><a href="#privacy_policy" data-bs-toggle="modal" data-bs-target="#privacy_policy">Privacy</a></li>
         </ul>
       </div>
     </div>
 
 
+<div class="modal fade" id="terms_of_service" tabindex="-1" aria-labelledby="termsOfServiceTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="termsOfServiceTitle">Terms of Service</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">{% include 'blocks/terms_of_service.html' %}</div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button></div>
+  </div></div>
+</div>
 <!-- Modal -->
 <div class="modal fade" id="privacy_policy" tabindex="-1" role="dialog" aria-labelledby="exampleModalLongTitle" aria-hidden="true">
   <div class="modal-dialog" role="document">

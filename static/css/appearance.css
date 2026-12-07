@@ -98,3 +98,16 @@
   .navbar .navbar-brand img { max-width: min(300px, calc(100vw - 160px)); height: auto; }
   .navbar > .d-lg-none [data-appearance-toggle] { color: rgba(255,255,255,.85); }
 }
+
+/* Saved is a neutral state, independent of accent and action colors. */
+:root { --saved-action-bg: #e2e5e9; --saved-action-text: #565e6b; }
+html[data-bs-theme="dark"] { --saved-action-bg: #343b45; --saved-action-text: #b1bbca; }
+.btn[data-save-status="saved"] {
+  background-color: var(--saved-action-bg) !important;
+  border-color: var(--saved-action-bg) !important;
+  color: var(--saved-action-text) !important;
+  opacity: 1;
+  box-shadow: none;
+}
+
+.footer .menu .bi-twitter-x { display: inline-block; width: 21px; margin: 0 12px 5px 0; }

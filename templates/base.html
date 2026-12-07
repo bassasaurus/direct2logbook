@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if request.GET.appearance == "dark" %} data-appearance="dark" data-bs-theme="dark"{% elif request.GET.appearance == "light" %} data-appearance="light" data-bs-theme="light"{% endif %}>
 
 <head>
   <meta charset="utf-8">
@@ -29,7 +29,7 @@
   <!-- theme icons -->
   <script type="text/javascript" src="https://unpkg.com/ionicons@4.4.8/dist/ionicons.js"></script>
 
-  <link rel="stylesheet" href="{% static 'css/appearance.css' %}?v=20261204-milestone-actions">
+  <link rel="stylesheet" href="{% static 'css/appearance.css' %}?v=20261207-saved-gray-social">
 </head>
 
 <body class="app-layout">
@@ -80,7 +80,7 @@
   <script src="{% static 'js/confirm_removal.js' %}" defer></script>
   <script src="{% static 'js/unsaved_changes.js' %}" defer></script>
   <script src="{% static 'js/form_feedback.js' %}?v=create-delete-fade" defer></script>
-  <script src="{% static 'js/form_validity.js' %}?v=settings-save-state-3" defer></script>
+  <script src="{% static 'js/form_validity.js' %}?v=settings-save-state-4" defer></script>
   <script src="{% static 'js/title_case.js' %}?v=1" data-rules="{% static 'js/title_case_rules.json' %}" defer></script>
 </body>
 
