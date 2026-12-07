@@ -8,7 +8,7 @@ ZERO = Decimal('0')
 
 
 def evaluate_category(rows, approaches, today, category, aircraft_class, pathway):
-    from .certificate_progress import _route
+    from .certificate_progress import _route, tower_candidate, TOWER_NOTE, contributing_flights
     actual = [r for r in rows if not r['simulator'] and r['date'] <= today]
     selected = [r for r in actual if r['aircraft_type__aircraft_category'] == category and
                 (not aircraft_class or r['aircraft_type__aircraft_class'] == aircraft_class)]
@@ -56,8 +56,12 @@ def evaluate_category(rows, approaches, today, category, aircraft_class, pathway
 
     def evaluate_item(spec):
         items = candidates(spec)
+        if spec.get('towered'):
+            items = [row for row in items if tower_candidate(row)]
         kind = spec['kind']
         result = dict(label=spec['label'], note=spec.get('note', ''), met=False, review=False)
+        if spec.get('towered'):
+            result['note'] = TOWER_NOTE
         if kind in ('hours', 'flights', 'operations'):
             if kind == 'hours':
                 logged = sum((value(r, spec['field']) for r in items), ZERO)
@@ -65,18 +69,22 @@ def evaluate_category(rows, approaches, today, category, aircraft_class, pathway
                               remaining=f"{max(spec['target'] - logged, ZERO):,.1f} hr")
             elif kind == 'flights':
                 logged = len(items)  # One actual glider record is one flight / launch.
-                result.update(logged=str(logged), required=str(spec['target']), remaining=str(max(spec['target']-logged, 0)))
+                result.update(logged=str(logged), required=str(spec['target']), remaining=str(max(spec['target']-logged, 0)),
+                              **contributing_flights(items))
             else:
-                logged = sum((r.get('night_full_stop_count') or 0) if spec['filters'].get('night') and spec.get('full_stop') else
-                             (r.get('landings_night') or 0) if spec['filters'].get('night') else
-                             (r.get('landings_day') or 0) + (r.get('night_full_stop_count') or 0)
-                             for r in items)
-                result.update(logged=str(logged), required=str(spec['target']), remaining=str(max(spec['target']-logged, 0)))
+                def contribution(r):
+                    return ((r.get('night_full_stop_count') or 0) if spec['filters'].get('night') and spec.get('full_stop') else
+                            (r.get('landings_night') or 0) if spec['filters'].get('night') else
+                            (r.get('landings_day') or 0) + (r.get('night_full_stop_count') or 0))
+                logged = sum(contribution(r) for r in items)
+                result.update(logged=str(logged), required=str(spec['target']), remaining=str(max(spec['target']-logged, 0)),
+                              **contributing_flights(r for r in items if contribution(r) > 0))
             result['met'] = logged >= spec['target']
         elif kind == 'hours_or_flights':
             logged = sum((r['duration'] for r in items), ZERO)
             result.update(logged=f'{logged:,.1f} hr · {len(items)} flights', required=f"{spec['hours']} hr or {spec['flights']} flights",
-                          met=logged >= spec['hours'] or len(items) >= spec['flights'])
+                          met=logged >= spec['hours'] or len(items) >= spec['flights'],
+                          **contributing_flights(items))
         elif kind == 'route':
             filters = spec['filters']
             found = []

@@ -45,12 +45,16 @@ class PublicProductPageTests(TestCase):
         self.assertContains(response, 'data-tour-theme="day"')
         self.assertContains(response, 'data-tour-theme="night"')
         self.assertContains(response, 'public_tour.js')
+        self.assertContains(response, '>Light</button>')
+        self.assertContains(response, '>Dark</button>')
+        self.assertNotContains(response, '>Day</button>')
+        self.assertNotContains(response, '>Night</button>')
         self.assertContains(response, 'data-tour-motion')
         self.assertNotContains(response, 'data-tour-view="aircraft"')
         self.assertContains(response, 'aria-label="Mobile Screenshot Appearance"')
         for appearance in ('day', 'night'):
             self.assertContains(response, f'data-tour-mobile-theme="{appearance}"')
-        for view in ('logbook', 'totals', 'statistics', 'iacra', 'routes', 'aircraft-detail', 'tailnumber-detail', 'flight-detail'):
+        for view in ('logbook', 'aircraft-totals', 'totals', 'statistics', 'iacra', 'routes', 'aircraft-detail', 'tailnumber-detail', 'flight-detail'):
             self.assertContains(response, f'data-tour-view="{view}"')
         for platform in ('ios', 'android'):
             self.assertContains(response, f'data-tour-native="{platform}"')
@@ -71,7 +75,7 @@ class PublicProductPageTests(TestCase):
 
     def test_tour_screenshot_pairs_are_available(self):
         image_dir = Path(settings.BASE_DIR) / 'static' / 'img' / 'tour'
-        for view in ('logbook', 'totals', 'statistics', 'iacra', 'routes', 'aircraft-detail', 'tailnumber-detail', 'flight-detail',
+        for view in ('logbook', 'aircraft-totals', 'totals', 'statistics', 'iacra', 'routes', 'aircraft-detail', 'tailnumber-detail', 'flight-detail',
                      'ios-flight-detail', 'android-flight-detail'):
             for appearance in ('day', 'night'):
                 with self.subTest(view=view, appearance=appearance):
@@ -103,8 +107,9 @@ class PublicProductPageTests(TestCase):
                         'imports', 'pdf-exports', 'mobile-offline', 'personal-settings',
                         'record-protection'):
             self.assertContains(response, f'id="{section}"')
-        for wording in ('currently in beta', 'not server-confirmed until syncing finishes',
-                        'Part 141 pathways are not included', 'planning aids, not certification'):
+        for wording in ('Mobile apps are in beta', 'Offline submissions are confirmed after syncing',
+                        'Part 141 pathways aren’t included', 'A planning aid, not a sign-off',
+                        'Automatically compare your logbook with Part 61', 'qualifying routes and landing counts'):
             self.assertContains(response, wording)
         self.assertContains(self.client.get(reverse('public_tour')), reverse('public_features'))
 
@@ -125,15 +130,15 @@ class PublicProductPageTests(TestCase):
     def test_features_includes_logbook_and_prior_experience_tools(self):
         response = self.client.get(reverse('public_features'))
         for feature in ('FAA Form 8710-1', 'opening balances', 'cumulative category and class hours',
-                        'Expand remarks and signed lesson details', 'FAA, IATA, and ICAO identifiers',
+                        'Expand remarks and signed lesson details', 'FAA, IATA, and ICAO airport codes',
                         'reusable pilot signature'):
             self.assertContains(response, feature)
 
     def test_features_explains_backup_checks_and_reliability(self):
         response = self.client.get(reverse('public_features'))
-        for detail in ('Security, Backups, and Reliability', 'off-site storage', 'comparing checksums',
-                       'failed, missing, or overdue backups', 'independent uptime monitoring',
-                       'interrupted-sync recovery'):
+        for detail in ('Security, Backups, and Reliability', 'Sensitive details and signatures are encrypted',
+                       'Signed originals are preserved', 'stored off-site and checked regularly',
+                       'monitor the app and backups', 'Download copies'):
             self.assertContains(response, detail)
 
     def test_faa_guidance_has_its_own_feature_card(self):
@@ -164,3 +169,9 @@ class PublicProductPageTests(TestCase):
             self.assertContains(response, image)
         for image in ('devices-4.png', 'ipad-1.png', 'devices-4-2.png'):
             self.assertNotContains(response, image)
+
+    def test_aircraft_totals_preview_is_only_on_the_tour(self):
+        response = self.client.get(reverse('public_features'))
+        self.assertNotContains(response, 'data-tour-gallery')
+        self.assertNotContains(response, 'aircraft-totals-night.webp')
+        self.assertContains(self.client.get(reverse('public_tour')), 'data-tour-view="aircraft-totals"')

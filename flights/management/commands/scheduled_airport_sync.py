@@ -13,7 +13,7 @@ logger = logging.getLogger('django.operations.airports')
 
 
 class Command(BaseCommand):
-    help = 'Download and apply the latest airport data, retaining closed airports and writing a dated audit report.'
+    help = 'Download and apply airport data and FAA/Canadian tower status, retaining closed airports and writing a dated audit report.'
 
     def add_arguments(self, parser):
         parser.add_argument('--report-dir', type=Path, help='Override AIRPORT_SYNC_REPORT_DIR.')

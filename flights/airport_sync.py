@@ -111,7 +111,7 @@ def distance_km(airport, values):
     return 6371 * 2 * math.asin(math.sqrt(min(1, max(0, a))))
 
 
-def sync_airports(records, skipped=(), *, apply=False):
+def sync_airports(records, skipped=(), *, apply=False, tower_snapshots=None):
     """Preview or apply one transaction. Never delete rows or change flights."""
     with transaction.atomic():
         if apply and connection.vendor == 'postgresql':
@@ -217,6 +217,9 @@ def sync_airports(records, skipped=(), *, apply=False):
         if apply:
             MapData.objects.bulk_create(creates, batch_size=500)
             MapData.objects.bulk_update(updates, FIELDS, batch_size=250)
+        if tower_snapshots is not None:
+            from flights.airport_towers import refresh_towers
+            report['control_towers'] = refresh_towers(existing + creates, tower_snapshots, apply=apply)
         return report
 
 

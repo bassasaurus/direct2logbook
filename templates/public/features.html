@@ -3,129 +3,96 @@
 {% block public_content %}
 <header class="public-heading public-features-heading">
   <h1>{% include 'public/tagline.html' %}</h1>
-  <p class="public-lead">Explore the tools for logging flights, tracking experience, and keeping signed training records together.</p>
+  <p class="public-lead">Your flights, training, and progress in one logbook.</p>
   <nav class="public-features-nav" aria-label="Feature Categories"><a href="#flight-logging">Flight Logging</a><a href="#maps-activity">Maps and Activity</a><a href="#training-records">Training</a><a href="#certificate-progress">Certificate Progress</a><a href="#imports">Imports and Exports</a><a href="#mobile-offline">Mobile and Offline</a></nav>
-  <p class="small text-muted mt-3 mb-0">Available on web, with companion iOS and Android apps currently in beta. Some tools, including the detailed route explorer and import wizard, are web features.</p>
+  <p class="small text-muted mt-3 mb-0">Available on web, iOS, and Android. Mobile apps are in beta; imports and the full route explorer are on web.</p>
 </header>
 <div class="public-feature-grid">
-<section id="flight-logging" class="card public-feature-card"><div class="card-body"><h2>Flight and Simulator Logging</h2><ul>
-<li>Record dates, aircraft, registrations, routes, duration, and operating rules.</li>
-<li>Use PIC, SIC, Solo, Dual, CFI, and cross-country selections to attribute the flight’s duration.</li>
-<li>Track day landings, night duration, night landings, and qualifying night full stops separately.</li>
-<li>Record actual and simulated instrument time, approach types and counts, approach airports, and runway identifiers.</li>
-<li>Log holding and intercepting and tracking, plus flight remarks.</li>
-<li>Keep simulator sessions distinct from aircraft flights, with simulator-specific training information.</li>
-<li>Identify flights with sequential indexes within your logbook and review detailed records and maps.</li>
-<li>Expand remarks and signed lesson details directly in the logbook.</li>
-<li>Validate route airports using FAA, IATA, and ICAO identifiers.</li>
-<li>Check dates, durations, instrument time, landing counts, and required fields before saving completed records.</li>
+<section id="flight-logging" class="card public-feature-card"><div class="card-body"><div class="public-feature-heading"><h2>Flight and Simulator Logging</h2><span class="public-feature-icon public-feature-icon--airplane" aria-hidden="true"></span></div><ul>
+<li>Expand remarks and signed lesson details right in your logbook.</li>
+<li>Log approaches by airport, type, and runway, with holding and tracking.</li>
+<li>Keep simulator time separate from aircraft time.</li>
+<li>Use FAA, IATA, and ICAO airport codes in your routes.</li>
+<li>Catch missing or conflicting entries before saving.</li>
 </ul></div></section>
 
-<section id="totals-currency" class="card public-feature-card"><div class="card-body"><h2>Totals and Currency</h2><ul>
-<li>Review Aircraft Totals, All Totals, and pilot-time summaries by category and class.</li>
-<li>Review IACRA pilot-time summaries organized around FAA Form 8710-1.</li>
-<li>See cumulative category and class hours through each flight in the logbook.</li>
-<li>Track role, cross-country, night, instrument, and simulator experience.</li>
-<li>See day and night passenger currency, including dates of recent qualifying landings.</li>
-<li>Use recorded night full stops for night passenger currency.</li>
-<li>Review instrument recency using approaches, holding, intercepting and tracking, and recorded IPCs.</li>
-<li>See currency status and expiration dates, with reminders for reviews and other recurring events.</li>
-</ul><p class="small text-muted mb-0">Currency displays depend on the accuracy and completeness of your records. Review the applicable requirements before flying.</p></div></section>
-<section id="maps-activity" class="card public-feature-card"><div class="card-body"><h2>Maps and Flying Activity</h2><p>Map views come standard with your subscription. Web–mobile syncing is included—no additional sync subscription.</p><ul>
-<li>Explore your routes by year and month in the web route explorer.</li>
-<li>View maps in flight, aircraft, and registration detail pages.</li>
-<li>See airport visit history, including first visit, most recent visit, and visit counts.</li>
-<li>Switch map distances between nautical miles, miles, and kilometers.</li>
-<li>Share branded map images without sharing access to your private logbook pages.</li>
-<li>Review monthly hours, annual flight counts and hours, and year-over-year comparisons using the same cutoff date.</li>
-<li>Find your longest and shortest flights, busiest year, highest-hour month, and top ten airports by year or across your logbook.</li>
-<li>See newly visited airports and lifetime distance comparisons with Earth, the Moon, the Sun—and bananas.</li>
+<section id="totals-currency" class="card public-feature-card"><div class="card-body"><div class="public-feature-heading"><h2>Totals and Currency</h2><span class="public-feature-icon public-feature-icon--calculator" aria-hidden="true"></span></div><ul>
+<li>See your hours by aircraft, category, class, and command role.</li>
+<li>View IACRA summaries arranged for FAA Form 8710-1.</li>
+<li>Follow cumulative category and class hours through your logbook.</li>
+<li>Check passenger and instrument currency, recent qualifying flights, and expiration dates.</li>
+</ul><p class="small text-muted mb-0">Check your records and applicable requirements before flying.</p></div></section>
+<section id="maps-activity" class="card public-feature-card"><div class="card-body"><div class="public-feature-heading"><h2>Maps and Flying Activity</h2><span class="public-feature-icon public-feature-icon--map" aria-hidden="true"></span></div><p>Maps and web–mobile syncing are included—no additional sync subscription.</p><ul>
+<li>Explore your routes by year, month, aircraft, or registration.</li>
+<li>See when you first visited an airport, when you last returned, and how often.</li>
+<li>Share a map image while keeping your logbook private.</li>
+<li>Compare monthly hours and yearly activity. Find your busiest periods, longest flights, and most-visited airports.</li>
+<li>See how far you’ve flown—in miles, trips around Earth, or bananas.</li>
 </ul></div></section>
-<section id="training-records" class="card public-feature-card"><div class="card-body"><h2>Training and Endorsements</h2><ul>
-<li>Keep received endorsements, flight training, ground training, and simulator training organized separately.</li>
-<li>Record lesson subjects and request an instructor’s signature from the associated flight.</li>
-<li>Create endorsements independently of flights using a catalog based on FAA AC 61-65K samples.</li>
-<li>Preview completed endorsement wording as you fill in the form.</li>
-<li>Invite an instructor to review and sign through a private email link without creating an account.</li>
-<li>Link a single training record to both participants when the student and instructor have accounts.</li>
-<li>See new signature requests and signed status updates without manually refreshing the list.</li>
-<li>Keep signed lessons locked, including the linked flight’s update action; corrections require a new signature.</li>
+<section id="training-records" class="card public-feature-card"><div class="card-body"><div class="public-feature-heading"><h2>Training and Endorsements</h2><span class="public-feature-icon public-feature-icon--pen" aria-hidden="true"></span></div><ul>
+<li>Keep endorsements, flight lessons, ground lessons, and simulator training together.</li>
+<li>Choose an FAA endorsement and preview the wording as you fill it in.</li>
+<li>Request a signature by email. Your instructor doesn’t need an account.</li>
+<li>When you both use Direct2Logbook, the signed record appears in both accounts.</li>
+<li>Signed lessons stay locked. Corrections require a new signature.</li>
 </ul></div></section>
-<section id="instructor-tools" class="card public-feature-card"><div class="card-body"><h2>Instructor Tools</h2><ul>
-<li>Enable instructor features and save certificate details and applicable recent-experience or expiration information for prefilling forms.</li>
-<li>Keep Endorsements Given, Flight Training Given, and Ground Training Given in Instructor Records.</li>
-<li>Issue training records to students who have an account or who do not use Direct2Logbook.</li>
-<li>Sign eligible records from your authenticated instructor account on a touchscreen device, or send a signing link.</li>
-<li>Request corrections before signing, edit unsigned details, and resend eligible invitations.</li>
-<li>Record student knowledge-test and practical-test results, lock completed results, and review pass rates and Gold Seal progress.</li>
-<li>Rescind applicable solo authorizations and display expiration or invalidation status on affected records.</li>
-<li>Review the 36-month issuing-instructor endorsement record window without automatically deleting the underlying signed endorsements.</li>
+<section id="instructor-tools" class="card public-feature-card"><div class="card-body"><div class="public-feature-heading"><h2>Instructor Tools</h2><span class="public-feature-icon public-feature-icon--person-badge" aria-hidden="true"></span></div><ul>
+<li>Issue endorsements and lessons, then sign on your device or send a signing link.</li>
+<li>Work with students whether or not they have a Direct2Logbook account.</li>
+<li>Keep issued records in one place, with a 36-month endorsement history.</li>
+<li>Track student test results, pass rates, and Gold Seal progress.</li>
+<li>Rescind solo authorizations when needed.</li>
 </ul></div></section>
-<section id="certificate-progress" class="card public-feature-card"><div class="card-body"><h2>Certificate Progress</h2><ul>
-<li>Review Part 61 experience and eligibility checklists for supported certificates, ratings, and aircraft categories.</li>
-<li>Compare required experience with logged hours and see the amount still needed.</li>
-<li>Find links to candidate cross-country flights when qualifying routes can be identified.</li>
-<li>Manually confirm requirements that need a pilot or instructor’s review, including knowledge and practical tests.</li>
-<li>See completion checkmarks and keep confirmations synchronized between web and mobile.</li>
-</ul><p class="small text-muted mb-0">These checklists are planning aids, not certification of eligibility. Part 141 pathways are not included.</p></div></section>
+<section id="certificate-progress" class="card public-feature-card"><div class="card-body"><div class="public-feature-heading"><h2>Certificate Progress</h2><span class="public-feature-icon public-feature-icon--award" aria-hidden="true"></span></div><ul>
+<li>Automatically compare your logbook with Part 61 certificate and rating requirements.</li>
+<li>See what you’ve logged and what you still need.</li>
+<li>Open the flights behind qualifying routes and landing counts.</li>
+<li>Confirm training, test results, and requirements that need your or your instructor’s review.</li>
+</ul><p class="small text-muted mb-0">A planning aid, not a sign-off. Part 61 only; Part 141 pathways aren’t included.</p></div></section>
 
-<section id="aircraft" class="card public-feature-card"><div class="card-body"><h2>Aircraft and Registrations</h2><ul>
-<li>Organize aircraft types and their registrations in linked lists and detail pages.</li>
-<li>Store category, class, engine, and other aircraft characteristics used in totals and progress calculations.</li>
-<li>Search aircraft and registrations, and see the flights logged in a particular tailnumber.</li>
-<li>Explore route maps for an aircraft type or registration and highlight a flight’s route from its history.</li>
-<li>Choose a default aircraft and aircraft-specific role presets in Settings.</li>
+<section id="aircraft" class="card public-feature-card"><div class="card-body"><div class="public-feature-heading"><h2>Aircraft and Registrations</h2><span class="public-feature-icon public-feature-icon--airplane-engines" aria-hidden="true"></span></div><ul>
+<li>See flight history and route maps for each aircraft type and tailnumber.</li>
+<li>Highlight individual flights on the map.</li>
+<li>Set aircraft defaults to save time on your next entry.</li>
 </ul></div></section>
-<section id="pdf-exports" class="card public-feature-card"><div class="card-body"><h2>PDFs and Portable Records</h2><ul>
-<li>Choose which logbook sections to include in a PDF, with separate cover and totals options.</li>
-<li>Include or omit remarks and signed training records.</li>
-<li>Print signed flight lessons alongside their associated flight entries.</li>
-<li>Include simulator, ground-training, and endorsement addenda.</li>
-<li>View and download signed-record PDFs; mobile supports PDF viewing and sharing for available records.</li>
-<li>Include the pilot’s printed name and signature-integrity information in the logbook PDF.</li>
-<li>Save a reusable pilot signature in your profile for PDF logbooks.</li>
+<section id="pdf-exports" class="card public-feature-card"><div class="card-body"><div class="public-feature-heading"><h2>PDFs and Portable Records</h2><span class="public-feature-icon public-feature-icon--file-earmark-pdf" aria-hidden="true"></span></div><ul>
+<li>Choose what goes into your logbook PDF, from the cover and totals to remarks and training records.</li>
+<li>Print signed lessons beside the flights they belong to.</li>
+<li>Add simulator sessions, ground training, and endorsements as separate sections.</li>
+<li>View, download, and share signed-record PDFs.</li>
+<li>Save a reusable pilot signature for your logbook PDFs.</li>
 </ul></div></section>
-<section id="imports" class="card public-feature-card"><div class="card-body"><h2>Import Your Existing Logbook</h2><ul>
-<li>Upload CSV, Excel (.xls and .xlsx), and Apple Numbers files through the web import wizard.</li>
-<li>Enter opening balances for experience logged before joining, without recreating every historical flight.</li>
-<li>Review suggested column mappings and match remaining columns using source headings and sample values.</li>
-<li>Work through Aircraft → Tailnumbers → Flights, confirming registry suggestions or entering unresolved aircraft types manually.</li>
-<li>Resolve airport identifiers and review missing information, unusual values, and potential duplicate entries before saving.</li>
-<li>Use a paginated preview and import retry safeguards, then compare the resulting records and totals with your source file.</li>
+<section id="imports" class="card public-feature-card"><div class="card-body"><div class="public-feature-heading"><h2>Import Your Existing Logbook</h2><span class="public-feature-icon public-feature-icon--upload" aria-hidden="true"></span></div><ul>
+<li>Bring your existing logbook from CSV, Excel, or Apple Numbers.</li>
+<li>Review suggested column matches and aircraft types before importing.</li>
+<li>Check missing information and possible duplicates before saving.</li>
+<li>Use opening balances if you’d rather carry over totals than enter old flights.</li>
 </ul></div></section>
-<section id="personal-settings" class="card public-feature-card"><div class="card-body"><h2>Defaults, Reminders, and Appearance</h2><ul>
-<li>Set optional aircraft, role, cross-country, and operating-rule defaults for new flights.</li>
-<li>Save pilot and instructor certificate numbers for the appropriate endorsement prefills.</li>
-<li>Track medical certificate information, certificates held, and recurring review or instructor reminders.</li>
-<li>Set flying milestones and hide or restore reminders and milestones as needed.</li>
-<li>Use Light, Dark, or System appearance; mobile also offers preset and custom theme colors.</li>
+<section id="personal-settings" class="card public-feature-card"><div class="card-body"><div class="public-feature-heading"><h2>Defaults, Reminders, and Appearance</h2><span class="public-feature-icon public-feature-icon--gear" aria-hidden="true"></span></div><ul>
+<li>Set aircraft, command role, cross-country, and operating-rule defaults.</li>
+<li>Save certificate details to prefill future endorsements.</li>
+<li>Keep medical and review reminders alongside your flying milestones.</li>
+<li>Choose Light, Dark, or System appearance, with custom theme colors on mobile.</li>
 </ul></div></section>
-<section id="mobile-offline" class="card public-feature-card"><div class="card-body"><h2 class="public-feature-title">Mobile and Offline <span class="badge text-bg-secondary">Beta</span></h2><p>The iOS and Android apps are free to download and use with your Direct2Logbook subscription. Access is included during your 30-day free trial; an active subscription is required afterward. No separate app or sync fee.</p><ul>
-<li>Use native iOS and Android companion apps with flight, aircraft, totals, currency, and training screens.</li>
-<li>Save incomplete flight drafts on the device and return to them later.</li>
-<li>Enter flight and lesson details offline and queue supported submissions for reconnection.</li>
-<li>Queue supported instructor-account signatures offline for server confirmation when connected.</li>
-<li>Review sync conflicts and retry interrupted submissions with duplicate-request safeguards.</li>
-<li>Receive optional push notifications for signature requests and completed training records, with email available as a fallback.</li>
-<li>Open the relevant training record from a notification.</li>
-</ul><p class="small text-muted mb-0">Queued submissions are not server-confirmed until syncing finishes. Imports, email delivery, and refreshed calculations require a connection.</p></div></section>
+<section id="mobile-offline" class="card public-feature-card"><div class="card-body"><div class="public-feature-heading"><h2 class="public-feature-title">Mobile and Offline <span class="badge text-bg-secondary">Beta</span></h2><span class="public-feature-icon public-feature-icon--phone" aria-hidden="true"></span></div><p>The iOS and Android apps are free to download and use with your Direct2Logbook subscription, including your 30-day free trial. No separate app or sync fee.</p><ul>
+<li>Use the same logbook on web, iOS, and Android.</li>
+<li>Save unfinished flights and enter lesson details without a connection.</li>
+<li>Queue supported signatures offline and sync when you reconnect.</li>
+<li>Get notified when a signature is requested or training is signed. Tap to open the record.</li>
+</ul><p class="small text-muted mb-0">Offline submissions are confirmed after syncing. Email delivery and updated totals need a connection.</p></div></section>
 
-<section id="record-protection" class="card public-feature-card"><div class="card-body"><h2>Security, Backups, and Reliability</h2><ul>
-<li>Restrict records and signing actions to the appropriate accounts or private, expiring signing links.</li>
-<li>Encrypt stored signed-record content, reusable signatures, saved certificate numbers, and medical certificate details.</li>
-<li>Use integrity hashes and signing audit information, and preserve signed originals when corrections create replacements.</li>
-<li>Protect database backups with encryption and off-site storage separate from the application server.</li>
-<li>Verify backup integrity by downloading the uploaded archive, comparing checksums, and checking archive readability.</li>
-<li>Monitor for failed, missing, or overdue backups and notify the operator when checks fail.</li>
-<li>Monitor background-job status and failures, with independent uptime monitoring and application error reporting.</li>
-<li>Keep offline drafts and use interrupted-sync recovery and duplicate-request safeguards for supported submissions.</li>
-<li>Download logbook and training records so you can keep your own copies for retention and inspection.</li>
+<section id="record-protection" class="card public-feature-card"><div class="card-body"><div class="public-feature-heading"><h2>Security, Backups, and Reliability</h2><span class="public-feature-icon public-feature-icon--shield-check" aria-hidden="true"></span></div><ul>
+<li>Your records are private. Sensitive details and signatures are encrypted.</li>
+<li>Signed originals are preserved when endorsements need correcting.</li>
+<li>Encrypted backups are stored off-site and checked regularly.</li>
+<li>We monitor the app and backups for problems.</li>
+<li>Download copies of your logbook and training records for your own safekeeping.</li>
 </ul></div></section>
-<section id="faa-guidance" class="card public-feature-card public-feature-card-wide"><div class="card-body"><h2>FAA Guidance and Recordkeeping</h2><ul>
-<li><strong>AC 120-78B:</strong> Electronic-signature and recordkeeping guidance informs our signing controls, integrity checks, and signed-record protection.</li>
-<li><strong>AC 61-65K:</strong> Endorsement forms follow the applicable FAA sample wording and collect endorsement-specific and instructor information.</li>
-<li><strong>AC 61-98E:</strong> Flight Review, IPC, and currency tools help organize the records used to review recency requirements.</li>
-</ul><p class="small text-muted">These tools support FAA guidance; they do not certify eligibility or constitute FAA approval of Direct2Logbook. Pilots and instructors remain responsible for accurate records and applicable requirements.</p><a href="{% url 'public_faq' %}#faa-guidance">Read How We Apply FAA Guidance</a></div></section>
+<section id="faa-guidance" class="card public-feature-card public-feature-card-wide"><div class="card-body"><div class="public-feature-heading"><h2>FAA Guidance and Recordkeeping</h2><span class="public-feature-icon public-feature-icon--journal-check" aria-hidden="true"></span></div><ul>
+<li><strong>AC 120-78B:</strong> Electronic signatures and recordkeeping.</li>
+<li><strong>AC 61-65K:</strong> FAA sample endorsement wording.</li>
+<li><strong>AC 61-98E:</strong> Flight Reviews, IPCs, and recency guidance.</li>
+</ul><p class="small text-muted">Direct2Logbook is not FAA approved. Pilots and instructors remain responsible for their records and eligibility.</p><a href="{% url 'public_faq' %}#faa-guidance">Read How We Apply FAA Guidance</a></div></section>
 </div>
 {% include 'public/trial_cta.html' %}
 {% endblock %}

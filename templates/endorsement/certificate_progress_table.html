@@ -1,7 +1,7 @@
 <section class="card" aria-label="{{ title }} Logbook Progress">
   <div class="card-body p-2">
     <h3 class="h6 mb-2">Logbook Progress</h3>
-    <table class="table table-sm align-middle mb-0 small" data-table-tracking="off" style="overflow-anchor: none">
+    <table class="table table-bordered table-sm align-middle mb-0 small" data-table-tracking="off" style="overflow-anchor: none">
       <thead><tr><th scope="col">Requirement</th><th scope="col">Logged</th><th scope="col" class="text-end"><span class="visually-hidden">Status</span></th></tr></thead>
       <tbody>{% for row in rows %}
         {% include 'endorsement/certificate_progress_row.html' %}

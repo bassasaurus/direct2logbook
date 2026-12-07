@@ -203,10 +203,12 @@ class TailnumberAdmin(admin.ModelAdmin):
     list_filter = ('user',)
 
 class MapDataAdmin(admin.ModelAdmin):
-    list_display = ('icao', 'iata', 'faa_codes', 'name', 'city', 'state', 'country', 'airport_type', 'ourairports_id')
+    list_display = ('icao', 'iata', 'faa_codes', 'name', 'city', 'state', 'country', 'airport_type', 'has_control_tower', 'ourairports_id')
     search_fields = ('city', 'state', 'country', 'iata', 'icao', 'identifiers')
     empty_value_display = ''
-    readonly_fields = ('identifier_summary',)
+    readonly_fields = ('identifier_summary', 'has_control_tower', 'control_tower_source',
+                       'control_tower_effective_date', 'control_tower_source_modified_at', 'control_tower_checked_at')
+    list_filter = ('has_control_tower',)
 
     @admin.display(description='FAA')
     def faa_codes(self, obj):

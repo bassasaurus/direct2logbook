@@ -51,6 +51,12 @@ class MapData(models.Model):
     ourairports_id = models.PositiveIntegerField(null=True, blank=True, unique=True, editable=False)
     ourairports_ident = models.CharField(max_length=40, blank=True, default='', editable=False)
     airport_type = models.CharField(max_length=30, blank=True, default='', editable=False)
+    has_control_tower = models.BooleanField(null=True, blank=True, default=None, editable=False,
+        verbose_name='Control Tower', help_text='Yes, No, or Unknown from airport reference data; does not establish operating hours or historical status.')
+    control_tower_source = models.CharField(max_length=32, blank=True, default='', editable=False)
+    control_tower_effective_date = models.DateField(null=True, blank=True, editable=False)
+    control_tower_source_modified_at = models.DateTimeField(null=True, blank=True, editable=False)
+    control_tower_checked_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     def clean(self):
         super().clean()

@@ -10,6 +10,7 @@
   <div class="public-gallery-toolbar">
     <div class="public-view-choices" role="group" aria-label="Web Views">
       <button type="button" class="btn btn-sm btn-primary" data-tour-view="logbook" aria-pressed="true">Logbook</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-tour-view="aircraft-totals" aria-pressed="false">Aircraft Totals</button>
       <button type="button" class="btn btn-sm btn-outline-secondary" data-tour-view="totals" aria-pressed="false">All Totals</button>
       <button type="button" class="btn btn-sm btn-outline-secondary" data-tour-view="statistics" aria-pressed="false">Stats</button>
       <button type="button" class="btn btn-sm btn-outline-secondary" data-tour-view="iacra" aria-pressed="false">IACRA</button>
@@ -20,24 +21,24 @@
     </div>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-tour-motion aria-pressed="false" hidden>Play Animation</button>
     <div class="btn-group" role="group" aria-label="Screenshot Appearance">
-      <button type="button" class="btn btn-sm btn-outline-secondary" data-tour-theme="day" aria-pressed="false">Day</button>
-      <button type="button" class="btn btn-sm btn-primary" data-tour-theme="night" aria-pressed="true">Night</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-tour-theme="day" aria-pressed="false">Light</button>
+      <button type="button" class="btn btn-sm btn-primary" data-tour-theme="night" aria-pressed="true">Dark</button>
     </div>
   </div>
   <figure class="public-gallery-figure mb-0">
     <a data-tour-full-size href="{% static 'img/tour/logbook-night.webp' %}" target="_blank" rel="noopener" aria-label="Open Logbook Screenshot at Full Size">
-      <img data-tour-image class="public-web-shot" src="{% static 'img/tour/logbook-night.webp' %}" data-tour-base="{% static 'img/tour/' %}" width="1440" height="700" fetchpriority="high" alt="Direct2Logbook web logbook in Night mode; registration numbers blurred.">
+      <img data-tour-image class="public-web-shot" src="{% static 'img/tour/logbook-night.webp' %}" data-tour-base="{% static 'img/tour/' %}" width="1440" height="700" fetchpriority="high" alt="Direct2Logbook web logbook in Dark mode; registration numbers blurred.">
     </a>
-    <figcaption class="public-gallery-caption"><span data-tour-caption aria-live="polite">Logbook · Night</span><span class="text-muted small">Real Account Views · Tap to Enlarge</span></figcaption>
+    <figcaption class="public-gallery-caption"><span data-tour-caption aria-live="polite">Logbook · Dark</span><span class="text-muted small">Real Account Views · Tap to Enlarge</span></figcaption>
   </figure>
 </section>
 <p class="small text-muted mt-2 mb-0">Tailnumbers Are Blurred for Privacy in These Images.</p>
 <section class="public-section public-tour-features"><div class="row g-3"><article class="col-md-4"><h2>Bring Your Logbook</h2><p class="mb-0">Import CSV, Excel, or Numbers files. Confirm aircraft and review missing values and potential duplicates before saving.</p></article><article class="col-md-4"><h2>Keep Training Together</h2><p class="mb-0">Link signed lessons to flights. Request instructor signatures and export selected records to PDF.</p></article><article class="col-md-4"><h2>See Your Progress</h2><p class="mb-0">Explore route maps, aircraft totals, currency, and certificate progress using your logged experience.</p></article></div></section>
 <section class="public-section public-native-section">
-  <div class="public-native-copy"><p class="public-kicker">Between Flights</p><h2>The Same Flight. On Your Phone.</h2><p>See your flight details and route together. Save flight drafts and lesson requests offline, then sync when connected.</p><p class="small text-muted">The iOS and Android apps are currently in beta testing. Compare Light and Dark appearances below.</p><a href="{% url 'public_faq' %}#records">Read About Offline Use</a><div class="mt-3"><div class="btn-group" role="group" aria-label="Mobile Screenshot Appearance"><button type="button" class="btn btn-sm btn-outline-secondary" data-tour-mobile-theme="day" aria-pressed="false">Light</button><button type="button" class="btn btn-sm btn-primary" data-tour-mobile-theme="night" aria-pressed="true">Dark</button></div></div></div>
-  <figure class="public-phone-figure"><a data-tour-native-link="ios" href="{% static 'img/tour/ios-flight-detail-night.webp' %}" target="_blank" rel="noopener" aria-label="Open iOS Screenshot at Full Size"><img data-tour-native="ios" src="{% static 'img/tour/ios-flight-detail-night.webp' %}" width="600" height="1304" loading="lazy" alt="iOS flight details in Night mode; registration blurred."></a><figcaption>iOS</figcaption></figure>
-  <figure class="public-phone-figure"><a data-tour-native-link="android" href="{% static 'img/tour/android-flight-detail-night.webp' %}" target="_blank" rel="noopener" aria-label="Open Android Screenshot at Full Size"><img data-tour-native="android" src="{% static 'img/tour/android-flight-detail-night.webp' %}" width="600" height="1347" loading="lazy" alt="Android flight details in Night mode; registration blurred."></a><figcaption>Android</figcaption></figure>
+  <div class="public-native-copy"><p class="public-kicker">Between Flights</p><h2>Always Synced.</h2><p>See your flight details and route together. Save flight drafts and lesson requests offline, then sync when connected.</p><p class="small text-muted">The iOS and Android apps are currently in beta testing. Compare Light and Dark appearances below.</p><a href="{% url 'public_faq' %}#records">Read About Offline Use</a><div class="mt-3"><div class="btn-group" role="group" aria-label="Mobile Screenshot Appearance"><button type="button" class="btn btn-sm btn-outline-secondary" data-tour-mobile-theme="day" aria-pressed="false">Light</button><button type="button" class="btn btn-sm btn-primary" data-tour-mobile-theme="night" aria-pressed="true">Dark</button></div></div></div>
+  <figure class="public-phone-figure"><a data-tour-native-link="ios" href="{% static 'img/tour/ios-flight-detail-night.webp' %}" target="_blank" rel="noopener" aria-label="Open iOS Screenshot at Full Size"><img data-tour-native="ios" src="{% static 'img/tour/ios-flight-detail-night.webp' %}" width="600" height="1304" loading="lazy" alt="iOS flight details in Dark mode; registration blurred."></a><figcaption>iOS</figcaption></figure>
+  <figure class="public-phone-figure"><a data-tour-native-link="android" href="{% static 'img/tour/android-flight-detail-night.webp' %}" target="_blank" rel="noopener" aria-label="Open Android Screenshot at Full Size"><img data-tour-native="android" src="{% static 'img/tour/android-flight-detail-night.webp' %}" width="600" height="1347" loading="lazy" alt="Android flight details in Dark mode; registration blurred."></a><figcaption>Android</figcaption></figure>
 </section>
 {% include 'public/trial_cta.html' %}
-<script src="{% static 'js/public_tour.js' %}?v=20261206-summaries" defer></script>
+<script src="{% static 'js/public_tour.js' %}?v=20261207-aircraft-totals" defer></script>
 {% endblock %}

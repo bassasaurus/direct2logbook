@@ -6,7 +6,7 @@ from unittest.mock import patch
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
-from flights.models import Aircraft, TailNumber, Flight
+from flights.models import Aircraft, TailNumber, Flight, MapData
 from flights.tests.factories import with_part_91_default
 from .models import CertificateRequirementCompletion
 from .certificate_progress import certificate_progress, evaluate
@@ -24,6 +24,7 @@ class CertificateProgressTests(SimpleTestCase):
             aircraft_type__aircraft_category='A', aircraft_type__aircraft_class='SEL',
             aircraft_type__compleks=False, aircraft_type__turbine=False)
         row.update(changes)
+        row.setdefault('_tower_airports', [SimpleNamespace(has_control_tower=True) for _ in row['route'].split('-')])
         return row
 
     def progress(self, rows, credit=D('0')):
@@ -115,7 +116,62 @@ class CertificateProgressTests(SimpleTestCase):
         self.assertFalse(result['met'])
         self.assertTrue(result['review'])
         self.assertEqual(result['logged'], '3')
-        self.assertIn('tower operating', result['note'])
+        self.assertIn('tower was operating on the flight date', result['note'])
+
+    def test_count_links_show_only_contributing_flights_even_below_target(self):
+        from django.template.loader import render_to_string
+        first = self.flight(pk=101, logbook_number=11, solo=True, dual=True, landings_day=1,
+                            landings_night=1, night_full_stop_count=1, night=D('1'))
+        second = self.flight(pk=102, logbook_number=12, solo=True, dual=True, landings_day=1,
+                             landings_night=1, night_full_stop_count=1, night=D('1'))
+        zero = self.flight(pk=103, solo=True, dual=True, landings_day=0)
+        non_towered = self.flight(pk=104, solo=True, landings_day=99, landings_night=99, night=D('1'),
+                                 _tower_airports=[SimpleNamespace(has_control_tower=False)] * 2)
+        excluded = self.flight(pk=105, solo=True, dual=True, simulator=True, night_full_stop_count=99)
+        data = self.progress([first, second, zero, non_towered, excluded])
+        for certificate, label in (('private', 'Night training full-stop takeoffs / landings'),
+                                   ('private', 'Solo towered-airport full stops'),
+                                   ('commercial', 'Solo night towered takeoffs / landings')):
+            with self.subTest(label=label):
+                result = self.item(data, certificate, label)
+                self.assertEqual(result['flight']['pk'], 102)
+                self.assertEqual([r['pk'] for r in result['other_flights']], [101])
+                result.update(key='test', can_mark=True)
+                for manual in (False, True):
+                    result.update(manual=manual, met=manual)
+                    html = render_to_string('endorsement/certificate_progress_row.html', {'row': result})
+                    for pk in (101, 102):
+                        self.assertIn(reverse('flight_detail', args=[pk]), html)
+                    for pk in (103, 104, 105):
+                        self.assertNotIn(reverse('flight_detail', args=[pk]), html)
+        empty = self.item(self.progress([]), 'private', 'Solo towered-airport full stops')
+        self.assertIsNone(empty['flight'])
+        self.assertEqual(empty['other_flights'], [])
+
+    def test_tower_counts_exclude_unknown_mixed_and_non_towered_routes(self):
+        for statuses in ((False, False), (True, False), (True, None), (), (True,)):
+            with self.subTest(statuses=statuses):
+                row = self.flight(solo=True, landings_day=3, landings_night=10, night=D('1'),
+                    _tower_airports=[SimpleNamespace(has_control_tower=value) for value in statuses])
+                data = self.progress([row])
+                for certificate, label in (('private', 'Solo towered-airport full stops'),
+                                           ('commercial', 'Solo night towered takeoffs / landings')):
+                    result = self.item(data, certificate, label)
+                    self.assertEqual(result['logged'], '0')
+                    self.assertFalse(result['met'])
+
+    def test_known_tower_candidates_still_require_confirmation_and_exclude_sim_future_non_solo(self):
+        row = self.flight(solo=True, landings_day=3, landings_night=10, night=D('1'))
+        data = self.progress([row, self.flight(pk=2, solo=True, simulator=True, landings_day=99),
+                              self.flight(pk=3, solo=True, date=date(2027, 1, 1), landings_day=99),
+                              self.flight(pk=4, solo=False, landings_day=99)])
+        for certificate, label, expected in (('private', 'Solo towered-airport full stops', '3'),
+                ('commercial', 'Solo night towered takeoffs / landings', '10')):
+            result = self.item(data, certificate, label)
+            self.assertEqual(result['logged'], expected)
+            self.assertFalse(result['met'])
+            self.assertTrue(result['review'])
+            self.assertIn('flight date', result['note'])
 
     def test_long_solo_cross_country_checks_distances_stops_and_assumptions(self):
         row = self.flight(solo=True, route='AAA-BBB-CCC', landings_day=3, route_data=[
@@ -332,3 +388,21 @@ class CertificateManualCompletionTests(TestCase):
             with self.assertRaises(RuntimeError):
                 self.client.post(self.url, self.payload, HTTP_ACCEPT='application/json')
         self.assertFalse(CertificateRequirementCompletion.objects.filter(user=self.user).exists())
+
+
+class TowerReferenceProgressTests(TestCase):
+    def test_current_reference_overrides_stale_pickled_status_in_one_query(self):
+        from .certificate_progress import attach_tower_airports, tower_candidate
+        airport = MapData.objects.create(icao='KTST', has_control_tower=False)
+        stale = SimpleNamespace(pk=airport.pk, has_control_tower=True)
+        rows = [dict(route='KTST-KTST', route_data=[stale, stale]),
+                dict(route='KTST-KTST', route_data=[stale, SimpleNamespace(pk=99999999)]),
+                dict(route='KTST-KTST', route_data=[SimpleNamespace(has_control_tower=True)] * 2)]
+        with self.assertNumQueries(1):
+            attach_tower_airports(rows)
+        self.assertFalse(any(tower_candidate(row) for row in rows))
+        MapData.objects.filter(pk=airport.pk).update(has_control_tower=True)
+        attach_tower_airports(rows)
+        self.assertTrue(tower_candidate(rows[0]))
+        self.assertFalse(tower_candidate(rows[1]))
+        self.assertFalse(tower_candidate(rows[2]))

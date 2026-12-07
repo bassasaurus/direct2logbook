@@ -17,9 +17,9 @@ def flights(label, required, source='selected', confirm=False, note='', **filter
                 confirm=confirm, note=note, filters=filters)
 
 
-def operations(label, required, source='selected', full_stop=False, **filters):
+def operations(label, required, source='selected', full_stop=False, towered=False, **filters):
     return dict(label=label, kind='operations', target=required, source=source, confirm=True,
-                full_stop=full_stop, note='Confirm paired takeoffs, landing locations, full stops where required, and traffic-pattern operations. Towered items require the tower to be operating.', filters=filters)
+                full_stop=full_stop, towered=towered, note='Confirm paired takeoffs, landing locations, full stops where required, and traffic-pattern operations. Towered items require the tower to be operating.', filters=filters)
 
 
 def route(label, required, source='selected', **filters):
@@ -63,7 +63,7 @@ def rotor_private(helicopter):
     result += [prep(), hours('Solo cross-country', 3, solo=True, xc=True),
                route('Solo long cross-country', '100 NM total · landings at 3 points · one segment >25 NM',
                      solo=True, total=100, stops=3, leg=25, strict_leg=True),
-               operations('Solo towered-airport full stops', 3, solo=True, full_stop=True)]
+               operations('Solo towered-airport full stops', 3, solo=True, full_stop=True, towered=True)]
     return result
 
 
@@ -101,7 +101,7 @@ def powered_lift_private():
             prep(), hours('Solo cross-country', 5, solo=True, xc=True),
             route('Solo long cross-country', '150 NM total · full stops at 3 points · one segment >50 NM',
                   solo=True, total=150, stops=3, leg=50, strict_leg=True, full_stop=True),
-            operations('Solo towered-airport full stops', 3, solo=True, full_stop=True)]
+            operations('Solo towered-airport full stops', 3, solo=True, full_stop=True, towered=True)]
 
 
 def powered_lift_commercial():
@@ -118,7 +118,7 @@ def powered_lift_commercial():
             route('Solo / PIC-duty long cross-country', '300 NM total · 3 landing points · a point ≥250 NM from departure',
                   solo=True, total=300, stops=3, furthest=250),
             hours('Solo / PIC-duty night VFR', 5, solo=True, field='night', confirm=True),
-            operations('Solo / PIC-duty night towered takeoffs / landings', 10, solo=True, night=True)]
+            operations('Solo / PIC-duty night towered takeoffs / landings', 10, solo=True, night=True, towered=True)]
 
 
 def atp_rows(helicopter=False):
