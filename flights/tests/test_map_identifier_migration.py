@@ -50,6 +50,9 @@ class MapIdentifierMigrationTests(TransactionTestCase):
         self.assertNotIn('flights_airportcode',connection.introspection.table_names())
         self.assertEqual(list(new.get_model('flights','MapData').objects.order_by('pk').values_list(
             'pk','name','icao','iata','latitude','longitude','ourairports_id')),expected)
+        # Runtime models and route resolution require the current schema.
+        executor=MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
         from flights.models import MapData,Flight as CurrentFlight
         from flights.airport_identifiers import identifier_pairs
         updated=MapData.objects.get(pk=airport.pk)
