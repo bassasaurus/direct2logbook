@@ -682,7 +682,8 @@ Each CSV correction card uses a Choose a Role checkbox group for PIC, SIC, XC,
 CFI, Dual and Solo. Selected choices use the row's full Duration; numeric role
 inputs are hidden. Imported partial amounts remain flagged until the user
 explicitly accepts a full-duration selection, clears the role, or excludes the
-row. XC remains optional. Originals and edit/conversion metadata are retained.
+row. XC remains optional as logged experience: when missing, the importer requires
+a choice between a full-duration default and per-flight Yes/No review. Originals and edit/conversion metadata are retained.
 Shared multi-row correction controls were removed following UI review.
 
 PIC and SIC correction checkboxes exclude each other within each row. Solo
@@ -697,3 +698,33 @@ and selects PIC. PIC remains available alongside Dual/CFI; XC is independent.
 The flight form permits selecting SIC after Dual, and correction submission
 preserves that explicit combination. Incompatible Dual/CFI/Solo submissions
 require correction rather than silently discarding a checked choice.
+
+### CSV Role History
+
+Column matching offers opt-in **Role History for This Import** when the export
+omits role hours. Users enter chronological PIC/SIC From/To periods, starting with
+Beginning of File and finishing with End of File. Each selected To date begins
+the next role; the prior role ends the preceding day. Four or more periods are
+supported. The wizard prompts automatically when roles are missing. The server validates contiguous date
+ranges and previews flight, filled-role, preserved-source, and flagged counts.
+Duplicate start dates, uncovered earlier flights, invalid dates and periods
+beyond the file are rejected. Ambiguous numeric flight dates require an explicit
+date order before role history is applied.
+
+History fills only rows without PIC, SIC, Solo, Dual or CFI values. Existing
+partial or malformed source roles remain available for normal row review.
+Source-flagged rows (including FCV deadheads/unknown markers), simulator entries,
+and invalid durations do not receive inferred PIC/SIC. This is import metadata,
+not a change to the account's future-flight defaults. Preview validation writes
+nothing; confirmed history survives the aircraft-resolution step and retries.
+
+FCV exports use actual local departure dates, block HH:MM, dep/arr airports,
+`fcv_tail_number` and `fcv_aircraft_type`. The superficially similar `tail_number`
+column can contain fleet shorthand and is not a registration mapping. Nonempty
+`deadhead` markers require row review/exclusion. Missing aircraft types,
+registrations, operating rules and other logged details are not invented.
+
+Missing XC is never inferred from the file provider. Full-duration XC is an
+explicit per-import choice; manual review requires Yes or No for every missing
+aircraft-flight XC value. Source zeroes/partial hours are preserved, and simulator
+rows receive neither a default nor a manual XC prompt.

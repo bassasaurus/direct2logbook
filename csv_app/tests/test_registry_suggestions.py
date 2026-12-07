@@ -42,6 +42,34 @@ class RegistrySuggestionTests(TestCase):
         return {**choices(table), 'map_1': 'registry', 'ignore_unused': 'on', 'confirm_short_years': 'on',
             'registry_0_reference': str(self.current.pk), 'registry_0_type': 'C172', 'registry_0_confirmed': 'on', **changes}
 
+    def test_registry_confirmation_pages_preserve_native_types_and_prior_confirmations(self):
+        from csv_app.tests.test_adapters import source
+        table = read_source(source(['Date','Tail Number','Model','Total Flight Time'],
+            [[f'2020-01-01', f'N{10000+i}', '', '1.5'] for i in range(51)] +
+            [['2020-01-01', 'N99999', 'A320', '1.5']]))
+        data = {**choices(table), 'map_1': 'registry', 'ignore_unused': 'on', 'time_units': 'hours'}
+        form = ColumnMappingForm(table=table, initial=data)
+        self.assertEqual(len(form.registry_rows), 50)
+        for row in form.registry_rows:
+            data.update({row['reference_name']: 'manual', row['type_name']: 'C172', row['confirm_name']: 'on'})
+        form = ColumnMappingForm(data, table=table)
+        self.assertTrue(form.is_valid(), form.errors)
+        saved = form.cleaned_data['mapping']['aircraft']
+        self.assertTrue(saved['pending_registry'])
+        next_form = ColumnMappingForm(table=table, initial=data, registry_saved=saved)
+        self.assertEqual(len(next_form.registry_rows), 1)
+        row = next_form.registry_rows[0]
+        data.update({row['reference_name']: 'manual', row['type_name']: 'PA28', row['confirm_name']: 'on'})
+        form = ColumnMappingForm(data, table=table, registry_saved=saved)
+        self.assertTrue(form.is_valid(), form.errors)
+        mapping = form.cleaned_data['mapping']
+        self.assertNotIn('pending_registry', mapping['aircraft'])
+        self.assertEqual(len(mapping['aircraft']['by_registration']), 51)
+        canonical = normalize_mapping(table, mapping)
+        self.assertIn('A320,N99999', canonical)
+        self.assertIn('PA28,N10050', canonical)
+        self.assertEqual(set(source_record_choices(table, mapping)['aircraft']), {'C172', 'PA28', 'A320'})
+
     def test_lookup_requires_explicit_confirmation_and_never_creates_aircraft(self):
         table = read_source(report())
         ordinary = ColumnMappingForm(table=table)

@@ -6,6 +6,12 @@
 
 <link rel="stylesheet" href="{% static 'csv_app/css/import.css' %}?v=capacity-pagination-2">
 <script src="{% static 'csv_app/js/registry_suggestions.js' %}" defer></script>
+{% if mapping_choice %}
+<link rel="stylesheet" href="{% static 'vendor/flatpickr/flatpickr.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=month-grid-1">
+<script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
+<script src="{% static 'js/endorsement_calendar.js' %}" defer></script>
+{% endif %}
 <div class="csv-wizard">
 <div class="d-flex align-items-baseline justify-content-between gap-3 mb-3">
   <h4 class="mb-0">Import logbook</h4>
@@ -96,6 +102,8 @@
       <div class="form-check" data-block-difference-option>{{ mapping_form.confirm_block_difference }}<label class="form-check-label" for="{{ mapping_form.confirm_block_difference.id_for_label }}">{{ mapping_form.confirm_block_difference.label }}</label></div>
       {% for error in mapping_form.confirm_block_difference.errors %}<p class="text-danger small" data-server-field-feedback>{{ error }}</p>{% endfor %}
     </section>
+    {% include 'csv_app/role_history.html' %}
+    <div class="my-3"><label class="form-label" for="{{ mapping_form.xc_mode.id_for_label }}">Missing Cross Country Data</label>{{ mapping_form.xc_mode }}<p class="small text-muted mt-1 mb-0">Applies only where XC is missing. Existing source values are preserved.</p>{% for error in mapping_form.xc_mode.errors %}<div class="text-danger small" data-server-field-feedback>{{ error }}</div>{% endfor %}</div>
     <div class="csv-mapping-layout mt-3">
       <section class="card csv-mapping-fields" aria-labelledby="csv-destination-heading"><div class="card-body p-3">
         <h5 class="mb-3" id="csv-destination-heading">Direct2Logbook</h5>
@@ -293,5 +301,6 @@
 {% endif %}
 </div>
 <script src="{% static 'csv_app/js/import.js' %}?v=capacity-pagination-2" defer></script>
-<script src="{% static 'csv_app/js/mapping_validation.js' %}?v=field-feedback-2" defer></script>
+<script src="{% static 'csv_app/js/role_history.js' %}?v=explicit-periods-3" defer></script>
+<script src="{% static 'csv_app/js/mapping_validation.js' %}?v=role-history-1" defer></script>
 {% endblock %}

@@ -141,10 +141,16 @@ def csv_aircraft_lookup_view(request, batch_id):
     data['map_1'] = 'registry'
     if request.method == 'POST':
         data.update({name: value for name, value in request.POST.items() if name.startswith('registry_')})
-    form = ColumnMappingForm(data if request.method == 'POST' else None, table=table, initial=data)
+    form = ColumnMappingForm(data if request.method == 'POST' else None, table=table, initial=data,
+        registry_saved=batch.column_mapping.get('_registry_progress'), excluded_lines=batch.source_metadata.get('excluded_source_lines', []))
     if request.method == 'POST' and request.POST.get('validate_only') == '1':
         return JsonResponse({'valid': form.is_valid(), 'errors': form.errors.get_json_data()})
     if request.method == 'POST' and form.is_valid():
+        aircraft_mapping = form.cleaned_data['mapping'].get('aircraft', {})
+        if aircraft_mapping.get('pending_registry'):
+            batch.column_mapping['_registry_progress'] = aircraft_mapping
+            batch.save(update_fields=['column_mapping'])
+            return redirect('csv_aircraft_lookup', batch_id=batch.pk)
         finish_column_mapping(request, batch, table, form, context, aircraft_choice=True, references_first=True)
     else:
         context.update(mapping_context(batch, form))

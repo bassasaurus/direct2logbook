@@ -26,6 +26,11 @@ class DateOrderForm(forms.Form):
 
 
 class ColumnMappingForm(forms.Form):
+    xc_mode = forms.ChoiceField(required=False, label='Missing Cross Country Data', choices=[('', 'Choose How to Handle Missing XC'), ('full', 'Use Full Duration as the XC Default'), ('review', 'Review XC for Each Flight')], widget=forms.Select(attrs={'class': 'form-select'}))
+    use_role_history = forms.BooleanField(required=False, label='Use Role History for This Import', widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
+    role_history = forms.JSONField(required=False, widget=forms.HiddenInput())
+    role_history_date_order = forms.ChoiceField(required=False, choices=[('auto', 'Recognize Automatically'), *DATE_ORDER_CHOICES], initial='auto', widget=forms.Select(attrs={'class': 'form-select'}))
+
     confirm_short_years = forms.BooleanField(required=False,
         label='Interpret years 00–68 as 2000–2068 and 69–99 as 1969–1999',
         widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
@@ -43,11 +48,34 @@ class ColumnMappingForm(forms.Form):
     ignore_unused = forms.BooleanField(required=False, label='Ignore the unselected columns listed above',
                                        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
 
-    def __init__(self, *args, table, defer_registry=False, **kwargs):
+    def __init__(self, *args, table, defer_registry=False, registry_saved=None, excluded_lines=(), **kwargs):
         super().__init__(*args, **kwargs)
+        if not self.is_bound and isinstance(self.initial.get('role_history'), str):
+            import json
+            try:
+                self.initial['role_history'] = json.loads(self.initial['role_history'])
+            except (ValueError, TypeError):
+                pass  # Preserve invalid input for the normal form error.
         self.table = table
         self.defer_registry = defer_registry
+        self.registry_saved = registry_saved or {}
+        self.excluded_lines = set(excluded_lines)
         suggestions = table.suggestions()
+        native_aircraft = suggestions.get('aircraft')
+        registration = suggestions.get('registration')
+        if defer_registry and native_aircraft is not None and registration is not None and any(
+                not row[native_aircraft].strip() and row[registration].strip() for row in table.records if any(row)):
+            suggestions.pop('aircraft')  # Resolve missing types before individual flight corrections.
+        # Prefer the original endpoint columns when no intermediate route data
+        # would be lost. Keep a prepared complete route for multi-stop exports.
+        route_index = suggestions.get('route')
+        if route_index in table.derived:
+            dependencies = table.dependencies.get(str(route_index), [])
+            if len(dependencies) >= 2 and not any(
+                    record[index].strip() for record in table.records if any(record)
+                    for index in dependencies[1:-1]):
+                suggestions.pop('route')
+                suggestions['departure'], suggestions['destination'] = dependencies[0], dependencies[-1]
         columns = [(str(index), f"{name or 'Unnamed'} (column {index + 1}) — {', '.join(table.samples(index)) or 'Blank'}")
                    for index, name in enumerate(table.headers)]
         for index, name in enumerate(MAPPING_FIELDS):
@@ -81,6 +109,15 @@ class ColumnMappingForm(forms.Form):
                 self.initial['map_1'] = 'registry'
             self._bound_fields_cache.clear()
         setup(self)
+        if not self.is_bound:
+            from .role_history import has_role
+            from .mapping import editable_value
+            missing_roles = any(not self.table.source_errors.get(str(line)) and
+                not has_role(editable_value('simulator', self.mapped_value('simulator', row), line)) and
+                not any(has_role(editable_value(name, self.mapped_value(name, row), line))
+                    for name in ('pilot in command', 'second in command', 'solo', 'dual', 'instructor'))
+                for line, row in enumerate(self.table.records, 2) if any(cell.strip() for cell in row))
+            self.initial.setdefault('use_role_history', missing_roles)
 
     @property
     def has_actual_flights(self):
@@ -306,6 +343,8 @@ class ColumnMappingForm(forms.Form):
             samples = self.table.samples(index)
             if not samples:
                 continue
+            if index in self.table.derived and index not in usage:
+                continue  # Unused prepared values are not discarded source columns.
             labels = list(dict.fromkeys(usage.get(index, [])))
             possible = [LABELS.get(target, target.title()) for target, indexes in candidates.items() if index in indexes]
             conversion_reason = ''
@@ -332,7 +371,7 @@ class ColumnMappingForm(forms.Form):
         used = {str(index) for index in usage}
         return [{'index': index, 'name': name or f'Column {index + 1}', 'samples': self.table.samples(index)}
                 for index, name in enumerate(self.table.headers)
-                if str(index) not in used and self.table.samples(index)]
+                if str(index) not in used and index not in self.table.derived and self.table.samples(index)]
 
     def clean(self):
         cleaned = super().clean()
@@ -356,7 +395,30 @@ class ColumnMappingForm(forms.Form):
                 mapping[name] = {'calculated': 'block_times'}
             elif selected and selected != 'airports':
                 mapping[name] = {'column': int(selected)}
-        if not any(name in mapping for name in ('pilot in command', 'second in command', 'solo', 'dual')):
+        from .role_history import has_role
+        from .mapping import editable_value
+        missing_xc = any(not has_role(editable_value('simulator', self.mapped_value('simulator', row), line)) and not self.table.source_errors.get(str(line)) and
+            not (str(mapping.get('cross country', {}).get('value', '')) if 'value' in mapping.get('cross country', {})
+                 else row[mapping['cross country']['column']] if 'column' in mapping.get('cross country', {}) else '').strip()
+            for line, row in enumerate(self.table.records, 2) if any(cell.strip() for cell in row))
+        if missing_xc:
+            if not cleaned.get('xc_mode'):
+                self.add_error('xc_mode', 'Choose an XC default or review XC for each flight.')
+            else:
+                mapping['_xc_mode'] = {'value': cleaned['xc_mode']}
+        self.role_history_preview = []
+        if cleaned.get('use_role_history') and 'role_history' not in self.errors:
+            from .role_history import apply_history
+            from .mapping import normalize_mapping
+            from .validation import CSVValidationError
+            history = {'ranges': cleaned.get('role_history'), 'date_order': cleaned.get('role_history_date_order') or 'auto'}
+            try:
+                content = normalize_mapping(self.table, mapping, cleaned.get('time_units') or 'hours', cleaned.get('confirm_short_years'), cleaned.get('confirm_overnight'))
+                _, self.role_history_preview, _ = apply_history(content, history, self.table.source_errors)
+                mapping['_role_history'] = history
+            except (CSVValidationError, KeyError) as exc:
+                self.add_error('role_history', str(exc) if isinstance(exc, CSVValidationError) else 'Match Date and Duration before reviewing Role History.')
+        if not cleaned.get('use_role_history') and not any(name in mapping for name in ('pilot in command', 'second in command', 'solo', 'dual')):
             self.add_error(f'map_{MAPPING_FIELDS.index("pilot in command")}', 'Choose a column or shared value for PIC, SIC, Solo, or Dual.')
         if self.needs_year_confirmation and not cleaned.get('confirm_short_years'):
             self.add_error('confirm_short_years', 'Confirm the two-digit years or use four-digit years in the file.')
@@ -507,6 +569,8 @@ class RowCorrectionForm(forms.Form):
                         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Enter aircraft type' if index == 1 else 'Enter registration',
                             'aria-label': f'Row {line}: Enter aircraft type' if index == 1 else f'Row {line}: Enter registration'}))
 
+            if row.get('needs_xc_review'):
+                self.fields[f'xc_decision_{line}'] = forms.ChoiceField(required=False, choices=[('', 'Choose XC'), ('yes', 'Yes'), ('no', 'No')], widget=forms.Select(attrs={'class': 'form-select' + (' is-invalid' if not row['excluded'] else ''), 'aria-label': f'Row {line}: Cross Country'}))
             for index in (5, 6, 7, 14, 15, 16):
                 from .validation import number, CSVValidationError
                 try:
@@ -539,6 +603,12 @@ class RowCorrectionForm(forms.Form):
                     cleaned[f'row_{line}_{index}'] = cleaned.get(f'row_{line}_4', '')
                 elif self.data.get(f'roles_{line}') == '1' and self.fields[f'full_{line}_{index}'].initial:
                     cleaned[f'row_{line}_{index}'] = '0'
+            if row.get('needs_xc_review'):
+                decision = cleaned.get(f'xc_decision_{line}')
+                if not decision and not cleaned.get(f'exclude_{line}'):
+                    self.add_error(f'xc_decision_{line}', 'Choose Yes or No for Cross Country.')
+                if decision:
+                    cleaned[f'row_{line}_7'] = cleaned.get(f'row_{line}_4', '') if decision == 'yes' else '0'
             pic = cleaned.get(f'full_{line}_5') and self.data.get('clear_role') != f'{line}:5'
             sic = cleaned.get(f'full_{line}_6') and self.data.get('clear_role') != f'{line}:6'
             solo = cleaned.get(f'full_{line}_16') and self.data.get('clear_role') != f'{line}:16'
@@ -579,6 +649,8 @@ class RowCorrectionForm(forms.Form):
             if row in self.entries:
                 line = row['line']
                 row['excluded'] = self.cleaned_data[f'exclude_{line}']
+                if self.cleaned_data.get(f'xc_decision_{line}'):
+                    row['needs_xc_review'] = False
                 updated = [self.cleaned_data[f'row_{line}_{i}'] for i in range(len(data['header']))]
                 from .rows import update_value
                 for index, value in enumerate(updated):
@@ -595,7 +667,7 @@ class RowCorrectionForm(forms.Form):
                 if name in errors:
                     field.field.widget.attrs['class'] = field.field.widget.attrs.get('class', '') + ' is-invalid'
                     field.field.widget.attrs['aria-invalid'] = 'true'
-                fields.append({'field': field, 'full_duration': self[f'full_{row["line"]}_{index}'] if f'full_{row["line"]}_{index}' in self.fields else None, 'custom_field': self[f'custom_row_{row["line"]}_{index}'] if f'custom_row_{row["line"]}_{index}' in self.fields else None, 'original': row['original'][index],
+                fields.append({'field': field, 'xc_decision': self[f'xc_decision_{row["line"]}'] if index == 7 and f'xc_decision_{row["line"]}' in self.fields else None, 'full_duration': self[f'full_{row["line"]}_{index}'] if f'full_{row["line"]}_{index}' in self.fields else None, 'custom_field': self[f'custom_row_{row["line"]}_{index}'] if f'custom_row_{row["line"]}_{index}' in self.fields else None, 'original': row['original'][index],
                                'role_index': index, 'error': errors.get(name), 'basic': index < 5 or name in errors or (index in (5, 6, 7, 14, 15, 16) and 'Select PIC, SIC, Solo, or Dual.' in errors.values())})
             result.append({**row, 'fields': fields, 'basic_fields': [f for f in fields if f['basic'] and not f['full_duration']],
                 'role_fields': [f for f in fields if f['full_duration']],

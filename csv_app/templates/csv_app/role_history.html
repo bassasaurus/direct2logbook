@@ -1,0 +1,26 @@
+<section class="card my-3" data-role-history>
+  <div class="card-body">
+    <div class="form-check">{{ mapping_form.use_role_history }}<label class="form-check-label" for="{{ mapping_form.use_role_history.id_for_label }}">Role History for This Import</label></div>
+    <div data-role-history-fields hidden>
+      <p class="small text-muted my-2">Split the file into role periods. Each To date begins the next role. Only missing roles are filled; source roles and flagged rows stay unchanged.</p>
+      {{ mapping_form.role_history }}
+      <div data-role-periods></div>
+      <button type="button" class="btn btn-outline-primary btn-sm my-2" data-add-role-period>Add Another Role</button>
+      <div class="mt-2"><label class="form-label" for="{{ mapping_form.role_history_date_order.id_for_label }}">Flight Date Format</label>{{ mapping_form.role_history_date_order }}</div>
+      <div class="text-danger small mt-1" data-role-history-error role="alert">{% for error in mapping_form.role_history.errors %}{{ error }}{% endfor %}</div>
+      <div class="table-responsive mt-2" data-role-history-preview hidden><table class="table table-sm mb-0"><thead><tr><th>Date Range</th><th>Role</th><th>Flights</th><th>Filled</th><th>Source Roles / Device</th><th>Flagged</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+</section>
+<template id="csv-role-period-template">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2" data-role-period>
+    <label class="visually-hidden">Role</label><select class="form-select w-auto" aria-label="Role" data-history-role><option value="">Choose a Role</option><option value="pic">PIC</option><option value="sic">SIC</option></select>
+    <span>From</span>
+    <label class="form-check mb-0" data-history-first><input type="checkbox" class="form-check-input" data-history-beginning><span class="form-check-label">Beginning of File</span></label>
+    <span data-history-from class="small" hidden></span>
+    <span>To</span>
+    <span class="position-relative" style="width:11rem" data-history-date-wrap><input type="text" class="form-control pe-5" placeholder="Select Date" aria-label="To Date" autocomplete="off" data-history-end><span class="ion-calendar position-absolute top-50 end-0 translate-middle-y me-3" style="pointer-events:none" aria-hidden="true"></span></span>
+    <label class="form-check mb-0"><input type="checkbox" class="form-check-input" data-history-file-end><span class="form-check-label">End of File</span></label>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-remove-role-period>Remove</button>
+  </div>
+</template>

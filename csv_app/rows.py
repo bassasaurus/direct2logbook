@@ -60,6 +60,8 @@ def validate_rows(user, data, order='auto'):
         if row['excluded']:
             continue
         fields = errors.setdefault(row['line'], {})
+        if row.get('needs_xc_review'):
+            fields['cross country'] = 'Choose Yes or No for Cross Country.'
         source_issue = data.get('source_errors', {}).get(str(row['line']))
         if source_issue:
             if isinstance(source_issue, dict):

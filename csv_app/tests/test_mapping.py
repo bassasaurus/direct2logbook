@@ -35,6 +35,7 @@ def choices(table, **overrides):
     suggested = table.suggestions()
     data = {f'map_{index}': str(suggested[name]) if name in suggested else ''
             for index, name in enumerate(MAPPING_FIELDS)}
+    data['xc_mode'] = 'full'
     # Supply valid shared flight requirements when a focused test omits those
     # columns. Tests for missing requirements submit the unmodified mappings.
     candidates = table.candidates()
@@ -408,7 +409,7 @@ class RequiredFlightMappingTests(SimpleTestCase):
         self.assertIn('PIC, SIC, Solo, or Dual', str(form.errors['map_5']))
         self.assertTrue(form.fields['map_4'].required)
         # Explicitly supplying missing values is supported, rather than guessing them.
-        data.update(map_2='constant', value_2='N12345', map_3='constant', value_3='KIAH-KCLL',
+        data.update(xc_mode='review', map_2='constant', value_2='N12345', map_3='constant', value_3='KIAH-KCLL',
                     map_5='constant', value_5='yes')
         complete = ColumnMappingForm(data, table=table)
         self.assertTrue(complete.is_valid(), complete.errors)

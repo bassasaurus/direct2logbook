@@ -3,7 +3,7 @@ from ..models import CSVImportBatch
 from ..validation import parse_csv
 from ..forms import DateOrderForm, RecordResolutionForm
 from ..records import RecordResolution, validate_record_snapshot
-from ..rows import stage_rows, included_content, validate_rows, normalize_values
+from ..rows import stage_rows, included_content, validate_rows, normalize_values, serialize
 from ..dates import interpret_dates, AmbiguousDates
 from ..summary import note_route_conversion
 from ..airports import normalize_airport_routes
@@ -22,17 +22,20 @@ def resolve_preview(user, content, batch=None, filename='', check_rows=True, sou
         batch.row_data = stage_rows(content)
         excluded_registrations = set(batch.column_mapping.get('aircraft', {}).get('excluded_registrations', []))
         for row in batch.row_data['rows']:
-            if row['values'][2].strip().upper() in excluded_registrations:
+            if row['line'] in batch.source_metadata.get('excluded_source_lines', []) or row['values'][2].strip().upper() in excluded_registrations:
                 row['excluded'] = True
                 row['exclusion_reason'] = 'Excluded during aircraft type review.'
+        if batch.column_mapping.get('_xc_mode', {}).get('value') == 'review':
+            for row in batch.row_data['rows']:
+                from ..role_history import has_role
+                row['needs_xc_review'] = not has_role(row['values'][17]) and not row['values'][7].strip()
         batch.row_data['record_choices'] = batch.source_metadata.get('record_choices', {})
         batch.row_data['role_times'] = batch.source_metadata.get('role_times', False)
         batch.row_data['source_errors'] = batch.source_metadata.get('source_errors', {})
         batch.content = content
         batch.mapping_complete = True
         batch.row_count = len(batch.row_data['rows'])
-        if batch.source_metadata.get('references_first') and all(
-                row['values'][1].strip() for row in batch.row_data['rows'] if not row['excluded']):
+        if batch.source_metadata.get('references_first'):
             batch.source_metadata['reference_stage'] = True
             batch.save()
             return finish_references(user, batch)
@@ -101,7 +104,16 @@ def finish_records(user, batch, filename=''):
 
 def finish_references(user, batch):
     """Resolve aircraft, then registrations, before reviewing flight values."""
-    content = included_content(batch.row_data)
+    # Resolve known identities first; unidentified rows remain intact for Flights.
+    # Blank placeholders preserve source row numbers and exclusion provenance.
+    import csv, io
+    records = list(csv.reader(io.StringIO(included_content(batch.row_data))))
+    if not any(row and row[1].strip() for row in records[1:]):
+        batch.source_metadata['reference_stage'] = False
+        batch.rows_complete = False
+        batch.save(update_fields=['source_metadata', 'rows_complete'])
+        return rows_context(batch)
+    content = serialize(records[0], [row if row and row[1].strip() else [] for row in records[1:]])
     resolution = RecordResolution(user, content, batch.record_resolution, reference_only=True)
     if resolution.issues:
         batch.content = content
