@@ -31,9 +31,9 @@ MATCHES.update({key(alias): name for name, aliases in {
     'aircraft': ['Aircraft Model', 'AircraftType', 'AC Type'],
     'registration': ['Tail Number', 'Tail No', 'Aircraft Registration', 'Aircraft ID', 'Registration Number'],
     'duration': ['Total Time', 'Flight Time', 'Total Duration', 'Block Time', 'Duration of Flight'],
-    'departure': ['From', 'Origin', 'Departure Airport', 'Airport From', 'Departure ICAO', 'Departure IATA',
+    'departure': ['From', 'Origin', 'Dep Airport', 'Departure Airport', 'Airport From', 'Departure ICAO', 'Departure IATA',
                   'Departure FAA', 'Dep ICAO', 'Dep IATA', 'Dep FAA'],
-    'destination': ['To', 'Destination Airport', 'Arrival Airport', 'Airport To', 'Arrival',
+    'destination': ['To', 'Arr Airport', 'Destination Airport', 'Arrival Airport', 'Airport To', 'Arrival',
                     'Destination ICAO', 'Destination IATA', 'Destination FAA', 'Arrival ICAO',
                     'Arrival IATA', 'Arrival FAA', 'Arr ICAO', 'Arr IATA', 'Arr FAA'],
     'block out': ['Out', 'Block Out Time', 'Gate Out', 'Out Time', 'Flight Out'],
@@ -71,15 +71,17 @@ class SourceTable:
             lookup.setdefault(key(name), []).append(index)
         definitions = {
             'completeroute': ('flightfrom', 'flightroute', 'flightto') if self.source_key == 'logten' else
+                ('depairport', 'arrairport') if self.source_key == 'fcv' else
                 ('dept', 'dest') if self.source_key == 'ramp-log' else
                 ('from', 'oth1', 'to') if self.source_key == 'checkout-report' else ('from', 'route', 'to'),
-            'flightdate': ('rampout',) if self.source_key == 'ramp-log' else ('checkoutdate',) if self.source_key == 'checkout-report' else (),
+            'flightdate': ('depdatetimelocal',) if self.source_key == 'fcv' else ('rampout',) if self.source_key == 'ramp-log' else ('checkoutdate',) if self.source_key == 'checkout-report' else (),
             'entryduration': ('flight', 'simtime') if self.source_key == 'checkout-report' else ('totaltime', 'totalflighttime', 'flighttotaltime', 'duration', 'durationofflight', 'flightsimulator', 'groundsimulator', 'simulator', 'simulatorftd', 'fltsim', 'simulatedflight'),
             'devicetime': ('flight', 'simtime') if self.source_key == 'checkout-report' else ('totaltime', 'totalflighttime', 'flighttotaltime', 'duration', 'durationofflight', 'flightsimulator', 'groundsimulator', 'simulator', 'simulatorftd', 'fltsim', 'simulatedflight', 'flighttype'),
             'matchedaircrafttype': ('aircraftid', 'tailnumber'),
             'representedaircrafttype': ('aircrafttype',),
             'flightregistration': ('aircrafttailnr', 'aircrafttype') if self.source_key == 'checkout-report' else ('tailnumber', 'groundsimulator') if self.source_key == 'myflightbook' else ('aircraftid',), 'trainingdevicetype': ('aircraftid',),
             'trainingdeviceid': ('aircraftid',), 'atdlevel': ('aircraftid',),
+            'crosscountryflighttime': ('block',),
             'nightfullstops': ('nightlandingsfullstop','fsnightlandings'),
         }
         approach_names = tuple(name for name in lookup if re.fullmatch(r'approach[1-9]\d*', name))
@@ -279,9 +281,11 @@ def normalize_mapping(table, mapping, time_units='hours', allow_short_years=Fals
             writer.writerow([])
             continue
         values = {name: editable_value(name, str(item['value']) if 'value' in item else record[item['column']], line)
-                  for name, item in mapping.items() if 'calculated' not in item and 'by_registration' not in item}
+                  for name, item in mapping.items() if name in MAPPING_FIELDS and 'calculated' not in item and 'by_registration' not in item and not item.get('pending_registry')}
         if 'by_registration' in mapping.get('aircraft', {}):
-            values['aircraft'] = mapping['aircraft']['by_registration'].get(values.get('registration', '').strip().upper(), '')
+            source_column = mapping['aircraft'].get('source_column')
+            source_type = record[source_column].strip() if source_column is not None else ''
+            values['aircraft'] = source_type or mapping['aircraft']['by_registration'].get(values.get('registration', '').strip().upper(), '')
         if allow_short_years and 'date' in values:
             match = re.fullmatch(r'(\d{1,2})([/\-])(\d{1,2})\2(\d{2})', values['date'])
             if match:
@@ -302,15 +306,27 @@ def normalize_mapping(table, mapping, time_units='hours', allow_short_years=Fals
                 values['duration'] = str(elapsed_hours(values.get('block out', ''), values.get('block in', ''), allow_overnight))
             except CSVValidationError as exc:
                 values['duration'] = str(exc)  # Rows can correct Duration or exclude the entry.
+        if values.get('duration'):
+            from .block_times import rounded_duration
+            rounded = rounded_duration(values['duration'])
+            if rounded is not None:
+                values['duration'] = str(rounded)
         if not values.get('route') and (values.get('departure') or values.get('destination')):
             values['route'] = f"{values['departure']}-{values['destination']}"
+        from .role_history import has_role
+        if not has_role(values.get('simulator', '')) and not values.get('cross country', '').strip() and mapping.get('_xc_mode', {}).get('value') == 'full':
+            values['cross country'] = values.get('duration', '')
         for name in ('pilot in command','second in command','cross country','instructor','dual','solo'):
             item = mapping.get(name, {})
             original = str(item.get('value', record[item['column']] if 'column' in item else '')).strip().lower()
             if original in ('true','yes') or (not table.role_times and original in ('1','1.0')):
                 values[name] = values.get('duration', '')
         writer.writerow([values.get(name, '') for name in HEADERS + OPTIONAL_HEADERS])
-    return output.getvalue()
+    content = output.getvalue()
+    if mapping.get('_role_history'):
+        from .role_history import apply_history
+        content, _, _ = apply_history(content, mapping['_role_history'], table.source_errors)
+    return content
 
 
 def source_record_choices(table, mapping=None):
@@ -321,6 +337,8 @@ def source_record_choices(table, mapping=None):
     def values_for(name, record):
         selected = mapping.get(name, {})
         if 'by_registration' in selected:
+            if selected.get('source_column') is not None and record[selected['source_column']].strip():
+                return [record[selected['source_column']].strip()]
             registrations = values_for('registration', record)
             return list(dict.fromkeys(selected['by_registration'].get(value.upper(), '') for value in registrations
                                       if selected['by_registration'].get(value.upper())))

@@ -19,6 +19,7 @@ def key(value):
 
 # Match only distinctive native keys; a filename or a lone 'Date' is not a signature.
 SIGNATURES = (
+    ('fcv', {'depairport', 'arrairport', 'depdatetimelocal', 'block', 'fcvtailnumber', 'fcvaircrafttype'}),
     ('checkout-report', {'checkoutdate', 'aircrafttype', 'aircrafttailnr', 'flight', 'seltime', 'meltime'}),
     ('ramp-log', {'trip', 'dept', 'dest', 'rampout', 'rampin', 'reg', 'flight', 'pic', 'sic'}),
     ('logten', {'flightflightdate', 'aircraftaircraftid'}),
@@ -31,6 +32,11 @@ SIGNATURES = (
     ('logbook-pro', {'date', 'aircrafttype', 'ident', 'route', 'duration'}),
 )
 ALIASES = {
+    'fcv': {
+        'depairport': 'departure', 'arrairport': 'destination',
+        'fcvtailnumber': 'registration', 'fcvaircrafttype': 'aircraft',
+        'block': 'duration', 'tailnumber': None,
+    },
     'checkout-report': {
         'aircrafttailnr': 'registration', 'flight': 'duration',
         'actinstr': 'instrument', 'siminstr': 'simulated instrument',
@@ -267,6 +273,11 @@ def adapt_source(headers, records, kind, aircraft=None, ambiguous=()):
     elif kind == 'checkout-report':
         origin, destination, route = indexes.get('from'), indexes.get('to'), indexes.get('oth1')
         derived['Flight Date'] = 'date'
+    elif kind == 'fcv':
+        origin, destination, route = indexes.get('depairport'), indexes.get('arrairport'), None
+        derived['Flight Date'] = 'date'
+        notices.append('Choose a Cross Country default or review each flight before importing.')
+        notices.append('Uses actual local departure dates and block time. Review deadheads and supply your flight roles and operating rules.')
     elif kind == 'ramp-log':
         origin, destination, route = indexes.get('dept'), indexes.get('dest'), None
         derived['Flight Date'] = 'date'
@@ -330,6 +341,12 @@ def adapt_source(headers, records, kind, aircraft=None, ambiguous=()):
         extra = {}
         if kind == 'checkout-report':
             extra['Flight Date'] = get(indexes.get('checkoutdate')).strip().split(' ', 1)[0]
+        if kind == 'fcv':
+            extra['Flight Date'] = get(indexes.get('depdatetimelocal')).strip().split(' ', 1)[0]
+            marker = get(indexes.get('deadhead')).strip().upper()
+            if marker:
+                issues[str(line)] = ('Deadhead entry: exclude this row before importing pilot time.' if 'DH' in marker
+                                     else 'Review the source Deadhead marker before importing: ' + marker)
         if kind == 'ramp-log':
             extra['Flight Date'] = get(indexes.get('rampout')).strip().split(' ', 1)[0]
         if full_stop_index is not None:

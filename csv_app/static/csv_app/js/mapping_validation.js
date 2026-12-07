@@ -88,6 +88,21 @@
           if (errors.length) field.setAttribute('aria-invalid', 'true');
           else field.removeAttribute('aria-invalid');
         }
+        const historyError = form.querySelector('[data-role-history-error]');
+        if (historyError) historyError.textContent = (result.errors.role_history || []).map(error => error.message).join(' ');
+        const historyPreview = form.querySelector('[data-role-history-preview]');
+        if (historyPreview) {
+          const periods = result.role_history_preview || [];
+          historyPreview.hidden = !periods.length;
+          const body = historyPreview.querySelector('tbody'); body.replaceChildren();
+          for (const period of periods) {
+            const row = document.createElement('tr');
+            for (const value of [`${period.start} – ${period.end}`, period.role.toUpperCase(), period.flights, period.assigned, period.preserved, period.flagged]) {
+              const cell = document.createElement('td'); cell.textContent = String(value); row.appendChild(cell);
+            }
+            body.appendChild(row);
+          }
+        }
         const year = form.querySelector('[data-year-confirmation]');
         if (year) year.hidden = !result.year_required;
         const checks = result.block_checks || [];

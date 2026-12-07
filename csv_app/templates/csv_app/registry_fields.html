@@ -3,6 +3,7 @@
     {% if registry_rows %}
     <section class="card my-3" data-registry-panel><div class="card-body p-3">
       <h6>Confirm Aircraft Types by Tailnumber</h6>
+      <p class="small text-muted">Reviewing {{ registry_rows|length }} registrations in this group. Continue to review any remaining groups.</p>
       <p class="small text-muted">ICAO types are shown where a verified match is available; otherwise the registry model is shown. A registration may have belonged to another aircraft when you flew it. Confirm the correct type before continuing.</p>
       {% for row in registry_rows %}
       <div class="border rounded p-2 mb-2" data-registry-row>

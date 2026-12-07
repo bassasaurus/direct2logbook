@@ -19,7 +19,7 @@
         <input type="hidden" name="roles_{{ row.line }}" value="1">
         <div class="d-flex flex-wrap gap-3 w-100">
         {% for cell in row.role_fields %}
-          <div>{{ cell.field }}<div class="form-check">{{ cell.full_duration }}<label class="form-check-label" for="{{ cell.full_duration.id_for_label }}">{{ cell.field.label }}</label></div>{{ cell.full_duration.errors }}
+          <div>{{ cell.field }}{% if cell.xc_decision %}<label class="form-label d-block" for="{{ cell.xc_decision.id_for_label }}">Cross Country</label>{{ cell.xc_decision }}{{ cell.xc_decision.errors }}{% else %}<div class="form-check">{{ cell.full_duration }}<label class="form-check-label" for="{{ cell.full_duration.id_for_label }}">{{ cell.field.label }}</label></div>{{ cell.full_duration.errors }}{% endif %}
           {% if cell.error %}<div class="text-danger small">{{ cell.error }}</div><button class="btn btn-link p-0" type="submit" name="clear_role" value="{{ row.line }}:{{ cell.role_index }}" formnovalidate>Clear {{ cell.field.label }}</button>{% endif %}
           </div>
         {% endfor %}

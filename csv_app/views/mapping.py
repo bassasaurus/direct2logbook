@@ -41,11 +41,14 @@ def csv_mapping_view(request, batch_id):
     if request.method == 'POST' and request.POST.get('validate_only') == '1':
         valid = form.is_valid()
         return JsonResponse({'valid': valid, 'errors': form.errors.get_json_data(),
-                             'year_required': form.needs_year_confirmation, 'block_checks': form.block_checks(),
+                             'role_history_preview': getattr(form, 'role_history_preview', []), 'year_required': form.needs_year_confirmation, 'block_checks': form.block_checks(),
                              'mapping_requirements': {name: field.required for name, field in form.fields.items() if name.startswith('map_')}})
     if request.method == 'POST' and form.is_valid():
         if form.cleaned_data['mapping'].get('aircraft', {}).get('pending_registry'):
-            batch.column_mapping = {'_pending_columns': {name: form[name].value() or '' for name in form.fields}}
+            previous = batch.column_mapping
+            pending = {name: form[name].value() or '' for name in form.fields}
+            progress = previous.get('_registry_progress', {}) if str(previous.get('_pending_columns', {}).get('map_2', '')) == str(pending.get('map_2', '')) else {}
+            batch.column_mapping = {'_pending_columns': pending, '_registry_progress': progress}
             batch.save(update_fields=['column_mapping'])
             return redirect('csv_aircraft_lookup', batch_id=batch.pk)
         finish_column_mapping(request, batch, table, form, context, references_first=True)
@@ -96,7 +99,7 @@ def csv_date_order_view(request, batch_id):
 def finish_column_mapping(request, batch, table, form, context, aircraft_choice=False, references_first=False):
     try:
         content = normalize_mapping(table, form.cleaned_data['mapping'], form.cleaned_data['time_units'] or 'hours', form.cleaned_data['confirm_short_years'], form.cleaned_data['confirm_overnight'])
-        batch.source_metadata = {'references_first': references_first, 'source': table.source_key, 'delimiter': table.delimiter,
+        batch.source_metadata = {'excluded_source_lines': batch.source_metadata.get('excluded_source_lines', []), 'references_first': references_first, 'source': table.source_key, 'delimiter': table.delimiter,
             'time_units': form.cleaned_data['time_units'] or 'hours', 'role_times': table.role_times,
             'record_choices': source_record_choices(table, form.cleaned_data['mapping']),
             'block_overnight_confirmed': form.cleaned_data['confirm_overnight'],

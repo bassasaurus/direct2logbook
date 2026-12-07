@@ -6,7 +6,7 @@ from django.utils import timezone
 from logbook.date_formats import display_date
 from registry_lookup.models import AircraftRegistryEntry
 
-MAX_REGISTRATIONS = 100
+REGISTRATIONS_PER_PAGE = 50
 
 
 class RegistryReferenceSelect(forms.Select):
@@ -30,8 +30,9 @@ def registration_values(form):
     if index is None:
         return []
     values = {}
-    for row in form.table.records:
-        if any(row):
+    native = form.table.suggestions().get('aircraft')
+    for line, row in enumerate(form.table.records, 2):
+        if line not in form.excluded_lines and any(row) and (native is None or not row[native].strip()):
             value = row[index].strip().upper()
             if value:
                 values[value] = values.get(value, 0) + 1
@@ -46,11 +47,12 @@ def setup(form):
     if form.defer_registry or form['map_1'].value() != 'registry':
         return
     values = registration_values(form)
-    if not values:
-        form.registry_error = 'Match a Tailnumber column first.'
-        return
-    if len(values) > MAX_REGISTRATIONS:
-        form.registry_error = f'This lookup supports {MAX_REGISTRATIONS} registrations per file. Add an Aircraft Type column or split the file.'
+    form.registry_total = len(values)
+    done = set(form.registry_saved.get('by_registration', {})) | set(form.registry_saved.get('excluded_registrations', []))
+    form.registry_remaining = [(registration, count) for registration, count in values if registration not in done]
+    values = form.registry_remaining[:REGISTRATIONS_PER_PAGE]
+    if not values and not done:
+        form.registry_error = 'Match a Tailnumber column with missing aircraft types first.'
         return
     # Keep lookup requests bounded. A reused registration can have several
     # candidates; no "current" candidate is automatically treated as historical.
@@ -107,7 +109,9 @@ def clean(form):
     if form.registry_error:
         form.add_error('map_1', form.registry_error)
         return None
-    mapping, confirmations, excluded = {}, {}, []
+    mapping = dict(form.registry_saved.get('by_registration', {}))
+    confirmations = dict(form.registry_saved.get('confirmations', {}))
+    excluded = list(form.registry_saved.get('excluded_registrations', []))
     for row in form.registry_rows:
         registration = row['registration']
         if form.cleaned_data.get(row['exclude_name']):
@@ -129,4 +133,11 @@ def clean(form):
             'snapshot_digest': entry.snapshot_digest if entry else ''}
     if not mapping:
         form.add_error('map_1', 'Include at least one registration before continuing.')
-    return {'by_registration': mapping, 'confirmations': confirmations, 'excluded_registrations': excluded}
+    remaining = set(registration for registration, _ in form.registry_remaining) - set(mapping) - set(excluded)
+    result = {'by_registration': mapping, 'confirmations': confirmations, 'excluded_registrations': excluded}
+    native = form.table.suggestions().get('aircraft')
+    if native is not None:
+        result['source_column'] = native
+    if remaining:
+        result['pending_registry'] = True
+    return result
