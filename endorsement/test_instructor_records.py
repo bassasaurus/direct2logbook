@@ -227,9 +227,66 @@ class InstructorRecordsTests(TestCase):
         self.assertEqual(form['instructor_certificate'].value(), '1234567CFI')
         for key in ('pilot_name', 'pilot_email', 'pilot_certificate', 'pilot_grade'):
             self.assertEqual(form[key].value(), '')
-        student = self.client.get(reverse('endorsement_new'), {'kind': 'A14'})
-        self.assertNotContains(student, '?kind=A14&amp;issuing_instructor=1')
+        student = self.client.get(reverse('endorsement_new'), {'kind': 'A14', 'issuing_instructor': '0'})
+        self.assertFalse(student.context['instructor_mode'])
         self.assertEqual(student.context['form']['pilot_name'].value(), 'Current Instructor')
+
+    def test_creation_role_persists_between_catalog_forms_and_reload(self):
+        self.client.force_login(self.user)
+        catalog = self.client.get(reverse('endorsement_catalog'), {'mode': 'issue'})
+        self.assertTrue(catalog.context['instructor_mode'])
+        for kind in ('A14', 'A36'):
+            response = self.client.get(reverse('endorsement_new'), {'kind': kind})
+            self.assertTrue(response.context['instructor_mode'])
+            self.assertTrue(response.context['form']['issuing_instructor'].value())
+            self.assertContains(response, 'I Am the Instructor')
+            self.assertContains(response, '<h4>New Endorsement</h4><hr>', html=True)
+            self.assertEqual(response.context['form']['pilot_name'].value(), '')
+        self.assertTrue(self.client.get(reverse('endorsement_catalog')).context['instructor_mode'])
+        invalid = self.client.post(reverse('endorsement_new'), {'kind': 'A14', 'issuing_instructor': 'True'})
+        self.assertEqual(invalid.status_code, 200)
+        self.assertTrue(invalid.context['instructor_mode'])
+        self.assertTrue(invalid.context['form'].errors)
+        self.client.get(reverse('endorsement_catalog'), {'mode': 'request'})
+        response = self.client.get(reverse('endorsement_new'), {'kind': 'A14'})
+        self.assertFalse(response.context['instructor_mode'])
+        self.assertFalse(response.context['form']['issuing_instructor'].value())
+        self.user.profile.cfi_features_enabled = False
+        self.user.profile.save(update_fields=['cfi_features_enabled'])
+        response = self.client.get(reverse('endorsement_catalog'), {'mode': 'issue'})
+        self.assertFalse(response.context['instructor_mode'])
+        self.assertNotContains(response, 'I Am the Instructor')
+
+    def test_new_endorsement_catalog_breadcrumb_includes_training(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('endorsement_catalog'))
+        self.assertEqual(response.context['home_link'], reverse('home'))
+        self.assertEqual(response.context['parent_link'], reverse('training'))
+        self.assertEqual(response.context['parent_name'], 'Training')
+        self.assertEqual(response.context['page_title'], 'New Endorsement')
+
+    def test_role_preference_post_requires_csrf_and_instructor_features(self):
+        self.client.force_login(self.user)
+        url = reverse('endorsement_creation_role')
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url, {'mode': 'issue'}).json()['mode'], 'issue')
+        self.assertTrue(self.client.get(reverse('endorsement_catalog')).context['instructor_mode'])
+        from django.test import Client
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.user)
+        self.assertEqual(strict.post(url, {'mode': 'request'}).status_code, 403)
+        self.user.profile.cfi_features_enabled = False
+        self.user.profile.save(update_fields=['cfi_features_enabled'])
+        self.assertEqual(self.client.post(url, {'mode': 'issue'}).status_code, 403)
+        self.assertEqual(self.client.post(url, {'mode': 'invalid'}).status_code, 400)
+
+    def test_faa_guidance_is_above_preview_not_in_instructor_fields(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('endorsement_new'), {'kind': 'A03'})
+        content = response.content.decode()
+        self.assertEqual(content.count('id="endorsement-guidance"'), 1)
+        self.assertLess(content.index('id="endorsement-guidance"'), content.index('id="endorsement-preview"'))
+        self.assertGreater(content.index('id="endorsement-guidance"'), content.index('endorsement-preview-column'))
 
     def test_issue_choice_and_instructor_prefills_require_instructor_features(self):
         self.user.first_name = 'Instructor'
@@ -265,7 +322,7 @@ class InstructorRecordsTests(TestCase):
         form = self.client.get(reverse('endorsement_new')+'?kind=A36&issuing_instructor=1').context['form']
         self.assertEqual(form['instructor_certificate'].value(), '1234567CFI')
         self.assertEqual(form['pilot_name'].value(), '')
-        student = self.client.get(reverse('endorsement_new')+'?kind=A36')
+        student = self.client.get(reverse('endorsement_new')+'?kind=A36&issuing_instructor=0')
         self.assertNotEqual(student.context['form']['instructor_certificate'].value(), '1234567CFI')
         self.assertFalse(student.context['form']['issuing_instructor'].value())
         self.assertNotContains(student, 'I Am the Issuing Instructor')

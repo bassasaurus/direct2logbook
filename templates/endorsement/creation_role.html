@@ -1,0 +1,8 @@
+{% load static %}
+<div class="d-flex flex-wrap gap-2 mb-3" aria-label="Your Role" data-creation-role-controls data-save-url="{% url 'endorsement_creation_role' %}">
+  {% csrf_token %}
+  <a data-creation-mode="request" class="btn {% if not instructor_mode %}btn-primary{% else %}btn-outline-primary{% endif %}" {% if not instructor_mode %}aria-current="true"{% endif %} href="{% if show_creation_role %}{% url 'endorsement_new' %}?kind={{ form.kind.value|default:'' }}&amp;issuing_instructor=0{% else %}?mode=request{% endif %}">I Am the Student</a>
+  {% if request.user.profile.cfi_features_enabled %}<a data-creation-mode="issue" class="btn {% if instructor_mode %}btn-primary{% else %}btn-outline-primary{% endif %}" {% if instructor_mode %}aria-current="true"{% endif %} href="{% if show_creation_role %}{% url 'endorsement_new' %}?kind={{ form.kind.value|default:'' }}&amp;issuing_instructor=1{% else %}?mode=issue{% endif %}">I Am the Instructor</a>{% endif %}
+</div>
+
+<script src="{% static 'js/endorsement_person_mode.js' %}?v=role-buttons-2" defer></script>
