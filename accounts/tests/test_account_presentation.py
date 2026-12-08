@@ -1,5 +1,6 @@
 """Account layouts must keep the real allauth fields and security controls."""
 from html.parser import HTMLParser
+from unittest.mock import patch
 
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
 from django.contrib.auth import get_user_model
@@ -133,7 +134,9 @@ class AccountPresentationTests(TestCase):
         self.assertContains(response, 'Request a New Reset Link')
 
     @override_settings(ACCOUNT_CONFIRM_EMAIL_ON_GET=False)
-    def test_verification_confirmation_form_retains_post_and_csrf(self):
+    # allauth regenerates the timestamped HMAC when the form renders its action.
+    @patch('django.core.signing.time.time', return_value=1796688000)
+    def test_verification_confirmation_form_retains_post_and_csrf(self, _clock):
         self.email.verified = False
         self.email.save(update_fields=['verified'])
         key = EmailConfirmationHMAC(self.email).key
