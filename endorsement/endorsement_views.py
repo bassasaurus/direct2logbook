@@ -36,6 +36,18 @@ def creation_instructor_mode(request):
 
 
 @login_required
+@require_POST
+def remember_creation_role(request):
+    mode = request.POST.get('mode')
+    if mode not in ('request', 'issue'):
+        return JsonResponse({'detail': 'Choose Student or Instructor.'}, status=400)
+    if mode == 'issue' and not request.user.profile.cfi_features_enabled:
+        return JsonResponse({'detail': 'Enable Instructor Features in Settings.'}, status=403)
+    request.session[f'endorsement_creation_mode_{request.user.pk}'] = mode
+    return JsonResponse({'mode': mode})
+
+
+@login_required
 @never_cache
 def endorsement_list(request, instructor_destination=False, catalog_destination=False):
     if instructor_destination and not request.user.profile.cfi_features_enabled:
@@ -201,7 +213,7 @@ def create_endorsement(request, flight_id=None, corrects_id=None, correction_req
         initial['instructor_details_pending'] = True
     posted = request.POST.copy() if request.method == 'POST' else None
     if posted is not None and not (original or correction_request or editing_invitation):
-        posted['instructor_details_pending'] = '' if posted.get('issuing_instructor') else '1'
+        posted['instructor_details_pending'] = '' if EndorsementForm.base_fields['issuing_instructor'].clean(posted.get('issuing_instructor')) else '1'
     form = EndorsementForm(posted, flight=flight, user=request.user, initial=initial, details_only=True, origin=origin)
     form.correction_request = correction_request
     form.editing_invitation = editing_invitation

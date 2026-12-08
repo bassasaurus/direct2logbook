@@ -264,6 +264,29 @@ class InstructorRecordsTests(TestCase):
         self.assertEqual(response.context['parent_name'], 'Training')
         self.assertEqual(response.context['page_title'], 'New Endorsement')
 
+    def test_role_preference_post_requires_csrf_and_instructor_features(self):
+        self.client.force_login(self.user)
+        url = reverse('endorsement_creation_role')
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url, {'mode': 'issue'}).json()['mode'], 'issue')
+        self.assertTrue(self.client.get(reverse('endorsement_catalog')).context['instructor_mode'])
+        from django.test import Client
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.user)
+        self.assertEqual(strict.post(url, {'mode': 'request'}).status_code, 403)
+        self.user.profile.cfi_features_enabled = False
+        self.user.profile.save(update_fields=['cfi_features_enabled'])
+        self.assertEqual(self.client.post(url, {'mode': 'issue'}).status_code, 403)
+        self.assertEqual(self.client.post(url, {'mode': 'invalid'}).status_code, 400)
+
+    def test_faa_guidance_is_above_preview_not_in_instructor_fields(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('endorsement_new'), {'kind': 'A03'})
+        content = response.content.decode()
+        self.assertEqual(content.count('id="endorsement-guidance"'), 1)
+        self.assertLess(content.index('id="endorsement-guidance"'), content.index('id="endorsement-preview"'))
+        self.assertGreater(content.index('id="endorsement-guidance"'), content.index('endorsement-preview-column'))
+
     def test_issue_choice_and_instructor_prefills_require_instructor_features(self):
         self.user.first_name = 'Instructor'
         self.user.last_name = 'Example'

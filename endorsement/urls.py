@@ -1,5 +1,5 @@
 from django.urls import path
-from .endorsement_views import instructor_endorsement_review, pilot_endorsement_correction
+from .endorsement_views import instructor_endorsement_review, pilot_endorsement_correction, remember_creation_role
 from .endorsement_views import instructor_solo_rescission, instructor_solo_rescission_confirm
 
 from .endorsement_views import endorsement_list, create_endorsement, endorsement_detail, download_endorsement, resend_endorsement, endorsement_audit, revoke_invitation, sign_invitation, preview_endorsement, resend_signing_invitation, invalidate_endorsement, invitation_status, endorsement_status
@@ -9,6 +9,7 @@ from .endorsement_views import instructor_test_result, sign_here, correct_lesson
 from .certificate_views import complete_requirement
 
 urlpatterns = [
+    path('training/endorsements/creation-role/', remember_creation_role, name='endorsement_creation_role'),
     path('training/certificates/completion/', complete_requirement, name='certificate_requirement_completion'),
     path('training/invitations/<int:pk>/sign/', sign_here, name='endorsement_sign_here'),
     path('training/cfi/<int:pk>/result/', instructor_test_result, name='instructor_test_result'),

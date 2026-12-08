@@ -52,6 +52,6 @@
 <script src="{% static 'js/endorsement_month.js' %}?v=duration-no-spinner-2" defer></script>
 <script src="{% static 'js/endorsement_catalog.js' %}?v=request-issue-30" defer></script>
 
-<script src="{% static 'js/endorsement_person_mode.js' %}?v=1" defer></script>
+{% if not show_creation_role %}<script src="{% static 'js/endorsement_person_mode.js' %}?v=role-buttons-2" defer></script>{% endif %}
 <script src="{% static 'js/instructor_certificate.js' %}?v=uppercase-3" defer></script>
 {% endblock %}
