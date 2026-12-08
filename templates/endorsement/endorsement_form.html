@@ -1,6 +1,7 @@
 {% extends 'endorsement/card_page.html' %}
 {% load static widget_tweaks %}
 {% block card_content %}
+{% if show_creation_role %}{% include 'endorsement/creation_role.html' %}{% endif %}
 <div class="row g-4">{% if not flight and not is_ground %}<aside class="col-12 col-lg-4 col-xl-3">{% include 'endorsement/endorsement_catalog_nav.html' %}</aside>{% endif %}<div class="{% if flight or is_ground %}col-12{% else %}col-12 col-lg-8 col-xl-9{% endif %}">
 <h4 id="endorsement-title" tabindex="-1">{{ endorsement_title }}</h4>
 <hr class="endorsement-title-separator mt-2 mb-3">

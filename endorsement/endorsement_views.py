@@ -21,6 +21,20 @@ def instructor_records_url(section='endorsements'):
     return reverse('instructor_records') + ('?instructor_section='+section if section in ('lessons','ground') else '')
 
 
+def creation_instructor_mode(request):
+    """Remember the creator's chosen side without granting signing permissions."""
+    key = f'endorsement_creation_mode_{request.user.pk}'
+    if not request.user.profile.cfi_features_enabled:
+        request.session.pop(key, None)
+        return False
+    selected = request.GET.get('mode')
+    if selected not in ('request', 'issue'):
+        selected = {'1': 'issue', '0': 'request'}.get(request.GET.get('issuing_instructor'))
+    if selected:
+        request.session[key] = selected
+    return request.session.get(key) == 'issue'
+
+
 @login_required
 @never_cache
 def endorsement_list(request, instructor_destination=False, catalog_destination=False):
@@ -119,12 +133,12 @@ def endorsement_list(request, instructor_destination=False, catalog_destination=
         'cfi_records':cfi_records, 'cfi_page':cfi_page, 'cfi_pending':cfi_pending, 'cfi_corrections':cfi_corrections,
         'cfi_paginated':cfi_page.has_other_pages(), 'test_result_summary':test_result_summary(request.user), 'gold_seal_progress':gold_seal_progress(request.user),
         'pending_invitations': pending, 'lesson_pending': lesson_pending, 'correction_requests':corrections,
-        'instructor_mode':catalog_destination and request.GET.get('mode')=='issue' and request.user.profile.cfi_features_enabled,
+        'instructor_mode':catalog_destination and creation_instructor_mode(request),
         'endorsements': rows, 'page_obj': page, 'is_paginated': page.has_other_pages(),
         'page_title': 'New Endorsement' if catalog_destination else 'Instructor Records' if instructor_destination else 'Training' if on_training else 'Endorsements', 'title': 'D-> | New Endorsement' if catalog_destination else 'D-> | Instructor Records' if instructor_destination else 'D-> | Training',
-        'home_link': None if on_training else reverse('home'),
-        'parent_link': reverse('home') if on_training else reverse('training'),
-        'parent_name': 'Home' if on_training else 'Training'})
+        'home_link': reverse('home') if catalog_destination or not on_training else None,
+        'parent_link': reverse('training') if catalog_destination or not on_training else reverse('home'),
+        'parent_name': 'Training' if catalog_destination or not on_training else 'Home'})
 
 
 @login_required
@@ -133,7 +147,9 @@ def create_endorsement(request, flight_id=None, corrects_id=None, correction_req
     flight = get_object_or_404(Flight.objects.select_related('aircraft_type', 'user'), pk=flight_id, user=request.user) if flight_id else None
     from .catalog import CATALOG
     initial = {'kind': request.GET['kind']} if request.GET.get('kind') in CATALOG else {}
-    if request.GET.get('issuing_instructor') == '1' and request.user.profile.cfi_features_enabled:
+    fresh_endorsement = not (flight_id or corrects_id or correction_request_id or edit_invitation_id) and initial.get('kind') not in ('LES', 'GND')
+    selected_instructor = creation_instructor_mode(request) if fresh_endorsement and request.method == 'GET' else request.GET.get('issuing_instructor') == '1' and request.user.profile.cfi_features_enabled
+    if selected_instructor:
         initial['issuing_instructor'] = True
         if not initial.get('kind') and request.user.profile.instructor_kind == 'ground_instructor':
             initial['kind'] = 'A36'
@@ -265,7 +281,7 @@ def create_endorsement(request, flight_id=None, corrects_id=None, correction_req
                         'instructor_date_type': 'RE', 'instructor_end_date': '',
                         'issuer_role': form['issuer_role'].value() if 'issuer_role' in form.fields else 'flight_instructor'},
         }
-    return render(request, 'endorsement/endorsement_form.html', {'is_ground':is_ground, 'draft_preview':draft, 'instructor_features_enabled':instructor_features_enabled, 'person_prefills':person_prefills, 'instructor_display_date':instructor_display_date, 'instructor_mode':instructor_mode, 'can_sign_here':can_sign_here, 'form': form, 'flight': flight, 'responsibility': RESPONSIBILITY,
+    return render(request, 'endorsement/endorsement_form.html', {'show_creation_role':fresh_endorsement, 'is_ground':is_ground, 'draft_preview':draft, 'instructor_features_enabled':instructor_features_enabled, 'person_prefills':person_prefills, 'instructor_display_date':instructor_display_date, 'instructor_mode':instructor_mode, 'can_sign_here':can_sign_here, 'form': form, 'flight': flight, 'responsibility': RESPONSIBILITY,
         'catalog': catalog, 'endorsement_title':endorsement_title, 'endorsement_designator':next((row['faa_designator'] for row in catalog['catalog'] if row['kind']==form['kind'].value()), ''), 'catalog_groups':groups, 'correcting': original, 'editing_invitation': editing_invitation, 'page_title':endorsement_title, 'title':'D-> | '+endorsement_title,
         'home_link': reverse('home'), 'parent_link': reverse('flight_detail',args=[flight.pk]) if flight else reverse('training'), 'parent_name': 'Flight Detail' if flight else 'Training'})
 
