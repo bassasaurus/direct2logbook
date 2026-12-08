@@ -240,6 +240,7 @@ class InstructorRecordsTests(TestCase):
             self.assertTrue(response.context['instructor_mode'])
             self.assertTrue(response.context['form']['issuing_instructor'].value())
             self.assertContains(response, 'I Am the Instructor')
+            self.assertContains(response, '<h4>New Endorsement</h4><hr>', html=True)
             self.assertEqual(response.context['form']['pilot_name'].value(), '')
         self.assertTrue(self.client.get(reverse('endorsement_catalog')).context['instructor_mode'])
         invalid = self.client.post(reverse('endorsement_new'), {'kind': 'A14', 'issuing_instructor': 'True'})
