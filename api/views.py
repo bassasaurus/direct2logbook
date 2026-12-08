@@ -80,7 +80,7 @@ class FlightViewSet(OwnedRecordsViewSet):
                 Prefetch('approach_set', queryset=Approach.objects.order_by('pk'), to_attr='_api_approaches'),
                 Prefetch('holding_set', queryset=Holding.objects.order_by('pk'), to_attr='_api_holding'),
             )
-        return queryset
+        return queryset.order_by('-date', '-logbook_number', '-pk')
 
 
 class ProtectedReferenceViewSet(OwnedRecordsViewSet):

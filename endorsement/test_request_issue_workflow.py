@@ -65,12 +65,12 @@ class RequestIssueWorkflowTests(SigningFixtures):
 
     def test_neutral_entry_has_modes_and_instructor_records_has_no_creation_shortcut(self):
         self.enable(self.user);self.client.force_login(self.user)
-        self.assertContains(self.client.get('/training/endorsements/'),'Request an Endorsement')
-        self.assertContains(self.client.get('/training/endorsements/'),'Issue an Endorsement')
+        self.assertContains(self.client.get('/training/endorsements/'),'I Am the Student')
+        self.assertContains(self.client.get('/training/endorsements/'),'I Am the Instructor')
         self.assertNotContains(self.client.get('/training/instructor/'),'New Endorsement')
         self.assertNotContains(self.client.get('/training/endorsements/add/?kind=A36'),'I Am the Issuing Instructor')
         self.user.profile.cfi_features_enabled=False;self.user.profile.save()
-        self.assertNotContains(self.client.get('/training/endorsements/'),'Issue an Endorsement')
+        self.assertNotContains(self.client.get('/training/endorsements/'),'I Am the Instructor')
 
     def test_native_recipient_can_prepare_only_with_enabled_instructor_features(self):
         from allauth.account.models import EmailAddress
