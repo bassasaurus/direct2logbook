@@ -63,6 +63,9 @@
   html[data-bs-theme="dark"] :is([data-flight-id],[data-route-group]).map-route-active { background-color: #283b52; color: #c5d9ff; }
   html[data-bs-theme="dark"] .reminder-banner-neutral { color: var(--bs-body-color); }
   html[data-bs-theme="dark"] .reminder-banner-danger { background: #652d35; border-color: #aa6570; color: #fff0f1; }
+  html[data-bs-theme="dark"] .reminder-banner-warning:not(.reminder-banner-plain) { background: #4b3720; border-color: #947044; }
+  html[data-bs-theme="dark"] .reminder-banner-success:not(.reminder-banner-plain) { background: #1d4230; border-color: #56876b; }
+  html[data-bs-theme="dark"] .reminder-due-line { background: #1d4230; color: var(--bs-body-color); }
   html[data-bs-theme="dark"] :is(.reminder-banner-warning,.reminder-banner-success,.medical-certificate-card,.milestone-completed) { color: var(--bs-body-color); }
   html[data-bs-theme="dark"] :is(.reminder-banner,.medical-certificate-card) :is(a,.btn-link):not(.text-danger) { color: var(--bs-link-color); }
   html[data-bs-theme="dark"] :is(.reminder-banner,.medical-certificate-card) :is(a,.btn-link):not(.text-danger):is(:hover,:focus-visible) { color: var(--bs-link-hover-color); }

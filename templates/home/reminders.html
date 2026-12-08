@@ -31,6 +31,7 @@
     {% for group in reminder_groups %}
     <section aria-label="{{ group.title }}" class="mb-3">
       <h2 class="h5">{{ group.title }}</h2>
+      <hr class="mt-1 mb-2">
       <ul class="list-unstyled mb-0 reminder-banners">
         {% for card in group.rows|slice:":3" %}
           {% include 'home/saved_reminder_item.html' %}

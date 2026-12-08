@@ -1,5 +1,6 @@
 {% load date_display %}
         <li data-reminder-id="{{ card.id }}" class="card reminder-banner reminder-banner-{{ card.severity }}{% if card.plain %} reminder-banner-plain{% endif %}{% if card.milestone_state == "completed" %} milestone-completed{% endif %}">
+          {% if not forloop.first %}<hr class="mt-0 mb-2">{% endif %}
           {% if card.medical %}
 <section aria-labelledby="medical-heading" class="mb-0">
   <h2 id="medical-heading" class="h5">Medical Certificate</h2>
@@ -24,12 +25,15 @@
             </form>
           </div>
           {% else %}{% with reminder=card.reminder %}
+          {% if card.milestone_state %}<div class="d-flex align-items-center justify-content-between gap-3"><div class="flex-grow-1">{% endif %}
+          {% if reminder.is_dated %}<div class="reminder-due-line d-flex align-items-baseline justify-content-between gap-3">{% endif %}
           {% if reminder.kind == 'expiration' or reminder.kind == 'flight_review' or reminder.kind == 'instructor_renewal' or reminder.kind == 'ipc' %}<strong>{{ reminder.title }}{% if reminder.kind == 'ipc' %} — {{ reminder.get_ipc_category_display|default:"Category not specified" }}{% endif %}</strong>{% endif %}
-          <div>
+          <div{% if reminder.is_dated %} class="text-end ms-auto"{% endif %}>
             {% if reminder.status_message %}{{ reminder.status_message|linebreaksbr }}
             {% elif reminder.due_date %}{% if reminder.kind == 'ipc' %}Review IFR by {% else %}Due {% endif %}{{ reminder.due_date|date:"M j, Y" }}
             {% elif reminder.progress_label %}{{ reminder.progress_label }}{% endif %}
           </div>
+          {% if reminder.is_dated %}</div>{% endif %}
           {% if reminder.holding_warning %}<div class="text-danger">{{ reminder.holding_warning }}</div>{% endif %}
           {% if reminder.kind == 'flight_review' %}
             <div>{{ reminder.last_qualifying_date|date:"M j, Y" }} — {{ reminder.get_completion_type_display }}</div>
@@ -39,7 +43,8 @@
           {% endif %}
           {% if card.milestone_state and reminder.dismissed_key %}<div>Dismissed</div>{% endif %}
           {% include 'home/reminder_hidden_status.html' with status=card.hidden_status %}
-          <div class="d-flex align-items-center gap-3 reminder-card-actions">
+          {% if card.milestone_state %}</div>{% endif %}
+          <div class="d-flex align-items-center gap-3 reminder-card-actions{% if card.milestone_state %} flex-shrink-0{% endif %}">
             {% if card.hidden_status %}
             <form method="post" action="{% url 'web_reminder_action' %}" class="me-auto">{% csrf_token %}
               <input type="hidden" name="key" value="{{ card.hidden_status.token }}">
@@ -58,5 +63,6 @@
                 data-confirm-message="Remove this {% if reminder.is_dated %}reminder{% else %}milestone{% endif %} from your account? Its alert will be removed from all devices after sync.">Remove</button>
             </form>
           </div>
+          {% if card.milestone_state %}</div>{% endif %}
           {% endwith %}{% endif %}
         </li>
