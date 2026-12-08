@@ -28,3 +28,40 @@ class FlightIndexTests(TestCase):
         self.assertContains(self.client.get(reverse('flight_list'),{'flight_index':str(self.flight.logbook_number)}),'No flights found.')
         for value in ['not-a-number','9'*100]:
             self.assertContains(self.client.get(reverse('flight_list'),{'flight_index':value}),'No flights found.')
+
+    def test_same_date_sorts_by_descending_account_index_across_web_and_api_pages(self):
+        from datetime import timedelta
+        from unittest.mock import patch
+        from flights.models import Flight
+        from flights.views import FlightList
+        from rest_framework.pagination import PageNumberPagination
+        from rest_framework.test import APIClient
+
+        self.user.profile.free_access = True
+        self.user.profile.save(update_fields=['free_access'])
+        # Explicit PKs deliberately disagree with the assigned account indexes.
+        first, second, older = Flight.objects.bulk_create([
+            Flight(pk=pk, user=self.user, aircraft_type=self.aircraft, registration=self.tail,
+                   date=day, route='IAH-HOU', duration='1.0', operating_rule='91', pilot_in_command=True)
+            for pk, day in [(9000001, self.day), (8000001, self.day), (7000001, self.day - timedelta(days=1))]
+        ])
+        self.assertGreater(first.pk, second.pk)
+        self.assertLess(first.logbook_number, second.logbook_number)
+        expected = [second.logbook_number, first.logbook_number, self.flight.logbook_number, older.logbook_number]
+        self.client.force_login(self.user)
+        web_numbers = []
+        with patch.object(FlightList, 'paginate_by', 2):
+            for page in (1, 2):
+                response = self.client.get(reverse('flight_list'), {'page': page})
+                self.assertEqual(response.status_code, 200)
+                web_numbers.extend(row.logbook_number for row in response.context['page_flights'])
+        self.assertEqual(web_numbers, expected)
+        client = APIClient()
+        client.force_authenticate(self.user)
+        api_numbers = []
+        with patch.object(PageNumberPagination, 'page_size', 2):
+            for page in (1, 2):
+                response = client.get('/api/flights/', {'page': page})
+                self.assertEqual(response.status_code, 200)
+                api_numbers.extend(row['logbook_number'] for row in response.data['results'])
+        self.assertEqual(api_numbers, expected)

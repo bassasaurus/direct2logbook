@@ -320,13 +320,13 @@ class FlightList(LoginRequiredMixin, ProfileNotActiveMixin, ListView):
         return (with_cumulative_category_hours(queryset)
                 .select_related('aircraft_type', 'registration')
                 .prefetch_related('approach_set', 'holding_set')
-                .order_by('-date', 'pk'))
+                .order_by('-date', '-logbook_number', '-pk'))
 
     def get_context_data(self, **kwargs):
         context = super(FlightList, self).get_context_data(**kwargs)
 
         errors = (Flight.objects.filter(user=self.request.user).filter(flight_error_filter())
-                  .select_related('aircraft_type', 'registration').order_by('-date', 'pk'))
+                  .select_related('aircraft_type', 'registration').order_by('-date', '-logbook_number', '-pk'))
         context['flight_error_count'] = errors.count()
         context['flight_error_summary'] = errors[:10]
         context['errors_only'] = self.request.GET.get('errors') == '1'

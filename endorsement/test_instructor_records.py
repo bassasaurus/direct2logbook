@@ -238,7 +238,7 @@ class InstructorRecordsTests(TestCase):
         self.client.force_login(self.user)
         page = self.client.get(reverse('endorsement_new'), {'kind':'A14'})
         self.assertNotContains(page, 'I Am the Issuing Instructor')
-        self.assertContains(self.client.get(reverse('endorsement_catalog')), 'Issue an Endorsement')
+        self.assertContains(self.client.get(reverse('endorsement_catalog')), 'I Am the Instructor')
         self.assertFalse(page.context['form']['issuing_instructor'].value())
         prefills = page.context['person_prefills']
         self.assertEqual(prefills['instructor']['instructor_name'], 'Instructor Example')
@@ -251,7 +251,7 @@ class InstructorRecordsTests(TestCase):
         page = self.client.get(reverse('endorsement_new'), {'kind':'A14'})
         self.assertNotContains(page, 'I Am the Issuing Instructor')
         self.assertNotContains(page, 'id="endorsement-person-prefills"')
-        self.assertNotContains(self.client.get(reverse('endorsement_catalog')), 'Issue an Endorsement')
+        self.assertNotContains(self.client.get(reverse('endorsement_catalog')), 'I Am the Instructor')
         self.assertFalse(page.context['form']['issuing_instructor'].value())
         self.assertEqual(page.context['form']['pilot_name'].value(), 'Instructor Example')
         legacy = self.client.get(reverse('endorsement_new'), {'kind':'A14', 'issuing_instructor':'1'})
