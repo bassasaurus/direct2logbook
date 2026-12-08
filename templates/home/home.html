@@ -22,11 +22,12 @@
         <a href="{% url 'manage_reminders' %}?group={{ group.key }}" class="btn-sm ms-auto">Manage</a>
 
       </div>
+      <hr class="mt-1 mb-2">
       {% if group.key == 'regulatory' %}
       <details class="medical-reveal mb-2" {% if medical_card_visible %}open{% endif %}>
-        <summary class="medical-show-link"><span class="medical-show">Show Medical Certificate</span><span class="medical-hide">Hide Medical Certificate</span></summary>
+        <summary class="medical-show-link d-flex align-items-baseline justify-content-between gap-2"><span><span class="medical-show">Show Medical Certificate</span><span class="medical-hide">Hide Medical Certificate</span></span><a href="{% url 'medical_update' %}">Update</a></summary>
         <div class="medical-full-card mt-1">
-          {% include 'home/medical_card.html' with medical_profile=user.profile medical_status=medical_card_notice medical_due_date=expiry_date medical_actions=True %}
+          {% include 'home/medical_card.html' with medical_profile=user.profile medical_status=medical_card_notice medical_due_date=expiry_date medical_actions=True medical_compact=True %}
         </div>
       </details>
       {% endif %}
@@ -42,7 +43,7 @@
             <summary aria-label="Expand or collapse {{ group.title|lower }}"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" aria-hidden="true" focusable="false" viewBox="0 0 512 512"><polyline points="112 184 256 328 400 184" style="fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:48px"/></svg></summary>
             <ul class="list-unstyled mb-0 mt-1 reminder-banners">
               {% for reminder in group.extra_rows %}
-                {% include 'home/dashboard_reminder_item.html' %}
+                {% include 'home/dashboard_reminder_item.html' with milestone_extra=True %}
               {% endfor %}
             </ul>
           </details>

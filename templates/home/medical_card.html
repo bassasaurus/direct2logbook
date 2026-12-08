@@ -1,11 +1,11 @@
 {% load date_display %}
 <section id="medical-certificate-card" data-medical-reminder class="card medical-card mb-2" aria-label="Medical Certificate">
   <div class="card-body">
-    <div class="d-flex align-items-center justify-content-between mb-1"><strong>Medical Certificate</strong><a href="{% url 'medical_update' %}">Update</a></div>
+    {% if not medical_compact %}<div class="d-flex align-items-center justify-content-between mb-1"><strong>Medical Certificate</strong><a href="{% url 'medical_update' %}">Update</a></div>{% endif %}
     <div class="d-flex justify-content-between gap-2"><span>Class</span><span>{% if medical_profile.first_class %}First Class{% elif medical_profile.second_class %}Second Class{% elif medical_profile.third_class %}Third Class{% else %}Not recorded{% endif %}</span></div>
     <div>{% if medical_profile.over_40 %}40 or older{% else %}Under 40{% endif %}</div>
     <div class="d-flex justify-content-between gap-2"><span>Issued</span><span>{{ medical_profile.medical_issue_date|date:"M j, Y"|default:"Not recorded" }}</span></div>
-    <div class="reminder-banner reminder-banner-{{ medical_status.severity }} medical-due-row mt-1 d-flex justify-content-between gap-2"><span>{% if medical_status.days_remaining < 0 %}Was due by{% else %}Due by{% endif %}</span><span>{{ medical_due_date|date:"M j, Y"|default:"Not recorded" }}</span></div>
+    <div class="reminder-banner reminder-banner-{{ medical_status.severity }} medical-due-row reminder-due-line mt-1 d-flex justify-content-between gap-2"><span>{% if medical_status.days_remaining < 0 %}Was due by{% else %}Due by{% endif %}</span><span>{{ medical_due_date|date:"M j, Y"|default:"Not recorded" }}</span></div>
     {% if medical_hidden_status %}<div class="text-muted mt-1">{% if medical_hidden_status.caution_due %}Hidden until red{% else %}Hidden until {{ medical_hidden_status.until|display_date }}{% endif %}</div>{% endif %}
     {% if medical_status.missing %}<div>Medical expiration date not recorded.</div>{% endif %}
     {% if medical_actions and medical_status.severity != 'success' %}

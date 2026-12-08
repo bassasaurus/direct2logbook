@@ -1,5 +1,14 @@
         <li class="card reminder-banner reminder-banner-{{ reminder.severity }}{% if reminder.banner == False %} reminder-banner-plain{% endif %}{% if reminder.milestone_state == "completed" %} milestone-completed{% endif %}"{% if reminder.medical %} data-medical-reminder{% endif %}>
-            {% if reminder.medical %}
+            {% if group.key == 'regulatory' or group.key == 'milestones' and not forloop.first or milestone_extra %}<hr class="mt-0 mb-2">{% endif %}
+            {% if reminder.milestone_state %}
+              <div class="d-flex align-items-baseline gap-2">
+                <span class="flex-grow-1">{{ reminder.progress_label }}</span>
+                <form method="post" action="{% url 'dismiss_dashboard_reminder' reminder.id %}" class="flex-shrink-0">
+                  {% csrf_token %}<input type="hidden" name="key" value="{{ reminder.key }}">
+                  <button type="submit" class="milestone-hide">Hide</button>
+                </form>
+              </div>
+            {% elif reminder.medical %}
               <div class="d-flex align-items-baseline justify-content-between gap-2">
                 <strong>{{ reminder.title }}</strong>
                 <a href="{% url 'medical_update' %}">Update</a>
@@ -11,17 +20,15 @@
               <div class="d-flex justify-content-between gap-3"><span>{% if reminder.days_remaining < 0 %}Was due by{% else %}Due by{% endif %}</span><span class="text-end ms-auto">{{ reminder.due_date|date:"M j, Y" }}</span></div>
               {% else %}<div>{{ reminder.message|linebreaksbr }}</div>{% endif %}
             {% elif reminder.kind == 'expiration' or reminder.kind == 'flight_review' or reminder.kind == 'instructor_renewal' or reminder.kind == 'ipc' %}
-              <strong>{{ reminder.title }}</strong><br>{% if reminder.message %}{{ reminder.message|linebreaksbr }}{% elif reminder.due_date %}{% if reminder.kind == 'ipc' %}Review IFR by {% else %}Due {% endif %}{{ reminder.due_date|date:"M j, Y" }}{% endif %}
+              <div class="reminder-due-line d-flex align-items-baseline justify-content-between gap-3">
+                <strong>{{ reminder.title }}</strong>
+                <span class="text-end ms-auto">{% if reminder.message %}{{ reminder.message|linebreaksbr }}{% elif reminder.due_date %}{% if reminder.kind == 'ipc' %}Review IFR by {% else %}Due {% endif %}{{ reminder.due_date|date:"M j, Y" }}{% endif %}</span>
+              </div>
             {% else %}
               {{ reminder.progress_label }}
             {% endif %}
             {% if reminder.holding_warning %}<div class="text-danger">{{ reminder.holding_warning }}</div>{% endif %}
-            {% if reminder.milestone_state %}
-            <form method="post" action="{% url 'dismiss_dashboard_reminder' reminder.id %}" class="d-flex">
-              {% csrf_token %}<input type="hidden" name="key" value="{{ reminder.key }}">
-              <button type="submit" class="btn ms-auto reminder-dismiss btn-outline-secondary">Hide</button>
-            </form>
-            {% elif reminder.web_action_token %}
+            {% if not reminder.milestone_state and reminder.web_action_token %}
             <form method="post" action="{% url 'web_reminder_action' %}" class="d-flex align-items-center gap-1">
               {% csrf_token %}
               <input type="hidden" name="key" value="{{ reminder.web_action_token }}">
