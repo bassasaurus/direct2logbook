@@ -163,7 +163,9 @@ class AircraftCharacteristicsTests(TestCase):
         self.assertEqual(AllTotal.objects.get(user=self.user, total='ASEL').total_time, Decimal('1.3'))
         from home.views import HomeView
         view = HomeView()
-        view.request = SimpleNamespace(user=self.user)
+        from django.test import RequestFactory
+        view.request = RequestFactory().get('/home/')
+        view.request.user = self.user
         context = view.get_context_data()
         self.assertFalse(context['aircraft_attributes'].filter(attribute='Simple').exists())
 

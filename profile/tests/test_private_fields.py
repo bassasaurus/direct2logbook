@@ -150,7 +150,11 @@ class PrivateProfileMigrationTests(TransactionTestCase):
                 first_class=True, second_class=False, third_class=False, over_40=True,
                 medical_warning_dismissed_for=date(2021,2,28), web_reminder_preferences={'medical':{'due':'2021-02-28'}})
             executor = MigrationExecutor(connection);executor.migrate(after)
-            current = Profile.objects.get(pk=profile.pk)
+            # Exercise current encrypted field decoding against only columns present
+            # at this historical migration, excluding later setup preferences.
+            current = Profile.objects.only('instructor_certificate_number', 'medical_issue_date',
+                'first_class', 'second_class', 'over_40', 'pilot_certificate_number',
+                'medical_warning_dismissed_for', 'web_reminder_preferences', 'user_id').get(pk=profile.pk)
             self.assertEqual(current.instructor_certificate_number,'7654321CFI')
             self.assertEqual(current.medical_issue_date,date(2020,2,29))
             self.assertIs(current.first_class,True);self.assertIs(current.second_class,False)
