@@ -1,6 +1,6 @@
 <section class="card mb-3"><div class="card-body">
   <h5>Review possible duplicates</h5>
-  <p class="mb-1">These incoming entries match the date, aircraft, tailnumber, route, duration and flight/device status of existing entries. They may still be separate flights.</p>
+  <p class="mb-1">Existing entries or Previous Aircraft Totals may already cover these incoming flights. Review each match before adding its time again.</p>
   <p class="small text-muted">Choose for each row. Excluding a row leaves your existing record untouched. Import anyway adds another entry. Nothing is merged or deleted.</p>
   <p class="small">{{ overlap_remaining }} row{{ overlap_remaining|pluralize }} to review.</p>
   <form method="post" action="{% url 'csv_overlaps' batch.pk %}">
@@ -12,6 +12,7 @@
       <div class="row g-3">
         <div class="col-lg-6"><h6>Your File</h6>{% include 'csv_app/overlap_entry.html' with entry=issue.incoming %}</div>
         <div class="col-lg-6"><h6>Already in Direct2Logbook</h6>
+          {% for balance in issue.balances %}<p><a href="{% url 'imported_update' balance.pk %}" target="_blank" rel="noopener">Previous Aircraft Totals — {{ balance.aircraft }}</a><br>Through {{ balance.balance_through|date:'M j, Y' }} · {{ balance.total_time|floatformat:1 }} flight hours. Import only if this flight is excluded from that balance.</p>{% endfor %}
           {% for entry in issue.matches %}<div class="{% if not forloop.first %}border-top pt-2 mt-2{% endif %}">
             <a class="small d-inline-block mb-2" href="{% url 'flight_detail' entry.pk %}" target="_blank" rel="noopener">View entry #{{ entry.pk }}</a>
             {% include 'csv_app/overlap_entry.html' with entry=entry %}

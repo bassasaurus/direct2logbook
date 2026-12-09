@@ -1,0 +1,9 @@
+A new user signed up for Direct2Logbook.
+
+Name: {{ name }}
+Email: {{ email }}
+Signed Up: {{ joined|date:"M j, Y H:i T" }}
+Email Verified: {{ verified|yesno:"Yes,No" }}
+
+View Account in Admin:
+{{ admin_url }}

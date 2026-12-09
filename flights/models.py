@@ -3,7 +3,8 @@ from django.db import models, transaction, router
 from django.contrib.postgres.indexes import GinIndex
 from django.db.models.fields.json import KeyTransform
 from flights.airport_identifiers import ROUTABLE_CODE_KINDS, validate_identifiers
-from django.db.models.functions import Lower
+from django.db.models.functions import Lower, Coalesce
+from decimal import Decimal
 from django.urls import reverse
 
 from django.contrib.auth.models import User
@@ -679,13 +680,14 @@ class Holding(models.Model):
 class Imported(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     aircraft_type = models.ForeignKey(Aircraft, on_delete=models.CASCADE)
+    balance_through = models.DateField(null=True, blank=True, verbose_name='Totals Through')
     is_121 = models.BooleanField(null=True, blank=True)
     is_135 = models.BooleanField(null=True, blank=True)
     is_91 = models.BooleanField(null=True, blank=True)
     is_125 = models.BooleanField(default=False, blank=True)
     is_137 = models.BooleanField(default=False, blank=True)
     total_time = models.DecimalField(
-        decimal_places=1, max_digits=6, db_index=True, null=True, blank=True, default=0, verbose_name="Time")
+        decimal_places=1, max_digits=6, db_index=True, null=True, blank=False, default=0, verbose_name="Total Time")
     pilot_in_command = models.DecimalField(
         decimal_places=1, max_digits=6, null=True, blank=True, default=0, verbose_name="PIC")
     second_in_command = models.DecimalField(
@@ -729,7 +731,8 @@ class Imported(models.Model):
         decimal_places=1, max_digits=6, null=True, blank=True, verbose_name='YTD')
 
     class Meta:
-        verbose_name_plural = "Imported"
+        verbose_name = 'Previous Aircraft Totals'
+        verbose_name_plural = 'Previous Aircraft Totals'
         constraints = [models.CheckConstraint(condition=(
                 (models.Q(total_time__gte=0) | models.Q(total_time__isnull=True))
                 & (models.Q(pilot_in_command__gte=0) | models.Q(pilot_in_command__isnull=True))
@@ -742,11 +745,22 @@ class Imported(models.Model):
                 & (models.Q(night__gte=0) | models.Q(night__isnull=True))
                 & (models.Q(simulated_instrument__gte=0) | models.Q(simulated_instrument__isnull=True))
                 & (models.Q(simulator__gte=0) | models.Q(simulator__isnull=True))
-        ), name='imported_hours_nonnegative')]
+        ), name='imported_hours_nonnegative'),
+            models.CheckConstraint(condition=models.Q(balance_through__isnull=True) | models.Q(total_time__isnull=False),
+                name='starting_balance_total_required'),
+            models.CheckConstraint(condition=models.Q(balance_through__isnull=True) | models.Q(total_time__gte=
+                Coalesce('pilot_in_command', models.Value(Decimal('0.0'))) + Coalesce('second_in_command', models.Value(Decimal('0.0')))),
+                name='starting_balance_crew_within_total'),
+        ]
 
     def __str__(self):
         title = str(self.aircraft_type)
         return title
+
+    def clean(self):
+        super().clean()
+        from .starting_balances import validate_balance
+        validate_balance(self)
 
     def save(self, *args, **kwargs):
 

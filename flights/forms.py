@@ -397,37 +397,71 @@ class TailNumberForm(UserOwnedRelationsFormMixin, forms.ModelForm):
         }
 
 
-class ImportedForm(UserOwnedRelationsFormMixin, forms.ModelForm):
-    operating_rules = forms.ChoiceField(required=True, widget=forms.RadioSelect(attrs={'class': 'form-check-input'}), choices=OPERATING_RULE_CHOICES)
-    last_flown = forms.DateField(required=False, input_formats=DATE_INPUT_FORMATS, widget=NamedDateInput(format='%b %d, %Y'))
+class PreviousAircraftTotalsForm(UserOwnedRelationsFormMixin, forms.ModelForm):
+    operating_rules = forms.ChoiceField(label='Operating Rule', required=True,
+        widget=forms.RadioSelect(attrs={'class': 'form-check-input float-none ms-0 mt-0'}), choices=OPERATING_RULE_CHOICES)
+    balance_through = forms.DateField(label='Totals Through', input_formats=DATE_INPUT_FORMATS,
+        widget=NamedDateInput(attrs={'data-date-not-future': 'true'}))
+    last_flown = forms.DateField(label='Last Flown', required=False, input_formats=DATE_INPUT_FORMATS,
+        widget=NamedDateInput(attrs={'data-date-not-future': 'true'}))
+    exclude_recorded = forms.BooleanField(required=True,
+        label='These totals exclude flights already in my logbook.',
+        error_messages={'required': 'Confirm that already-recorded flights are excluded from these totals.'})
     owned_relation_fields = ('aircraft_type',)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         initialize_radio_groups(self, {'operating_rules': OPERATING_RULES})
+        self.fields['total_time'].required = True
+        self.fields['balance_through'].required = self.instance._state.adding or bool(self.instance.balance_through)
+        self.overlap_count = 0
+        labels = {'total_time':'Total Time', 'pilot_in_command':'PIC', 'second_in_command':'SIC',
+            'cross_country':'Cross-country', 'instructor':'CFI', 'dual':'Dual', 'instrument':'Actual Instrument',
+            'simulated_instrument':'Simulated Instrument', 'simulator':'Simulator Time',
+            'landings_day':'Day Landings', 'landings_night':'Night Landings'}
         for name, field in self.fields.items():
+            field.label = labels.get(name, field.label)
+            if name in OPERATING_RULES:
+                field.widget = forms.HiddenInput()
+            elif isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs['class'] = 'form-check-input float-none ms-0 mt-1'
+            elif name != 'operating_rules':
+                field.widget.attrs['class'] = 'form-select' if isinstance(field.widget, forms.Select) else 'form-control'
             if isinstance(field, forms.DecimalField):
-                field.widget.attrs['placeholder'] = '##.#'
-            elif name in ('landings_day', 'landings_night'):
-                field.widget.attrs['placeholder'] = '#'
+                field.widget.attrs.update(placeholder='0.0', min='0', step='0.1')
+        self.fields['aircraft_type'].widget.attrs['data-width'] = '100%'
+        self.hour_fields = [self[name] for name in ('total_time', 'pilot_in_command', 'second_in_command',
+            'cross_country', 'instructor', 'dual', 'solo', 'instrument', 'night', 'simulated_instrument', 'simulator')]
+        self.landing_fields = [self[name] for name in ('landings_day', 'landings_night')]
 
     def clean(self):
         cleaned = super().clean()
         clean_radio_group(self, cleaned, 'operating_rules', OPERATING_RULES)
         if sum(bool(cleaned.get(field)) for field in OPERATING_RULES) != 1 and 'operating_rules' not in self.errors:
-            self.add_error('operating_rules', 'Select one operating rule.')
+            self.add_error('operating_rules', 'Select one Operating Rule.')
+        aircraft, cutoff = cleaned.get('aircraft_type'), cleaned.get('balance_through')
+        if self.user and aircraft:
+            if cutoff:
+                self.overlap_count = Flight.objects.filter(user=self.user, aircraft_type=aircraft, date__lte=cutoff).count()
+            rule = cleaned.get('operating_rules')
+            same_pair = not self.instance._state.adding and aircraft.pk == self.instance.aircraft_type_id and rule and getattr(self.instance, rule)
+            if rule and not same_pair and Imported.objects.filter(user=self.user, aircraft_type=aircraft,
+                    **{rule:True}).exclude(pk=self.instance.pk).exists():
+                self.add_error('aircraft_type', 'Previous Aircraft Totals already exist for this aircraft and Operating Rule. Update them instead of adding another.')
+        self.instance.landings_total = (cleaned.get('landings_day') or 0) + (cleaned.get('landings_night') or 0)
         return cleaned
 
     class Meta:
         model = Imported
-        exclude = ['user']
-        fields = '__all__'
-        widgets = {
-            'aircraft_type': autocomplete.ModelSelect2(url='aircraft-autocomplete', attrs={'data-placeholder': 'e.g. C172'}),
-            'is_121': forms.CheckboxInput(),
-            'is_135': forms.CheckboxInput(),
-            'is_91': forms.CheckboxInput(),
-        }
+        fields = ('aircraft_type', 'balance_through', 'last_flown', 'total_time', 'pilot_in_command',
+            'second_in_command', 'cross_country', 'instructor', 'dual', 'solo', 'instrument', 'night',
+            'simulated_instrument', 'simulator', 'landings_day', 'landings_night', *OPERATING_RULES)
+        widgets = {'aircraft_type': autocomplete.ModelSelect2(url='aircraft-autocomplete',
+            attrs={'data-placeholder': 'Choose Aircraft Type'})}
+
+
+# Existing integrations may still import the legacy form name.
+ImportedForm = PreviousAircraftTotalsForm
 
 
 class AirportConfirmationForm(forms.Form):

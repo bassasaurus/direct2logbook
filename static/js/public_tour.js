@@ -10,7 +10,7 @@
   const viewButtons = [...gallery.querySelectorAll('[data-tour-view]')];
   const themeButtons = [...gallery.querySelectorAll('[data-tour-theme]')];
   const mobileThemeButtons = [...document.querySelectorAll('[data-tour-mobile-theme]')];
-  const titles = {logbook: 'Logbook', totals: 'All Totals', 'aircraft-totals': 'Aircraft Totals', statistics: 'Stats', iacra: 'IACRA', routes: 'Routes', 'aircraft-detail': 'Aircraft Detail', 'tailnumber-detail': 'Tailnumber Detail', 'flight-detail': 'Flight Detail'};
+  const titles = {logbook: 'Logbook', totals: 'All Totals', 'aircraft-totals': 'Aircraft Totals', statistics: 'Stats', iacra: 'IACRA', routes: 'Routes', 'aircraft-detail': 'Aircraft Detail', 'tailnumber-detail': 'Tailnumber Detail', 'flight-detail': 'Flight Detail', endorsements: 'Private Pilot - Practical Test'};
   const requestedView = new URLSearchParams(window.location.search).get('view') || gallery.dataset.tourDefaultView;
   let view = Object.prototype.hasOwnProperty.call(titles, requestedView) ? requestedView : 'logbook';
   let theme = document.documentElement.dataset.bsTheme === 'light' ? 'day' : 'night';
@@ -25,13 +25,16 @@
   }
   function render() {
     const appearance = theme === 'day' ? 'Light' : 'Dark';
-    const animated = view === 'tailnumber-detail' && animationEnabled;
+    const supportsAnimation = view === 'tailnumber-detail' || view === 'endorsements';
+    const animated = supportsAnimation && animationEnabled;
     const src = `${image.dataset.tourBase}${view}-${theme}.${animated ? 'gif' : 'webp'}`;
-    motionButton.hidden = view !== 'tailnumber-detail';
+    motionButton.hidden = !supportsAnimation;
     motionButton.textContent = animationEnabled ? 'Pause Animation' : 'Play Animation';
     motionButton.setAttribute('aria-pressed', String(animated));
     image.src = src;
-    image.alt = `Direct2Logbook web ${titles[view]} in ${appearance} mode; registration numbers blurred.`;
+    image.alt = view === 'endorsements'
+      ? `Private Pilot Practical Test endorsement form being filled in ${appearance} mode with fictional test details.`
+      : `Direct2Logbook web ${titles[view]} in ${appearance} mode; registration numbers blurred.`;
     fullSize.href = src;
     fullSize.setAttribute('aria-label', `Open ${titles[view]} Screenshot at Full Size`);
     caption.textContent = `${titles[view]} · ${appearance}`;
@@ -54,6 +57,31 @@
   viewButtons.forEach(button => button.addEventListener('click', () => {view = button.dataset.tourView; render();}));
   themeButtons.forEach(button => button.addEventListener('click', () => {theme = button.dataset.tourTheme; render();}));
   mobileThemeButtons.forEach(button => button.addEventListener('click', () => {mobileTheme = button.dataset.tourMobileTheme; renderMobile();}));
+  const viewer = document.getElementById('tour-image-viewer');
+  if (viewer && window.bootstrap) {
+    const expanded = viewer.querySelector('[data-tour-expanded-image]');
+    const heading = viewer.querySelector('#tour-image-title');
+    let sourceLink = null;
+    document.querySelectorAll('[data-tour-full-size], [data-tour-native-link]').forEach(link => {
+      link.addEventListener('click', event => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        sourceLink = link;
+        expanded.src = link.href;
+        expanded.alt = link.querySelector('img').alt;
+        heading.textContent = link.hasAttribute('data-tour-full-size') ? caption.textContent :
+          `${link.dataset.tourNativeLink === 'ios' ? 'iOS' : 'Android'} · ${mobileTheme === 'day' ? 'Light' : 'Dark'}`;
+        bootstrap.Modal.getOrCreateInstance(viewer).show(link);
+      });
+    });
+    viewer.querySelector('[data-bs-dismiss="modal"]').addEventListener('click', () => {
+      bootstrap.Modal.getOrCreateInstance(viewer).hide();
+    });
+    viewer.addEventListener('hidden.bs.modal', () => {
+      expanded.removeAttribute('src');
+      sourceLink?.focus({preventScroll: true});
+    });
+  }
   render();
   renderMobile();
 })();

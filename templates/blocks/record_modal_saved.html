@@ -1,0 +1,6 @@
+{% load static %}
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Saved</title></head><body>
+<p>Saved. You can return to your form.</p>
+{{ created_record|json_script:'created-record' }}
+<script src="{% static 'js/record_modal_saved.js' %}" defer></script>
+</body></html>

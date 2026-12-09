@@ -1,0 +1,8 @@
+{% load static %}
+<div class="modal fade" id="related-record-modal" tabindex="-1" aria-labelledby="related-record-modal-title" data-aircraft-url="{% url 'aircraft_create' %}" data-tailnumber-url="{% url 'tailnumber_create' %}">
+  <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="related-record-modal-title">New Aircraft</h5><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body p-0"><iframe title="New Aircraft" class="related-record-frame"></iframe></div>
+  </div></div>
+</div>
+<script src="{% static 'js/related_record_modal.js' %}?v=2" defer></script>

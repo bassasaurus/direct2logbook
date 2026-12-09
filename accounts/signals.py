@@ -11,10 +11,23 @@ from django.dispatch import receiver
 from django.urls import reverse
 from kombu.exceptions import OperationalError
 
-from .tasks import send_google_welcome, send_google_connected
+from .tasks import send_google_welcome, send_google_connected, send_signup_admin_notification
 from .social_providers import SOCIAL_PROVIDER_NAMES
 
 logger = logging.getLogger(__name__)
+
+
+def publish_signup_admin_notification(user_id, admin_url):
+    try:
+        send_signup_admin_notification.apply_async(args=(user_id, admin_url), retry=False)
+    except Exception:
+        logger.exception('Could not queue admin signup notification for user_id=%s', user_id)
+
+
+@receiver(user_signed_up, dispatch_uid='accounts.admin_signup_notification')
+def notify_admin_of_signup(sender, request, user, **kwargs):
+    admin_url = request.build_absolute_uri(reverse('admin:auth_user_change', args=[user.pk]))
+    transaction.on_commit(partial(publish_signup_admin_notification, user.pk, admin_url), using=user._state.db)
 
 
 def publish_google_welcome(user_id, home_url, provider='google'):

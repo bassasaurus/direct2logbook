@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block content %}
+{% include 'home/setup_checklist.html' %}
 <div class="row home-overview">
   <div class="col-lg-4 home-overview-column" data-overview-card="recent">
     <section class="card" aria-label="Recent"><div class="card-body px-3 py-2">
@@ -165,9 +166,7 @@
 
 {% include 'tablefixer.html' %}
 
-{% if new_user_flight or new_user_aircraft or new_user_tailnumber is True %}
-  {% include 'new_user_modal.html' %}
-{% endif %}
+
 
 <script src="{% static 'js/home_statistics.js' %}?v=20261205-updating" defer></script>
 {% endblock %}

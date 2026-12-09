@@ -8,6 +8,24 @@ from accounts.social_providers import SOCIAL_PROVIDER_NAMES
 
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
+from smtplib import SMTPException
+
+
+@shared_task(ignore_result=True, autoretry_for=(SMTPException, OSError, RuntimeError),
+             retry_backoff=True, retry_jitter=True, max_retries=3)
+def send_signup_admin_notification(user_id, admin_url):
+    recipient = getattr(settings, 'SIGNUP_NOTIFICATION_EMAIL', 'admin@direct2logbook.com')
+    user = get_user_model().objects.filter(pk=user_id).first()
+    if not recipient or user is None:
+        return
+    verified = EmailAddress.objects.filter(user=user, email=user.email, verified=True).exists()
+    body = render_to_string('account/email/signup_admin.txt', {
+        'name':user.get_full_name() or 'Not Provided', 'email':user.email,
+        'joined':user.date_joined, 'verified':verified, 'admin_url':admin_url,
+    })
+    if send_mail('Direct2Logbook — New User Signup', body, settings.DEFAULT_FROM_EMAIL,
+                 [recipient], fail_silently=False) != 1:
+        raise RuntimeError('Mail backend did not submit signup notification')
 
 
 @shared_task(ignore_result=True, max_retries=0)

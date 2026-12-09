@@ -4,7 +4,7 @@ from urllib.parse import urlencode
 from django.views.decorators.csrf import csrf_exempt
 from flights.models import Flight, Aircraft, TailNumber, Approach, Holding, Imported
 
-from flights.forms import FlightForm, AircraftForm, TailNumberForm, ImportedForm, ApproachFormSet, HoldingFormSet
+from flights.forms import FlightForm, AircraftForm, TailNumberForm, PreviousAircraftTotalsForm, ApproachFormSet, HoldingFormSet
 from django.db.models.functions import Length
 from django.db.models import CharField
 
@@ -680,7 +680,15 @@ class FlightDelete(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, De
         return context
 
 
-class AircraftCreate(LoginRequiredMixin, ProfileNotActiveMixin, UserOwnedFormViewMixin, CreateView):
+class RelatedRecordModalMixin:
+    def dispatch(self, request, *args, **kwargs):
+        response = super().dispatch(request, *args, **kwargs)
+        if request.GET.get('record_modal') == '1':
+            response['X-Frame-Options'] = 'SAMEORIGIN'
+        return response
+
+
+class AircraftCreate(RelatedRecordModalMixin, LoginRequiredMixin, ProfileNotActiveMixin, UserOwnedFormViewMixin, CreateView):
     model = Aircraft
     form_class = AircraftForm
     template_name = "aircraft/aircraft_create_form.html"
@@ -689,8 +697,11 @@ class AircraftCreate(LoginRequiredMixin, ProfileNotActiveMixin, UserOwnedFormVie
     def form_valid(self, form):
         object = form.save(commit=False)
         object.user = self.request.user
-        object.save()
-        return super(AircraftCreate, self).form_valid(form)
+        response = super(AircraftCreate, self).form_valid(form)
+        if self.request.GET.get('record_modal') == '1':
+            return render(self.request, 'blocks/record_modal_saved.html', {'created_record':
+                {'kind':'aircraft', 'id':self.object.pk, 'label':str(self.object)}})
+        return response
 
     def get_context_data(self, **kwargs):
 
@@ -701,6 +712,7 @@ class AircraftCreate(LoginRequiredMixin, ProfileNotActiveMixin, UserOwnedFormVie
         context['page_title'] = "New Aircraft"
         context['parent_link'] = reverse('aircraft_list')
         context['parent_name'] = 'Aircraft'
+        context['record_modal'] = self.request.GET.get('record_modal') == '1'
         return context
 
 
@@ -839,10 +851,17 @@ class TailNumberList(LoginRequiredMixin, ProfileNotActiveMixin, ListView):
         return context
 
 
-class TailNumberCreate(LoginRequiredMixin, ProfileNotActiveMixin, UserOwnedFormViewMixin, CreateView):
+class TailNumberCreate(RelatedRecordModalMixin, LoginRequiredMixin, ProfileNotActiveMixin, UserOwnedFormViewMixin, CreateView):
     model = TailNumber
     form_class = TailNumberForm
     template_name = "tailnumbers/tailnumber_create_form.html"
+
+    def get_initial(self):
+        initial = super().get_initial()
+        aircraft = Aircraft.objects.filter(user=self.request.user, pk=self.request.GET.get('aircraft')).first() if self.request.GET.get('aircraft', '').isdigit() else None
+        if aircraft:
+            initial['aircraft'] = aircraft
+        return initial
 
     def get_context_data(self, **kwargs):
         context = super(TailNumberCreate, self).get_context_data(**kwargs)
@@ -852,12 +871,17 @@ class TailNumberCreate(LoginRequiredMixin, ProfileNotActiveMixin, UserOwnedFormV
         context['home_link'] = reverse('home')
         context['parent_link'] = reverse('aircraft_list')
         context['parent_name'] = 'Aircraft'
+        context['record_modal'] = self.request.GET.get('record_modal') == '1'
         return context
 
     def form_valid(self, form):
         form.instance.user = self.request.user
-
-        return super(TailNumberCreate, self).form_valid(form)
+        response = super(TailNumberCreate, self).form_valid(form)
+        if self.request.GET.get('record_modal') == '1':
+            return render(self.request, 'blocks/record_modal_saved.html', {'created_record':
+                {'kind':'tailnumber', 'id':self.object.pk, 'label':str(self.object),
+                 'aircraft':self.object.aircraft_id, 'aircraft_label':str(self.object.aircraft)}})
+        return response
 
 
 class TailNumberUpdate(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, UserOwnedFormViewMixin, UpdateView):
@@ -944,52 +968,60 @@ class ImportedListView(LoginRequiredMixin, ProfileNotActiveMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['title'] = "D-> | Imported Aircraft"
-        context['page_title'] = "Imported Aircraft"
+        context['title'] = "D-> | Previous Aircraft Totals"
+        context['page_title'] = "Previous Aircraft Totals"
         context['home_link'] = reverse('home')
         context['parent_link'] = reverse('aircraft_list')
         context['parent_name'] = 'Aircraft'
         return context
 
 
-class ImportedCreateView(LoginRequiredMixin, ProfileNotActiveMixin, UserOwnedFormViewMixin, CreateView):
+class PreviousAircraftTotalsWriteMixin:
+    def post(self, request, *args, **kwargs):
+        from django.contrib.auth import get_user_model
+        with transaction.atomic():
+            # Serialize balance edits so two submissions cannot both pass the duplicate check.
+            get_user_model().objects.select_for_update().get(pk=request.user.pk)
+            return super().post(request, *args, **kwargs)
+
+
+class ImportedCreateView(LoginRequiredMixin, ProfileNotActiveMixin, PreviousAircraftTotalsWriteMixin, UserOwnedFormViewMixin, CreateView):
     model = Imported
-    form_class = ImportedForm
+    form_class = PreviousAircraftTotalsForm
     template_name = 'imported/imported_create.html'
-    success_url = reverse_lazy('aircraft_list')
+    success_url = reverse_lazy('imported_list')
 
     def form_valid(self, form):
         object = form.save(commit=False)
         object.user = self.request.user
-        object.save()
         return super(ImportedCreateView, self).form_valid(form)
 
     def get_context_data(self, **kwargs):
         context = super(ImportedCreateView,
                         self).get_context_data(**kwargs)
 
-        context['title'] = "D-> | Imported Aircraft Create"
-        context['page_title'] = "Imported Aircraft Create"
+        context['title'] = "D-> | Add Previous Aircraft Totals"
+        context['page_title'] = "Add Previous Aircraft Totals"
         context['home_link'] = reverse('home')
         context['parent_link'] = reverse('imported_list')
-        context['parent_name'] = 'Imported Aircraft'
+        context['parent_name'] = 'Previous Aircraft Totals'
         return context
 
 
-class ImportedUpdateView(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, UserOwnedFormViewMixin, UpdateView):
+class ImportedUpdateView(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, PreviousAircraftTotalsWriteMixin, UserOwnedFormViewMixin, UpdateView):
     model = Imported
-    form_class = ImportedForm
+    form_class = PreviousAircraftTotalsForm
     template_name = 'imported/imported_update.html'
-    success_url = reverse_lazy('aircraft_list')
+    success_url = reverse_lazy('imported_list')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        context['title'] = "D-> | Imported Aircraft Update"
-        context['page_title'] = "Imported Aircraft Update"
+        context['title'] = "D-> | Previous Aircraft Totals"
+        context['page_title'] = "Previous Aircraft Totals"
         context['home_link'] = reverse('home')
         context['parent_link'] = reverse('imported_list')
-        context['parent_name'] = 'Imported Aircraft'
+        context['parent_name'] = 'Previous Aircraft Totals'
         return context
 
 
@@ -1000,25 +1032,25 @@ class ImportedDetailView(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMix
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        context['title'] = "D-> | Imported Aircraft Update"
-        context['page_title'] = "Imported Aircraft Update"
+        context['title'] = "D-> | Previous Aircraft Totals"
+        context['page_title'] = "Previous Aircraft Totals"
         context['home_link'] = reverse('home')
         context['parent_link'] = reverse('imported_list')
-        context['parent_name'] = 'Imported Aircraft'
+        context['parent_name'] = 'Previous Aircraft Totals'
         return context
 
 
 class ImportedDeleteView(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, DeleteView):
     model = Imported
     template_name = 'imported/imported_delete.html'
-    success_url = reverse_lazy('aircraft_list')
+    success_url = reverse_lazy('imported_list')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        context['title'] = "D-> | Imported Aircraft Delete"
-        context['page_title'] = "Imported Aircraft Delete"
+        context['title'] = "D-> | Delete Previous Aircraft Totals"
+        context['page_title'] = "Delete Previous Aircraft Totals"
         context['home_link'] = reverse('home')
         context['parent_link'] = reverse('imported_list')
-        context['parent_name'] = 'Imported Aircraft'
+        context['parent_name'] = 'Previous Aircraft Totals'
         return context

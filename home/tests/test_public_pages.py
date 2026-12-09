@@ -39,6 +39,21 @@ class PublicProductPageTests(TestCase):
         self.assertNotContains(response, '15 days')
         self.assertNotContains(response, '14-day')
 
+    def test_getting_started_has_unlinked_store_placeholders(self):
+        response = self.client.get(reverse('public_getting_started'))
+        self.assertContains(response, '7. Download the Mobile App')
+        self.assertContains(response, 'App Store — Coming Soon')
+        self.assertContains(response, 'Google Play — Coming Soon')
+        self.assertNotContains(response, 'apps.apple.com')
+        self.assertNotContains(response, 'play.google.com/store')
+
+    def test_tour_images_use_same_page_viewer_with_close_button(self):
+        response = self.client.get(reverse('public_tour'))
+        self.assertContains(response, 'id="tour-image-viewer"')
+        self.assertContains(response, 'aria-label="Close Image"')
+        self.assertContains(response, 'data-tour-expanded-image')
+        self.assertNotRegex(response.content.decode(), r'<a[^>]*(?:data-tour-full-size|data-tour-native-link)[^>]*target=')
+
     def test_tour_has_real_paired_screenshots_and_beta_availability(self):
         response = self.client.get(reverse('public_tour'))
         self.assertContains(response, 'Tailnumbers Are Blurred for Privacy in These Images.')
@@ -54,11 +69,20 @@ class PublicProductPageTests(TestCase):
         self.assertContains(response, 'aria-label="Mobile Screenshot Appearance"')
         for appearance in ('day', 'night'):
             self.assertContains(response, f'data-tour-mobile-theme="{appearance}"')
-        for view in ('logbook', 'aircraft-totals', 'totals', 'statistics', 'iacra', 'routes', 'aircraft-detail', 'tailnumber-detail', 'flight-detail'):
+        for view in ('logbook', 'aircraft-totals', 'totals', 'statistics', 'iacra', 'routes', 'aircraft-detail', 'tailnumber-detail', 'flight-detail', 'endorsements'):
             self.assertContains(response, f'data-tour-view="{view}"')
         for platform in ('ios', 'android'):
             self.assertContains(response, f'data-tour-native="{platform}"')
         self.assertContains(response, 'currently in beta testing')
+
+    def test_endorsement_demo_has_paired_wide_animations(self):
+        from PIL import Image
+        image_dir = Path(settings.BASE_DIR) / 'static' / 'img' / 'tour'
+        for appearance in ('day', 'night'):
+            with Image.open(image_dir / f'endorsements-{appearance}.gif') as image:
+                self.assertEqual(image.size, (1440, 900))
+                self.assertGreater(image.n_frames, 1)
+                self.assertEqual(image.info['loop'], 0)
 
     def test_faq_uses_keyboard_accessible_details_and_preserves_limits(self):
         response = self.client.get(reverse('public_faq'))
@@ -76,7 +100,7 @@ class PublicProductPageTests(TestCase):
     def test_tour_screenshot_pairs_are_available(self):
         image_dir = Path(settings.BASE_DIR) / 'static' / 'img' / 'tour'
         for view in ('logbook', 'aircraft-totals', 'totals', 'statistics', 'iacra', 'routes', 'aircraft-detail', 'tailnumber-detail', 'flight-detail',
-                     'ios-flight-detail', 'android-flight-detail'):
+                     'ios-flight-detail', 'android-flight-detail', 'endorsements'):
             for appearance in ('day', 'night'):
                 with self.subTest(view=view, appearance=appearance):
                     self.assertTrue((image_dir / f'{view}-{appearance}.webp').is_file())
