@@ -13,6 +13,14 @@ class RelatedRecordModalTests(TestCase):
         self.client.force_login(self.user)
         self.aircraft=Aircraft.objects.create(user=self.user,aircraft_type='C172',aircraft_category='A',aircraft_class='SEL',piston=True,small=True)
 
+    def test_tailnumber_pages_do_not_reintroduce_retired_setup_popup(self):
+        tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='NTEST')
+        for url in (reverse('tailnumber_list'), reverse('tailnumber_detail', args=[tail.pk])):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotContains(response, 'new_user_modal')
+
     def test_same_origin_modal_returns_created_aircraft_once_and_preserves_regular_redirect(self):
         data={'aircraft_type':'TESTMODAL','aircraft_category':'A','aircraft_class':'SEL','engine':'piston','weight_category':'small'}
         response=self.client.post(reverse('aircraft_create')+'?record_modal=1',data)
