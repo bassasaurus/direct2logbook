@@ -4,7 +4,7 @@ from django.http import HttpResponse
 from flights.models import Flight
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_GET
-from django.db.models import Sum
+from ..export_columns import EXTRA_FLIGHT_FIELDS, EXPORT_ONLY_HEADERS
 from ..validation import OPTIONAL_HEADERS
 from ..validation import HEADERS
 
@@ -19,7 +19,9 @@ def csv_download_view(request):
     response['Content-Disposition'] = 'attachment; filename="{}_{}_logbook.csv"'.format(
         user.first_name, user.last_name)
 
-    flights = Flight.objects.filter(user=user)
+    flights = (Flight.objects.filter(user=user)
+               .select_related('aircraft_type', 'registration')
+               .prefetch_related('approach_set', 'holding_set'))
     from csv_app.approaches import format_approaches
     writer = csv.writer(response)
     writer.writerow([
@@ -43,9 +45,12 @@ def csv_download_view(request):
         'simulator',
         'remarks',
         *OPTIONAL_HEADERS,
+        *EXPORT_ONLY_HEADERS,
     ])
 
     for flight in flights:
+        approaches = list(flight.approach_set.all())
+        extra_values = [getattr(flight, name) for name in EXTRA_FLIGHT_FIELDS]
 
         pic = flight.duration if flight.pilot_in_command else 0
 
@@ -100,7 +105,7 @@ def csv_download_view(request):
             xc,
             night,
             ifr,
-            flight.approach_set.aggregate(total=Sum('number'))['total'] or 0,
+            sum(item.number or 0 for item in approaches),
             day_ldg,
             night_ldg,
             sim_inst,
@@ -112,9 +117,10 @@ def csv_download_view(request):
             flight.device_type, flight.device_id, flight.atd_type,
             int(flight.instrument_credit_eligible), flight.launch_method,
             'Yes' if flight.hold or any(item.hold for item in flight.holding_set.all()) else 'No',
-            format_approaches([{'approach_type':item.approach_type, 'number':item.number, 'airport':item.airport, 'runway':item.runway} for item in flight.approach_set.all() if item.number]),
+            format_approaches([{'approach_type':item.approach_type, 'number':item.number, 'airport':item.airport, 'runway':item.runway} for item in approaches if item.number]),
             '' if flight.night_full_stop_count is None else flight.night_full_stop_count,
             flight.operating_rule,
+            *extra_values,
         ])
 
     return response

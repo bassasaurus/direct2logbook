@@ -4,6 +4,7 @@
 {% block card_content %}
 
 <div class="aircraft-list-page">
+  <div class="mb-2"><a href="{% url 'imported_list' %}">Previous Aircraft Totals</a></div>
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div class="aircraft-list-search">
       <label class="visually-hidden" for="aircraft-filter">Filter by aircraft type or registration</label>
@@ -45,7 +46,7 @@
   {% if imported %}
     <section class="card mt-3" aria-labelledby="imported-balances-heading">
       <div class="card-body">
-        <h2 class="h6 mb-2" id="imported-balances-heading">Imported Balances</h2>
+        <h2 class="h6 mb-2" id="imported-balances-heading">Previous Aircraft Totals</h2>
         <div class="table-responsive">{% include 'table_imported.html' %}</div>
       </div>
     </section>

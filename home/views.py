@@ -122,6 +122,12 @@ class HomeView(LoginRequiredMixin, ProfileNotActiveMixin, TemplateView):  # Prof
         context['new_user_aircraft'] = not Aircraft.objects.filter(user=user).exists()
         context['new_user_tailnumber'] = not TailNumber.objects.filter(user=user).exists()
         context['new_user_flight'] = not Flight.objects.filter(user=user).exists()
+        from .onboarding import setup_context
+        context['setup'] = setup_context(user,
+            has_aircraft=not context['new_user_aircraft'],
+            has_tailnumber=not context['new_user_tailnumber'],
+            has_flight=not context['new_user_flight'],
+            show=self.request.GET.get('setup') == '1')
 
         context['flights'] = Flight.objects.filter(user=user)
         from .pilot_time import SUMMARY_LABELS

@@ -972,6 +972,14 @@ form fieldset.required-choice-empty { border-color: var(--bs-danger, #dc3545) !i
 .app-layout :is(.home-overview-regulatory,.home-overview-milestones) .reminder-banner { padding: .35rem 0; }
 .app-layout .reminder-due-line { background: #e5f4e9; color: #14532d; padding: .3rem .45rem; }
 .site-summary-card { margin-bottom: 8px; }
+.starting-balance-form .select2-container { width: 100% !important; }
+.starting-balance-form .select2-selection--single { min-height: 38px; display: flex; align-items: center; }
+.starting-balance-form .select2-selection__rendered { width: 100%; line-height: normal !important; }
+.starting-balance-form .select2-selection__placeholder { display: block; text-align: left; }
+.starting-balance-form .select2-selection__arrow { height: 100% !important; }
+.select2-selection--single.form-select .select2-selection__arrow { display: none; }
+.select2-container--default .select2-selection--single.form-select { display: flex; align-items: center; min-height: calc(1.5em + .75rem + 2px); }
+.select2-container--default .select2-selection--single.form-select .select2-selection__rendered { width: 100%; line-height: 1.5 !important; }
 @media (max-width: 575px) {
   .app-layout .card > .card-body { padding: 12px; }
 }
@@ -1269,3 +1277,16 @@ form fieldset[data-required-choice]:not(:has(input:checked)) .form-check-input {
 .account-auth-card .account-social-divider::after { content: ''; flex: 1; height: 1px; background: var(--bs-border-color); }
 .account-auth-card .account-captcha { display: flex; justify-content: center; max-width: 100%; }
 @media (max-width: 575.98px) { .account-auth-card { padding: 1rem; } }
+
+.related-record-frame { display: block; width: 100%; height: min(74vh, 740px); border: 0; }
+.record-modal-page :is(.navbar,.page-breadcrumb,.footer,section:has(> .card-body > .page-action-row)) { display: none !important; }
+.record-modal-page .app-main, .record-modal-page .site-page-width > div { margin-top: 0 !important; }
+.record-modal-page .site-page-width { width: 100%; padding: 0; }
+.record-modal-page .record-form-card { border: 0 !important; margin: 0 !important; box-shadow: none; }
+.record-modal-page .record-form-card header { display: none; }
+
+/* Keep setup headings visible below the fixed navbar after a setup action. */
+#setup-checklist { scroll-margin-top: 7rem; }
+
+.store-placeholder-apple { object-fit: contain; filter: brightness(0); }
+[data-bs-theme="dark"] .store-placeholder-apple { filter: brightness(0) invert(1); }

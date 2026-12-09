@@ -76,7 +76,9 @@
   <div class="card-body">
   <h5 id="data-heading" class="mb-2">Data</h5>
   <div class="context-navigation-links">
-    <a href="{% url 'csv_inspect' %}">Upload CSV</a>
+    <a href="{% url 'csv_inspect' %}">Import Logbook</a>
+    <span aria-hidden="true">|</span>
+    <a href="{% url 'imported_list' %}">Previous Aircraft Totals</a>
     <span aria-hidden="true">|</span>
     <a id="csv" href="{% url 'csv_download' %}">Download your data</a>
   </div>
@@ -85,6 +87,7 @@
 <section aria-labelledby="support-heading" class="card record-form-card profile-section mx-auto mb-3">
   <div class="card-body">
     <h5 id="support-heading">Support</h5>
+    <p class="mb-2"><a href="{% url 'home' %}?setup=1#setup-checklist">Setup Checklist</a></p>
     <p class="mb-1">Questions or problems? <a href="mailto:support@direct2logbook.com?subject=Support">Contact support</a>.</p>
     <p class="text-muted mb-0">Include a screenshot and a description of the issue.</p>
   </div>

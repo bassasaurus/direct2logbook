@@ -38,7 +38,7 @@ class OperatingRuleChoiceTests(TestCase):
                 serializer = TailNumberSerializer(tail, data=data, partial=True,
                     context={'request': SimpleNamespace(user=self.user)})
                 self.assertTrue(serializer.is_valid(), serializer.errors)
-                balance = ImportedForm({'aircraft_type': self.aircraft.pk, 'operating_rules': field}, user=self.user)
+                balance = ImportedForm({'aircraft_type': self.aircraft.pk, 'operating_rules': field, 'total_time':'1.0', 'balance_through':'2025-12-31', 'exclude_recorded':'on'}, user=self.user)
                 self.assertTrue(balance.is_valid(), balance.errors)
 
     def test_missing_multiple_and_legacy_invalid_selections_cannot_be_saved(self):

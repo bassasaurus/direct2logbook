@@ -19,13 +19,7 @@
       <th class="text-end">Day Ldg</th>
       <th class="text-end">Night Ldg</th>
       <th class="text-end">Last Flown</th>
-      <th class="text-end">30</th>
-      <th class="text-end">60</th>
-      <th class="text-end">90</th>
-      <th class="text-end">6mo</th>
-      <th class="text-end">12mo</th>
-      <th class="text-end">24mo</th>
-      <th class="text-end">YTD</th>
+      <th class="text-end">Totals Through</th>
     </tr>
   </thead>
   {% for import in imported %}
@@ -50,13 +44,7 @@
     <td class="text-end">{{ import.landings_day|zero_dash }}</td>
     <td class="text-end">{{ import.landings_night|zero_dash }}</td>
     <td class="text-end">{{ import.last_flown|date:"M j, Y"|default:"-" }}</td>
-    <td class="text-end">{{ import.last_30|zero_dash }}</td>
-    <td class="text-end">{{ import.last_60|zero_dash }}</td>
-    <td class="text-end">{{ import.last_90|zero_dash }}</td>
-    <td class="text-end">{{ import.last_180|zero_dash }}</td>
-    <td class="text-end">{{ import.last_yr|zero_dash }}</td>
-    <td class="text-end">{{ import.last_2yr|zero_dash }}</td>
-    <td class="text-end">{{ import.ytd|zero_dash }}</td>
+    <td class="text-end">{{ import.balance_through|date:"M j, Y"|default:"Not Recorded" }}</td>
   </tr>
   {% endfor %}
 </table>

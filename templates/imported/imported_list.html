@@ -3,19 +3,19 @@
 {% block card_content %}
 <div class="row flex-md-row">
   <div class="col flex-md-column">
-    <a class="btn btn-primary" href="{% url 'imported_create' %}">Import New Aircraft</a>
+    <a class="btn btn-primary" href="{% url 'imported_create' %}">Add Previous Aircraft Totals</a>
     <hr>
   </div>
 </div>
 
 {% if imported %}
-  <div class="row flex-med-row>">
+  <div class="row">
     <div class="">
     {% include 'table_imported.html' %}
     </div>
   </div>
 {% else %}
-<h5>No imported aircraft</h5>
+<h5>No Previous Aircraft Totals</h5>
 {% endif %}
 
 

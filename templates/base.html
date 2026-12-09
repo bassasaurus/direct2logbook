@@ -23,7 +23,7 @@
   <!-- google icons -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
   <!-- custom css -->
-  <link rel="stylesheet" type="text/css" href="{% static 'css/custom.css' %}?v=20261208-reminder-layout" />
+  <link rel="stylesheet" type="text/css" href="{% static 'css/custom.css' %}?v=20261208-onboarding-2" />
   <!-- animate.css -->
   <link rel="stylesheet" type="text/css" href="{% static 'css/animate.css' %}" />
   <!-- theme icons -->
@@ -32,7 +32,7 @@
   <link rel="stylesheet" href="{% static 'css/appearance.css' %}?v=20261208-reminder-contrast">
 </head>
 
-<body class="app-layout">
+<body class="app-layout{% if record_modal %} record-modal-page{% endif %}">
   {% if user.is_authenticated %}
   {% include 'blocks/navbar.html' %}
   <div class="app-main" style="margin-top: 115px;">
@@ -77,6 +77,7 @@
   <script src="{% static 'js/theme_app.js' %}" defer></script>
 
   {% include 'blocks/confirm_removal.html' %}
+  {% if user.is_authenticated %}{% include 'blocks/related_record_modal.html' %}{% endif %}
   <script src="{% static 'js/confirm_removal.js' %}" defer></script>
   <script src="{% static 'js/unsaved_changes.js' %}" defer></script>
   <script src="{% static 'js/form_feedback.js' %}?v=create-delete-fade" defer></script>

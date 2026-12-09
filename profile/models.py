@@ -23,6 +23,12 @@ class Profile(models.Model):
     distance_unit = models.CharField(max_length=2, choices=DistanceUnit.choices, default=DistanceUnit.NM)
     from flights.operating_rules import FLIGHT_RULE_CHOICES
     default_operating_rule = models.CharField(max_length=3, choices=FLIGHT_RULE_CHOICES, blank=True, default='')
+    setup_path = models.CharField(max_length=12, blank=True, default='', choices=[
+        ('import', 'Import a Logbook'), ('balances', 'Enter Previous Aircraft Totals'),
+        ('fresh', 'Start Fresh'), ('instructor', 'Use Instructor Tools'),
+    ])
+    setup_dismissed = models.BooleanField(default=False)
+    setup_defaults_status = models.CharField(max_length=7, blank=True, default='', choices=[('saved', 'Saved'), ('skipped', 'Skipped')])
     company = models.CharField(max_length=50, default='', blank=True)
     student_pilot_certificate = models.BooleanField(default=False)
     sport_pilot_certificate = models.BooleanField(default=False)

@@ -6,6 +6,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from .formatters import format_route
+from .export_columns import EXPORT_ONLY_HEADERS
 
 def configured_import_limits():
     from django.conf import settings
@@ -102,7 +103,7 @@ def parse_csv(content):
         legacy = normalized == HEADERS[:10] + HEADERS[11:]
         extended = (normalized[:len(HEADERS)] == HEADERS and
                     len(set(normalized)) == len(normalized) and
-                    all(name in OPTIONAL_HEADERS for name in normalized[len(HEADERS):]))
+                    all(name in OPTIONAL_HEADERS + EXPORT_ONLY_HEADERS for name in normalized[len(HEADERS):]))
         if not extended and not legacy:
             raise CSVValidationError('Use the 19-column format with optional device, launch, holding or approach-type columns, or the older 18-column download.')
         rows, preview = [], []

@@ -178,7 +178,8 @@ def save_flight_defaults(request):
         profile, form = flight_defaults_form(request.user, request.POST)
         if form.is_valid():
             profile.default_operating_rule = form.cleaned_data['operating_rule']
-            profile.save(update_fields=['default_operating_rule'])
+            profile.setup_defaults_status = 'saved'
+            profile.save(update_fields=['default_operating_rule', 'setup_defaults_status'])
             Aircraft.objects.filter(user=request.user, is_default=True).update(is_default=False)
             aircraft = form.cleaned_data['aircraft']
             if aircraft:
@@ -193,6 +194,7 @@ class SettingsView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context['setup_defaults'] = self.request.GET.get('setup') == '1'
         if 'defaults_form' not in context:
             _, context['defaults_form'] = flight_defaults_form(self.request.user)
         from .forms import CfiFeaturesForm
@@ -220,5 +222,7 @@ class SettingsView(LoginRequiredMixin, TemplateView):
             return self.render_to_response(self.get_context_data(cfi_features_form=form), status=400)
         form = save_flight_defaults(request)
         if form.is_valid():
+            if request.GET.get('setup') == '1':
+                return redirect(reverse('home') + '#setup-checklist')
             return redirect('settings')
         return self.render_to_response(self.get_context_data(defaults_form=form), status=400)

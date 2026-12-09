@@ -1,174 +1,29 @@
 {% load widget_tweaks %}
-
-<div class="mb-3 row">
-  <label for="id_aircraft_type" class="col-4 col-form-label">Aircraft Type<br></label>
-  <div class="col-6">
-    {{ form.aircraft_type |add_class:""}}
-    {{ form.aircraft_type.errors }}
-    <div><a target="new" href="{% url 'aircraft_create' %}"> New Aircraft</a></div>
+<p class="text-muted">Carry forward historical totals without creating individual flights. Enter only time not already recorded in this logbook.</p>
+<div class="row g-3 mb-3">
+  <div class="col-12 col-md-6">
+    <label class="form-label" for="id_aircraft_type">Aircraft Type</label>
+    {{ form.aircraft_type }}{{ form.aircraft_type.errors }}
+    <a class="small" href="{% url 'aircraft_create' %}">New Aircraft</a>
+  </div>
+  <div class="col-12 col-md-6">
+    <label class="form-label" for="id_balance_through">Totals Through</label>
+    <div class="position-relative">{{ form.balance_through|add_class:'pe-5' }}<span class="ion-calendar position-absolute top-50 end-0 translate-middle-y me-3" aria-hidden="true" style="pointer-events:none"></span></div>
+    {{ form.balance_through.errors }}
+    <div class="form-text">Includes history through this date. Import or log later flights separately.</div>
+    {% if not form.instance.balance_through and form.instance.pk %}<div class="form-text">No cutoff was recorded for these existing totals. Its totals remain unchanged.</div>{% endif %}
   </div>
 </div>
-  <div class="mb-3 row">
-  <div class="col col-form-label">FAR</div>
-  <div class="col form-check-inline">
-    {% for radio in form.operating_rules %}
-      <div class="form-check mb-2">{{ radio.tag }}<label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>
-    {% endfor %}
-    {{ form.operating_rules.errors }}
-  </div>
-  </div>
-
-<div class="mb-3 row">
-  <label for="id_total_time" class="col-4 col-form-label">Total Time</label>
-  <div class="col-6">
-    {{ form.total_time |add_class:"form-control" }}
-    {{ form.total_time.errors }}
-  </div>
+<fieldset class="border rounded p-3 mb-3"><legend class="float-none w-auto px-1 fs-6">Operating Rule</legend>
+  <div class="d-flex flex-wrap gap-3">{% for option in form.operating_rules %}<label class="form-check d-inline-flex align-items-center gap-2 ps-0 mb-0">{{ option.tag }}<span class="form-check-label">{{ option.choice_label }}</span></label>{% endfor %}</div>
+  {{ form.operating_rules.errors }}
+</fieldset>
+<hr>
+<div class="row g-3">{% for field in form.hour_fields %}<div class="col-6 col-md-4"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}</div>
+<p class="form-text mt-2">PIC and SIC combined cannot exceed Total Time. Other role and condition hours may overlap. Simulator time is separate.</p>
+<div class="row g-3 mb-3">{% for field in form.landing_fields %}<div class="col-6 col-md-4"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+  <div class="col-12 col-md-4"><label class="form-label" for="id_last_flown">Last Flown (Optional)</label><div class="position-relative">{{ form.last_flown|add_class:'pe-5' }}<span class="ion-calendar position-absolute top-50 end-0 translate-middle-y me-3" aria-hidden="true" style="pointer-events:none"></span></div>{{ form.last_flown.errors }}</div>
 </div>
-<div class="mb-3 row">
-  <label for="id_pilot_in_command" class="col-4 col-form-label">Pilot in Command</label>
-  <div class="col-6">
-    {{ form.pilot_in_command |add_class:"form-control" }}
-    {{ form.pilot_in_command.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_second_in_command" class="col-4 col-form-label">Second in Command</label>
-  <div class="col-6">
-    {{ form.second_in_command |add_class:"form-control" }}
-    {{ form.second_in_command.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label class="col-4 col-form-label" for="id_cross_country">Cross Country</label>
-  <div class="col-6">
-    {{ form.cross_country |add_class:"form-control" }}
-    {{ form.cross_country.errors }}
-</div>
-</div>
-<div class="mb-3 row">
-  <label for="id_instructor" class="col-4 col-form-label">Instructor</label>
-  <div class="col-6">
-    {{ form.instructor |add_class:"form-control" }}
-    {{ form.instructor.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_dual" class="col-4 col-form-label">Dual</label>
-  <div class="col-6">
-    {{ form.dual |add_class:"form-control" }}
-    {{ form.dual.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_solo" class="col-4 col-form-label">Solo</label>
-  <div class="col-6">
-    {{ form.solo |add_class:"form-control" }}
-    {{ form.solo.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_instrument" class="col-4 col-form-label">Instrument</label>
-  <div class="col-6">
-    {{ form.instrument |add_class:"form-control" }}
-    {{ form.instrument.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_night" class="col-4 col-form-label">Night</label>
-  <div class="col-6">
-    {{ form.night |add_class:"form-control" }}
-    {{ form.night.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_simulated_instrument" class="col-4 col-form-label">Simulated Instrument</label>
-  <div class="col-6">
-    {{ form.simulated_instrument |add_class:"form-control" }}
-    {{ form.simulated_instrument.errros }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_simulator" class="col-4 col-form-label">Simulator</label>
-  <div class="col-6">
-    {{ form.simulator |add_class:"form-control" }}
-    {{ form.simulator.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_landings_day" class="col-4 col-form-label">Day Landings</label>
-  <div class="col-6">
-    {{ form.landings_day |add_class:"form-control" }}
-    {{ form.landings_day.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_landings_night" class="col-4 col-form-label">Night Landings</label>
-  <div class="col-6">
-    {{ form.landings_night |add_class:"form-control" }}
-    {{ form.landings_night.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_landings_total" class="col-4 col-form-label">Total Landings</label>
-  <div class="col-6">
-    {{ form.landings_total |add_class:"form-control" }}
-    {{ form.landings_total.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_date" class="col-4 col-form-label">Last Flown</label>
-  <div class="col-6">
-    {{ form.last_flown |attr:"id:id_date" |add_class:"form-control" }}
-    {{ form.last_flown.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_last_30" class="col-4 col-form-label">Last 30 days</label>
-  <div class="col-6">
-    {{ form.last_30 |add_class:"form-control" }}
-    {{ form.last_30.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_last_60" class="col-4 col-form-label">Last 60 days</label>
-  <div class="col-6">
-    {{ form.last_60 |add_class:"form-control" }}
-    {{ form.last_60.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="is_last_90" class="col-4 col-form-label">Last 90 days</label>
-  <div class="col-6">
-    {{ form.last_90 |add_class:"form-control" }}
-    {{ form.last_90.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_last_180" class="col-4 col-form-label">Last 6 months</label>
-  <div class="col-6">
-    {{ form.last_180 |add_class:"form-control" }}
-    {{ form.last_180.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_last_year" class="col-4 col-form-label">Last 12 months</label>
-  <div class="col-6">
-    {{ form.last_yr |add_class:"form-control" }}
-    {{ form.last_yr.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_last_2yr" class="col-4 col-form-label">Last 24 months</label>
-  <div class="col-6">
-    {{ form.last_2yr |add_class:"form-control" }}
-    {{ form.last_2yr.errors }}
-  </div>
-</div>
-<div class="mb-3 row">
-  <label for="id_ytd" class="col-4 col-form-label">Year to date</label>
-  <div class="col-6">
-    {{ form.ytd |add_class:"form-control" }}
-    {{ form.ytd.errors }}
-  </div>
-</div>
+<p class="small text-muted">Recent totals, currency, maps, and certificate progress require dated records. Previous Aircraft Totals contribute to lifetime totals.</p>
+{% if form.overlap_count %}<p class="text-warning">{{ form.overlap_count }} existing flight{{ form.overlap_count|pluralize }} for this aircraft fall on or before the cutoff. Exclude their hours from these totals.</p>{% endif %}
+<label class="form-check d-flex align-items-start gap-2 ps-0">{{ form.exclude_recorded }}<span class="form-check-label">{{ form.exclude_recorded.label }}</span></label>{{ form.exclude_recorded.errors }}

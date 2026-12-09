@@ -7,7 +7,10 @@ from home.reminder_views import (
     web_reminder_action, dismiss_dashboard_medical_warning, dismiss_dashboard_reminder, manage_reminders, remove_reminder, restore_dashboard_reminder,
 )
 
+from home.onboarding import update_setup
+
 urlpatterns = [
+    path('home/setup/', update_setup, name='update_setup'),
     path('', index_view, name='index'),
     path('terms/mobile/', TemplateView.as_view(template_name='public/terms.html', extra_context={'document_base': 'public/document_base.html', 'embedded_document': True}), name='mobile_terms_of_service'),
     path('terms/', TemplateView.as_view(template_name='public/terms.html'), name='terms_of_service'),
