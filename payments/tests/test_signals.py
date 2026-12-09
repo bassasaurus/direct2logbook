@@ -69,15 +69,19 @@ class EmailConfirmedProvisioningTests(TestCase):
         delay.assert_not_called()
 
     @patch("payments.signals.provision_trial_task.apply_async")
-    def test_signup_does_not_queue_before_confirmation(self, delay):
-        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+    def test_signup_does_not_queue_billing_before_confirmation(self, delay):
+        with patch('accounts.signals.send_signup_admin_notification.apply_async') as notify, \
+                self.captureOnCommitCallbacks(execute=True) as callbacks:
             user_signed_up.send(
                 sender=get_user_model(),
                 request=self.request,
                 user=self.user,
             )
 
-        self.assertEqual(callbacks, [])
+        from accounts.signals import publish_signup_admin_notification
+        self.assertEqual([callback.func for callback in callbacks], [publish_signup_admin_notification])
+        notify.assert_called_once()
+        self.assertFalse(BillingProvisioning.objects.filter(user=self.user).exists())
         delay.assert_not_called()
 
     @patch("payments.tasks.provision_trial")
