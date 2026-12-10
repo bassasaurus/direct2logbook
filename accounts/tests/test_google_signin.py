@@ -16,6 +16,9 @@ from django.urls import reverse
                    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 class GoogleSigninTests(TestCase):
     def setUp(self):
+        # These existing cases verify ordinary public-launch trial provisioning.
+        from accounts.models import ReleasePhase
+        ReleasePhase.objects.filter(pk=1).update(phase='public')
         cache.clear()
         welcome = patch('accounts.signals.send_google_welcome.apply_async')
         self.welcome = welcome.start()
@@ -174,3 +177,17 @@ class GoogleSigninTests(TestCase):
         self.client.get(reverse('google_callback'), {'state': 'invalid', 'code': 'fake-code'})
         exchange.assert_not_called()
         self.assertNotIn('_auth_user_id', self.client.session)
+
+    @patch('payments.signals.provision_trial_task.apply_async')
+    def test_beta_signup_grants_access_without_queueing_stripe_trial(self, publish):
+        from accounts.models import ReleasePhase, EarlyAccessEnrollment
+        from profile.access import has_logbook_access
+        ReleasePhase.objects.filter(pk=1).update(phase='beta')
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.callback()
+        self.assertEqual(response.status_code, 302)
+        user = get_user_model().objects.get(email='google@example.com')
+        self.assertEqual(EarlyAccessEnrollment.objects.get(user=user).phase, 'beta')
+        self.assertTrue(has_logbook_access(user.profile))
+        publish.assert_not_called()
+        self.welcome.assert_called_once()
