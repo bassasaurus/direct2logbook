@@ -1,6 +1,5 @@
 {% load date_display %}
         <li data-reminder-id="{{ card.id }}" class="card reminder-banner reminder-banner-{{ card.severity }}{% if card.plain %} reminder-banner-plain{% endif %}{% if card.milestone_state == "completed" %} milestone-completed{% endif %}">
-          {% if not forloop.first %}<hr class="mt-0 mb-2">{% endif %}
           {% if card.medical %}
 <section aria-labelledby="medical-heading" class="mb-0">
   <h2 id="medical-heading" class="h5">Medical Certificate</h2>
@@ -26,7 +25,7 @@
           </div>
           {% else %}{% with reminder=card.reminder %}
           {% if card.milestone_state %}<div class="d-flex align-items-center justify-content-between gap-3"><div class="flex-grow-1">{% endif %}
-          {% if reminder.is_dated %}<div class="reminder-due-line d-flex align-items-baseline justify-content-between gap-3">{% endif %}
+          {% if reminder.is_dated %}<div class="reminder-due-line reminder-due-{{ card.severity }} d-flex align-items-baseline justify-content-between gap-3">{% endif %}
           {% if reminder.kind == 'expiration' or reminder.kind == 'flight_review' or reminder.kind == 'instructor_renewal' or reminder.kind == 'ipc' %}<strong>{{ reminder.title }}{% if reminder.kind == 'ipc' %} — {{ reminder.get_ipc_category_display|default:"Category not specified" }}{% endif %}</strong>{% endif %}
           <div{% if reminder.is_dated %} class="text-end ms-auto"{% endif %}>
             {% if reminder.status_message %}{{ reminder.status_message|linebreaksbr }}

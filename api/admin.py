@@ -94,3 +94,22 @@ class DeviceSessionAdmin(ReadOnlyRecordAdmin):
         from django.utils import timezone
         count = queryset.filter(revoked_at__isnull=True).update(revoked_at=timezone.now())
         self.message_user(request, f'{count} device session(s) revoked.')
+
+
+from .models import MobileRelease
+
+
+@admin.register(MobileRelease)
+class MobileReleaseAdmin(admin.ModelAdmin):
+    list_display = ('channel', 'version', 'build', 'available', 'updated_at')
+    readonly_fields = ('updated_at',)
+
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    has_add_permission = has_view_permission
+    has_change_permission = has_view_permission
+    has_delete_permission = has_view_permission

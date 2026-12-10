@@ -26,7 +26,11 @@ class ProfileNotActiveMixin(UserPassesTestMixin, View):
         user = self.request.user
         profile = Profile.objects.get(user=user)
 
-        return has_logbook_access(profile)
+        if has_logbook_access(profile):
+            return True
+        from accounts.early_access import early_access_status
+        # Ended alpha/beta users retain read-only access to their own records.
+        return self.request.method in ('GET', 'HEAD', 'OPTIONS') and early_access_status(user.pk) is not None
 
     def handle_no_permission(self):
 
@@ -86,7 +90,9 @@ class ProfileView(LoginRequiredMixin, TemplateView):
         billing_ready = bool(
             profile.customer_id and profile.subscription_id and profile.end_date
         )
-        context['billing_pending'] = not billing_ready
+        from accounts.early_access import early_access_status
+        context['early_access'] = early_access_status(user.pk)
+        context['billing_pending'] = not billing_ready and not context['early_access']
         context['passed_end_date'] = billing_period_expired(profile)
         context['cancellation_scheduled'] = cancellation_scheduled(profile)
 
@@ -112,7 +118,9 @@ class ProfileView(LoginRequiredMixin, TemplateView):
 class BillingStatusView(LoginRequiredMixin, View):
     def get(self, request):
         profile = Profile.objects.get(user=request.user)
-        ready = profile.free_access or bool(
+        from accounts.early_access import early_access_status
+        early = early_access_status(request.user.pk)
+        ready = bool(early) or profile.free_access or bool(
             profile.customer_id and profile.subscription_id and profile.end_date
         )
         return JsonResponse({'ready': ready})

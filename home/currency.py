@@ -187,21 +187,23 @@ def instrument_recency(user, *, ipc=None, category=None):
     if category not in INSTRUMENT_CLASSIFICATIONS:
         category_filter = ~supported
     past = past.filter(category_filter)
-    flights = past.filter(date__gte=window_start)
-    quantity = flights.filter(approach__number__gt=0).aggregate(quantity=Sum('approach__number'))['quantity'] or 0
-    approaches = past.filter(approach__number__gt=0).values('date', 'approach__number').order_by('-date', '-pk')
+    from flights.models import Approach
+    from flights.approach_choices import VISUAL_APPROACH
+    instrument_approaches = Approach.objects.filter(flight_object__in=past, number__gt=0).exclude(approach_type=VISUAL_APPROACH)
+    quantity = instrument_approaches.filter(flight_object__date__gte=window_start).aggregate(quantity=Sum('number'))['quantity'] or 0
+    approaches = instrument_approaches.values('flight_object__date', 'number').order_by('-flight_object__date', '-flight_object_id', '-pk')
     cumulative = 0
     sixth_date = None
     latest_approach = None
     approach_dates = []
     for row in approaches.iterator():
         if latest_approach is None:
-            latest_approach = row['date']
-        if row['date'] >= window_start:
-            approach_dates.extend([row['date']] * min(row['approach__number'], 6 - len(approach_dates)))
-        cumulative += row['approach__number']
+            latest_approach = row['flight_object__date']
+        if row['flight_object__date'] >= window_start:
+            approach_dates.extend([row['flight_object__date']] * min(row['number'], 6 - len(approach_dates)))
+        cumulative += row['number']
         if cumulative >= 6:
-            sixth_date = row['date']
+            sixth_date = row['flight_object__date']
             break
     approach_until = calendar_month_due_date(sixth_date or latest_approach, 6)
     last_hold = past.filter(Q(hold=True) | Q(holding__hold=True)).order_by('-date', '-pk').values_list('date', flat=True).first()
@@ -222,7 +224,7 @@ def instrument_recency(user, *, ipc=None, category=None):
     # Only already-logged experience is projected; future flights are never assumed.
     action_date = review_until + datetime.timedelta(days=1) if review_until and review_until >= today else today
     action_window_start = action_date.replace(day=1) - relativedelta(months=6)
-    remaining = past.filter(date__gte=action_window_start, approach__number__gt=0).aggregate(quantity=Sum('approach__number'))['quantity'] or 0
+    remaining = instrument_approaches.filter(flight_object__date__gte=action_window_start).aggregate(quantity=Sum('number'))['quantity'] or 0
     approaches_needed = max(0, 6 - remaining)
     holding_needed = not last_hold or last_hold < action_window_start
     due = review_until if review_until and review_until >= today else today

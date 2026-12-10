@@ -80,3 +80,49 @@ class AccountDeletionPolicy(models.Model):
 
     def __str__(self):
         return 'Automatic Account Deletion Controls'
+
+
+class ReleasePhase(models.Model):
+    """One product phase shared by web, iOS, and Android account access."""
+    phase = models.CharField(max_length=8, choices=[('alpha', 'Alpha'), ('beta', 'Beta'), ('public', 'Public')], default='beta')
+    public_started_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = 'Release Phase and Beta Access'
+        verbose_name_plural = 'Release Phase and Beta Access'
+        constraints = [models.CheckConstraint(condition=models.Q(pk=1), name='one_release_phase')]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        previous = type(self).objects.filter(pk=1).first()
+        if previous and previous.public_started_at and self.phase != 'public':
+            raise ValidationError('Public launch has already started. The original 30-day grace period is preserved.')
+
+    def save(self, *args, **kwargs):
+        from django.db import transaction
+        with transaction.atomic():
+            self.pk = 1
+            previous = type(self).objects.select_for_update().filter(pk=1).first()
+            if previous and previous.public_started_at:
+                self.public_started_at = previous.public_started_at
+            self.full_clean()
+            launched = self.phase == 'public' and not self.public_started_at
+            if launched:
+                self.public_started_at = timezone.now()
+            super().save(*args, **kwargs)
+            if launched:
+                from .early_access import queue_launch_notices
+                transaction.on_commit(queue_launch_notices)
+
+    def __str__(self):
+        return self.get_phase_display()
+
+
+class EarlyAccessEnrollment(models.Model):
+    user = models.OneToOneField('auth.User', on_delete=models.CASCADE, related_name='early_access_enrollment')
+    phase = models.CharField(max_length=5, choices=[('alpha', 'Alpha'), ('beta', 'Beta')])
+    enrolled_at = models.DateTimeField(default=timezone.now)
+    launch_notice_sent_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f'{self.user} — {self.get_phase_display()}'

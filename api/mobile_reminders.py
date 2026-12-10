@@ -91,7 +91,7 @@ class SavedReminderSerializer(serializers.ModelSerializer):
     class Meta:
         model = Reminder
         fields = ('id', 'title', 'kind', 'due_date', 'target_hours', 'aircraft', 'crew_position',
-                  'company', 'company_start_date', 'company_end_date', 'goal_label', 'progress_label', 'status_message', 'holding_warning', 'dismissed', 'milestone_state', 'banner', 'severity', 'days_remaining', 'completion_percent', 'hours_remaining', 'last_qualifying_date', 'completion_type', 'completion_type_label', 'condition', 'instructor_period_start', 'ipc_completed_date', 'ipc_category')
+                  'company', 'company_start_date', 'company_end_date', 'goal_label', 'progress_label', 'status_message', 'holding_warning', 'dismissed', 'milestone_state', 'banner', 'severity', 'days_remaining', 'completion_percent', 'hours_remaining', 'last_qualifying_date', 'completion_type', 'completion_type_label', 'condition', 'instructor_period_start', 'ipc_completed_date', 'ipc_category', 'classification')
 
     def to_representation(self, instance):
         if instance.kind == Reminder.Kind.IPC:
@@ -147,7 +147,7 @@ class SavedReminderSerializer(serializers.ModelSerializer):
 def save_reminder(request, instance=None):
     if not isinstance(request.data, dict):
         raise serializers.ValidationError('Expected a reminder object.')
-    for field in ('title', 'kind', 'due_date', 'crew_position', 'company', 'company_start_date', 'company_end_date', 'last_qualifying_date', 'completion_type', 'condition', 'instructor_period_start', 'ipc_completed_date', 'ipc_category'):
+    for field in ('title', 'kind', 'due_date', 'crew_position', 'company', 'company_start_date', 'company_end_date', 'last_qualifying_date', 'completion_type', 'condition', 'instructor_period_start', 'ipc_completed_date', 'ipc_category', 'classification'):
         value = request.data.get(field)
         if value is not None and not isinstance(value, str):
             raise serializers.ValidationError({field: ['Expected a string.']})

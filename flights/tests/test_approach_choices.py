@@ -6,6 +6,12 @@ from flights.models import Approach
 
 
 class AIMApproachChoiceTests(TestCase):
+    def test_visual_is_first_selectable_approach_and_is_valid(self):
+        choices = list(ApproachForm().fields['approach_type'].choices)
+        self.assertEqual(choices[:2], [('', 'Type'), ('VISUAL', 'Visual')])
+        form = ApproachForm(data={'approach_type': 'VISUAL', 'number': 1, 'runway': '18R'})
+        self.assertTrue(form.is_valid(), form.errors)
+
     def test_new_forms_offer_specific_minima_and_keep_ils_categories(self):
         choices = dict(ApproachForm().fields['approach_type'].choices)
         for code in ('ILS', 'CATII', 'CATIII', 'GLS', 'PAR', 'ASR',

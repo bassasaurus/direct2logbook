@@ -125,3 +125,36 @@ class AccountDeletionPolicyAdmin(SuperuserDeletionControlsAdmin):
             raise PermissionDenied
         obj.pk = 1
         super().save_model(request, obj, form, change)
+
+
+from .models import ReleasePhase, EarlyAccessEnrollment
+
+
+@admin.register(ReleasePhase)
+class ReleasePhaseAdmin(SuperuserDeletionControlsAdmin):
+    list_display = ('phase', 'public_started_at')
+    readonly_fields = ('public_started_at',)
+    actions = ('retry_launch_notices',)
+
+    def has_add_permission(self, request):
+        return self.has_module_permission(request) and not ReleasePhase.objects.exists()
+
+    @admin.action(description='Retry Public Launch Notices')
+    def retry_launch_notices(self, request, queryset):
+        if not self.has_change_permission(request):
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied
+        from .early_access import queue_launch_notices
+        queue_launch_notices()
+        self.message_user(request, 'Launch notices queued. Already-sent notices are skipped.')
+
+
+@admin.register(EarlyAccessEnrollment)
+class EarlyAccessEnrollmentAdmin(SuperuserDeletionControlsAdmin):
+    list_display = ('user', 'phase', 'enrolled_at', 'launch_notice_sent_at')
+    list_filter = ('phase',)
+    search_fields = ('user__email', 'user__username')
+    readonly_fields = ('user', 'phase', 'enrolled_at', 'launch_notice_sent_at')
+
+    def has_add_permission(self, request):
+        return False

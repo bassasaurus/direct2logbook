@@ -277,8 +277,8 @@ class RouteApproachFormSet(BaseInlineFormSet):
         super().clean()
         if any(self.errors):
             return
-        from flights.approach_instrument import approach_instrument_errors
-        count = sum(form.cleaned_data.get('number') or 0 for form in self.forms
+        from flights.approach_instrument import approach_instrument_errors, instrument_approach_count
+        count = instrument_approach_count(form.cleaned_data for form in self.forms
                     if not form.cleaned_data.get('DELETE'))
         errors = approach_instrument_errors(count,
             self.data.get('instrument', self.instance.instrument),

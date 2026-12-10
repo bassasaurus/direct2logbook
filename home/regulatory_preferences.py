@@ -70,7 +70,7 @@ def apply_action(user, key, action, expected_generation, due=None, severity=None
         if action == 'dismiss' and severity == 'warning':
             preference['mode'] = 'until_red'
         elif action in ('snooze', 'dismiss'):
-            if not until or until > today + timedelta(days=30 if action == 'dismiss' else 14):
+            if not until or until > today + timedelta(days=30):
                 raise ValueError('Choose a valid reminder return date.')
             if until <= today:
                 values.pop(key, None)

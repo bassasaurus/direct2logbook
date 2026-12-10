@@ -36,6 +36,7 @@
         </div>
         <dl class="flight-detail-values mb-0">
           <dt>Role</dt><dd>{% if flight.pilot_in_command %}<span class="flight-detail-role">PIC</span>{% endif %}{% if flight.second_in_command %}<span class="flight-detail-role">SIC</span>{% endif %}{% if flight.solo %}<span class="flight-detail-role">Solo</span>{% endif %}{% if flight.dual %}<span class="flight-detail-role">Dual Received</span>{% endif %}{% if flight.instructor %}<span class="flight-detail-role">CFI</span>{% endif %}{% if not flight.pilot_in_command and not flight.second_in_command and not flight.solo and not flight.dual and not flight.instructor %}—{% endif %}</dd>
+        <dt>Day Landings</dt><dd>{{ flight.landings_day|default:'—' }}</dd>
           {% if flight.cross_country %}<dt>Cross Country</dt><dd>Yes</dd>{% endif %}
           {% if not flight.simulator %}<dt>Operating Rule</dt><dd>{% if flight.operating_rule %}{{ flight.get_operating_rule_display }}{% elif flight.legacy_operating_rules %}Historical: {% for rule in flight.legacy_operating_rules %}Part {{ rule }}{% if not forloop.last %} / {% endif %}{% endfor %}{% else %}Not Recorded{% endif %}</dd>{% endif %}
           {% if flight.launch_method %}<dt>Launch Method</dt><dd>{{ flight.get_launch_method_display }}</dd>{% endif %}
@@ -67,10 +68,9 @@
   </section>
   <section class="col-12 col-md-6 col-xl-4">
     <div class="card h-100"><div class="card-body">
-      <h2 class="h6 mb-2">Night and Landings</h2>
+      <h2 class="h6 mb-2">Night</h2>
       <dl class="flight-detail-values mb-0">
         <dt>Night Duration</dt><dd>{{ flight.night|default:'—' }}</dd>
-        <dt>Day Landings</dt><dd>{{ flight.landings_day|default:'—' }}</dd>
         <dt>Night Landings</dt><dd>{{ flight.landings_night|default:'—' }}</dd>
         <dt>Night Full Stops</dt><dd>{{ flight.night_full_stop_count|default_if_none:"—" }}</dd>
       </dl>

@@ -210,6 +210,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'accounts.support_access.SupportAccessMiddleware',
     'accounts.activity.AccountActivityMiddleware',
+    'accounts.early_access.EarlyAccessReadOnlyMiddleware',
     'allauth.account.middleware.AccountMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',

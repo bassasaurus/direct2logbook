@@ -37,7 +37,13 @@ class MedicalSerializer(serializers.ModelSerializer):
 def snapshot(user):
     profile = Profile.objects.get(user=user)
     ready = bool(profile.customer_id and profile.subscription_id and profile.end_date)
-    if profile.free_access:
+    from accounts.early_access import early_access_status
+    early = early_access_status(user.pk)
+    if early and early['active'] and not profile.subscription_id:
+        status = early['phase'].title() + ' Access'
+    elif early and not early['active'] and not profile.subscription_id:
+        status = 'Beta Access Ended'
+    elif profile.free_access:
         status = 'Free access'
     elif not ready:
         status = 'Setting up'
@@ -73,7 +79,7 @@ def snapshot(user):
         'distance_unit': profile.distance_unit,
         'default_operating_rule': profile.default_operating_rule,
         'medical_due_date': due_date.isoformat() if due_date else None,
-        'subscription': {'status': status, 'end_date': profile.end_date,
+        'subscription': {'status': status, 'end_date': early['ends_at'].date() if early and early['ends_at'] and not profile.subscription_id else profile.end_date,
                          'plan': 'Monthly' if profile.monthly else 'Yearly' if profile.yearly else None},
         'signature_revision': signature_revision(signature_image),
         'signature': signature_image,

@@ -4,7 +4,9 @@
   <div class="card-body subscription-layout">
     <div class="d-flex flex-wrap align-items-center justify-content-between mb-1">
       <h5 id="subscription-heading" class="mb-2 me-3">Subscription</h5>
-      {% if profile.free_access %}
+      {% if early_access and not profile.subscription_id and not profile.free_access %}
+        <span class="badge {% if early_access.active %}text-bg-success{% else %}text-bg-secondary{% endif %} mb-2">{{ early_access.phase|title }} Access{% if not early_access.active %} Ended{% endif %}</span>
+      {% elif profile.free_access %}
         <span class="badge text-bg-success mb-2">Free access</span>
       {% elif billing_pending %}
         <span class="badge text-bg-info mb-2">Setting up</span>
@@ -23,7 +25,12 @@
       {% endif %}
     </div>
 
-    {% if profile.free_access %}
+    {% if early_access and not profile.subscription_id and not profile.free_access %}
+      {% if early_access.active %}<p class="mb-1">Free {{ early_access.phase }} access{% if early_access.ends_at %} until {{ early_access.ends_at|date:"M j, Y H:i T" }}{% endif %}.</p>
+      {% else %}<p class="mb-1">Your alpha/beta access has ended. Your existing records remain available to view and export.</p>{% endif %}
+      <p class="text-muted mb-2">You will not be charged unless you choose a subscription.</p>
+      {% if early_access.ends_at %}{% include 'profile/subscription_plans.html' %}{% endif %}
+    {% elif profile.free_access %}
       <p class="mb-0">You have free access</p>
     {% elif billing_pending %}
       <p class="fw-bold mb-2">Your trial is being set up.</p>

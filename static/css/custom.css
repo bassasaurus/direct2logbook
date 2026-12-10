@@ -971,6 +971,9 @@ form fieldset.required-choice-empty { border-color: var(--bs-danger, #dc3545) !i
 .app-layout .home-overview-regulatory .medical-card > .card-body { padding: .35rem 0; }
 .app-layout :is(.home-overview-regulatory,.home-overview-milestones) .reminder-banner { padding: .35rem 0; }
 .app-layout .reminder-due-line { background: #e5f4e9; color: #14532d; padding: .3rem .45rem; }
+/* Due-date rows follow the reminder status instead of always appearing current. */
+.app-layout .reminder-due-line.reminder-due-danger { background: var(--bs-danger-bg-subtle, #fce8e8); color: var(--bs-danger-text-emphasis, #7f1d1d); }
+.app-layout .reminder-due-line.reminder-due-warning { background: var(--bs-warning-bg-subtle, #fff0df); color: var(--bs-warning-text-emphasis, #664d03); }
 .site-summary-card { margin-bottom: 8px; }
 .starting-balance-form .select2-container { width: 100% !important; }
 .starting-balance-form .select2-selection--single { min-height: 38px; display: flex; align-items: center; }

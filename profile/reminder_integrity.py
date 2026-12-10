@@ -3,7 +3,9 @@ from django.db.models import F, Q
 
 def reminder_conditions():
     """Database rules that mirror required fields without inventing default values."""
-    kinds = ('expiration', 'flight_time', 'time_in_type', 'crew_in_type', 'company_time', 'flight_review', 'flight_condition', 'instructor_renewal', 'ipc')
+    kinds = ('expiration', 'flight_time', 'time_in_type', 'crew_in_type', 'company_time', 'flight_review', 'flight_condition', 'instructor_renewal', 'ipc', 'category_class')
+    from flights.aircraft_classification import SUMMARY_CLASSIFICATIONS
+    classifications = tuple(SUMMARY_CLASSIFICATIONS)
     roles = ('pilot_in_command', 'second_in_command', 'solo', 'dual')
     return [
         ('reminder_kind_valid', Q(kind__in=kinds)),
@@ -11,7 +13,9 @@ def reminder_conditions():
         ('reminder_instructor_complete', ~Q(kind='instructor_renewal') | (
             Q(instructor_period_start__isnull=False) & Q(due_date__isnull=False) & Q(target_hours__isnull=True))),
         ('reminder_condition_valid', Q(condition='') | Q(condition__in=(
-            'pilot_in_command', 'second_in_command', 'solo', 'dual', 'instructor', 'simulator', 'cross_country'))),
+            'pilot_in_command', 'second_in_command', 'solo', 'dual', 'instructor', 'simulator', 'cross_country', 'night', 'instrument', 'simulated_instrument'))),
+        ('reminder_classification_valid', Q(classification='') | Q(classification__in=classifications)),
+        ('reminder_classification_required', ~Q(kind='category_class') | Q(classification__in=classifications)),
         ('reminder_condition_required', ~Q(kind='flight_condition') | ~Q(condition='')),
         ('reminder_flight_review_complete', ~Q(kind='flight_review') | (
             Q(last_qualifying_date__isnull=False) & Q(due_date__isnull=False) & Q(target_hours__isnull=True)

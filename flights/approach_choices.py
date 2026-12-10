@@ -3,7 +3,10 @@
 RNAV entries identify the line of minima; CAT II/III remain explicit ILS
 variants. Historical generic choices remain accepted without guessing minima.
 """
+VISUAL_APPROACH = 'VISUAL'
+
 APPROACH_CHOICES = (
+    (VISUAL_APPROACH, 'Visual'),
     ('ILS', 'ILS'), ('CATII', 'ILS CAT II'), ('CATIII', 'ILS CAT III'),
     ('GLS', 'GLS'), ('PAR', 'PAR'),
     ('LNAV', 'RNAV (GPS) — LNAV'), ('LP', 'RNAV (GPS) — LP'),
