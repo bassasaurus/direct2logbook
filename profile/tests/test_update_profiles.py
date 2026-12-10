@@ -123,3 +123,12 @@ class UpdateProfilesTests(TestCase):
         self.assertFalse(BillingProvisioning.objects.filter(user=second).exists())
         self.customer.assert_called_once()
         self.subscription.assert_called_once()
+
+    def test_alpha_beta_enrollments_are_not_counted_or_provisioned_by_batch(self):
+        from accounts.models import EarlyAccessEnrollment
+        for phase in ('alpha', 'beta'):
+            user = self.user('early-'+phase)
+            EarlyAccessEnrollment.objects.create(user=user, phase=phase)
+        self.assertEqual(update_profiles(), 0)
+        self.customer.assert_not_called()
+        self.subscription.assert_not_called()
