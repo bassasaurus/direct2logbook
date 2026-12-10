@@ -83,3 +83,32 @@ class TrainingPushDelivery(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['event', 'session'], name='push_event_session_unique')]
+
+
+class MobileRelease(models.Model):
+    channel = models.CharField(max_length=16, unique=True, choices=[
+        ('testflight', 'iOS TestFlight'), ('app_store', 'iOS App Store'), ('google_play', 'Android Google Play'),
+    ])
+    version = models.CharField(max_length=24, help_text='Released version, for example 0.32.0.')
+    build = models.PositiveBigIntegerField(help_text='Native build number / Android version code.')
+    download_url = models.URLField(help_text='Official store or TestFlight invitation link accessible to these users.')
+    available = models.BooleanField(default=False, help_text='Enable only after this build is available to ALL users on this channel. Leave disabled during review, processing, or staged rollout.')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        from .mobile_releases import version_parts, validate_release_url
+        from django.core.exceptions import ValidationError
+        super().clean()
+        try:
+            version_parts(self.version)
+        except ValueError as error:
+            raise ValidationError({'version': str(error)}) from error
+        if not self.build or self.build < 1:
+            raise ValidationError({'build': 'Enter a positive native build number.'})
+        try:
+            validate_release_url(self.channel, self.download_url)
+        except (ValueError, ValidationError) as error:
+            raise ValidationError({'download_url': 'Use the official HTTPS download link for this channel.'}) from error
+
+    def __str__(self):
+        return f'{self.get_channel_display()} — {self.version} ({self.build})'

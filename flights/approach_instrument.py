@@ -13,3 +13,10 @@ def approach_instrument_errors(count, actual, simulated):
     except (InvalidOperation, ValueError):
         pass  # The individual field validators explain malformed numbers.
     return {}
+
+
+def instrument_approach_count(rows):
+    """Visual approaches are recorded but do not require instrument time."""
+    from flights.approach_choices import VISUAL_APPROACH
+    return sum(row.get('number') or 0 for row in rows
+               if row.get('approach_type') != VISUAL_APPROACH)

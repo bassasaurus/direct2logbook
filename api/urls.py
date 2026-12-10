@@ -1,3 +1,4 @@
+from .mobile_releases import MobileReleaseView
 from .mobile_training_updates import TrainingUpdatesView
 from .push_notifications import MobilePushDeviceView, TrainingPushOpenView
 from .mobile_certificate_progress import MobileCertificateProgressView
@@ -49,6 +50,7 @@ urlpatterns = [
     path('mobile/flights/<int:flight_id>/lesson-form/', MobileLessonFormView.as_view(), name='mobile_lesson_form'),
     path('mobile/certificate-settings/', PilotCertificateSettingsView.as_view(), name='mobile_certificate_settings'),
     path('mobile/flights/lesson-status/', FlightLessonStatusView.as_view(), name='mobile_flight_lesson_status'),
+    path('mobile/releases/', MobileReleaseView.as_view(), name='mobile_release'),
     path('mobile/device-session/', DeviceSessionUpgradeView.as_view(), name='mobile_device_session'),
     path('mobile/logout/', DeviceLogoutView.as_view(), name='mobile_logout'),
     path('mobile/instructor-settings/', InstructorSettingsView.as_view(), name='mobile_instructor_settings'),

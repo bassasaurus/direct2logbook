@@ -295,19 +295,15 @@ class FlightSerializer(FriendlyValidationSerializer):
         prepare_flight_rule(attrs, self.instance, owner)
         from flights.approach_locations import route_airports
         allowed_airports = route_airports(attrs.get('route', getattr(self.instance, 'route', '')))
-        effective = {row.pk: {'airport': row.airport, 'number': row.number} for row in
+        effective = {row.pk: {'airport': row.airport, 'number': row.number, 'approach_type': row.approach_type} for row in
                      self.instance.approach_set.all()} if self.instance else {}
         for index, row in enumerate(getattr(self, '_validated_approaches', [])):
             key = row.get('id', f'new-{index}')
             effective[key] = {**effective.get(key, {}), **row}
         if any(row.get('airport') and row['airport'] not in allowed_airports for row in effective.values()):
             raise serializers.ValidationError({'approaches': 'Choose an airport from the route.'})
-        from flights.approach_instrument import approach_instrument_errors
-        incoming = getattr(self, '_validated_approaches', [])
-        replaced_ids = {row.get('id') for row in incoming if row.get('id')}
-        count = sum(row.get('number', 0) or 0 for row in incoming)
-        if self.instance:
-            count += sum(self.instance.approach_set.exclude(pk__in=replaced_ids).values_list('number', flat=True))
+        from flights.approach_instrument import approach_instrument_errors, instrument_approach_count
+        count = instrument_approach_count(effective.values())
         instrument_errors = approach_instrument_errors(count,
             attrs.get('instrument', getattr(self.instance, 'instrument', None)),
             attrs.get('simulated_instrument', getattr(self.instance, 'simulated_instrument', None)))

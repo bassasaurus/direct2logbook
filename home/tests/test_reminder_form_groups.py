@@ -16,7 +16,7 @@ class ReminderFormGroupTests(TestCase):
         milestone = MilestoneForm(user=self.user)
         self.assertEqual({key for key, _ in regulatory.fields['kind'].choices}, {'expiration', 'flight_review', 'instructor_renewal', 'ipc'})
         self.assertEqual({key for key, _ in milestone.fields['kind'].choices},
-                         {'flight_time', 'time_in_type', 'crew_in_type', 'company_time', 'flight_condition'})
+                         {'flight_time', 'time_in_type', 'crew_in_type', 'company_time', 'flight_condition', 'category_class'})
         self.assertFalse(RegulatoryReminderForm({'kind': 'flight_time', 'target_hours': '100'}, user=self.user).is_valid())
         self.assertFalse(MilestoneForm({'kind': 'expiration', 'title': 'IPC', 'due_date': '2027-01-01'}, user=self.user).is_valid())
 

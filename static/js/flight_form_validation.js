@@ -29,6 +29,7 @@
     });
     const hasApproaches = Object.keys(values).some(name => /^approach_set-\d+-number$/.test(name)
       && !values[name.slice(0, -6) + 'DELETE']
+      && values[name.slice(0, -6) + 'approach_type'] !== 'VISUAL'
       && ['approach_type', 'airport', 'runway', 'number'].some(field =>
         String(values[name.slice(0, -6) + field] ?? '').trim() !== ''));
     if (hasApproaches && !(Number(values.instrument) > 0 || Number(values.simulated_instrument) > 0))

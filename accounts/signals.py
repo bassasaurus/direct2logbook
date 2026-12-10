@@ -84,3 +84,9 @@ def start_activity_clock(sender, instance, created, raw=False, using='default', 
     if created and not raw:
         from .models import AccountActivity
         AccountActivity.objects.using(using).get_or_create(user_id=instance.pk)
+
+
+@receiver(user_signed_up, dispatch_uid='accounts.enroll_early_access')
+def enroll_early_access_signup(sender, user, **kwargs):
+    from .early_access import enroll_signup
+    enroll_signup(user)

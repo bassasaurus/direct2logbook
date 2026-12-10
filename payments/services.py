@@ -320,7 +320,7 @@ def verify_provisioning_owner(record, processing_token):
 
 def provision_trial(user):
     """
-    Provision a 14-day Stripe trial after email verification.
+    Provision a 30-day Stripe trial after email verification.
 
     Prevent concurrent provisioning attempts and block automatic retries
     when the outcome of a Stripe operation is uncertain.
@@ -333,6 +333,10 @@ def provision_trial(user):
         raise BillingProvisioningError(
             "Email address must be verified first"
         )
+
+    from accounts.models import EarlyAccessEnrollment
+    if EarlyAccessEnrollment.objects.filter(user=user).exists():
+        return Profile.objects.get(user=user)
 
     stripe.api_key = settings.STRIPE_SECRET_KEY
 

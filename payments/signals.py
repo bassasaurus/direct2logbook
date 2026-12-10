@@ -35,6 +35,10 @@ def queue_trial_after_email_confirmation(sender, request, email_address, **kwarg
     if not email_address.verified:
         return
 
+    from accounts.models import EarlyAccessEnrollment
+    if EarlyAccessEnrollment.objects.filter(user_id=email_address.user_id).exists():
+        return
+
     # Persist queue intent before commit, so a lost publication can be monitored.
     BillingProvisioning.objects.using(email_address._state.db).get_or_create(user_id=email_address.user_id)
     transaction.on_commit(
@@ -49,6 +53,11 @@ def queue_trial_after_verified_google_signup(sender, request, user, sociallogin=
     if sociallogin is None or sociallogin.account.provider not in ('google', 'apple', 'facebook'):
         return
     if not EmailAddress.objects.filter(user=user, email=user.email, verified=True).exists():
+        return
+    from accounts.early_access import enroll_signup
+    from accounts.models import EarlyAccessEnrollment
+    enroll_signup(user)
+    if EarlyAccessEnrollment.objects.filter(user=user).exists():
         return
     BillingProvisioning.objects.using(user._state.db).get_or_create(user_id=user.pk)
     transaction.on_commit(partial(publish_trial_provisioning, user.pk), using=user._state.db)

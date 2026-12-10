@@ -34,7 +34,7 @@ class CertificatesForm(forms.ModelForm):
         model = Profile
         fields = (
             'student_pilot_certificate', 'sport_pilot_certificate', 'recreational_pilot_certificate',
-            'private_pilot_certificate', 'commercial_pilot_certificate', 'atp_certificate',
+            'private_pilot_certificate', 'instrument_rating', 'commercial_pilot_certificate', 'atp_certificate',
             'flight_instructor_certificate', 'instrument_instructor', 'multi_engine_instructor',
             'ground_instructor', 'advanced_ground_instructor', 'flight_engineer',
         )
@@ -43,6 +43,7 @@ class CertificatesForm(forms.ModelForm):
             'sport_pilot_certificate': 'Sport Pilot',
             'recreational_pilot_certificate': 'Recreational Pilot',
             'private_pilot_certificate': 'Private Pilot',
+            'instrument_rating': 'Instrument Rating',
             'commercial_pilot_certificate': 'Commercial Pilot',
             'atp_certificate': 'Airline Transport Pilot (ATP)',
             'flight_instructor_certificate': 'Flight Instructor',

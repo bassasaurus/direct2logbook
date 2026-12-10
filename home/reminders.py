@@ -59,6 +59,16 @@ def milestone_hours(reminder, today, all_hours=None):
             return Decimal('0')
         return AllTotal.objects.filter(user=reminder.user_id, total='All').values_list(
             reminder.condition, flat=True).first() or Decimal('0')
+    if reminder.kind == Reminder.Kind.CATEGORY_CLASS:
+        from flights.aircraft_classification import SUMMARY_CLASSIFICATIONS
+        from flights.models import Imported
+        from django.db.models import Sum
+        category, klass = SUMMARY_CLASSIFICATIONS[reminder.classification]
+        filters = {'user_id': reminder.user_id, 'aircraft_type__aircraft_category': category,
+                   'aircraft_type__aircraft_class': klass}
+        logged = Flight.objects.filter(**filters).exclude(simulator=True).aggregate(hours=Sum('duration'))['hours'] or Decimal('0')
+        carried = Imported.objects.filter(**filters).aggregate(hours=Sum('total_time'))['hours'] or Decimal('0')
+        return logged + carried
     if reminder.kind == Reminder.Kind.COMPANY_TIME:
         if not reminder.company_start_date:
             return Decimal('0')
@@ -96,7 +106,7 @@ def reminder_notice(reminder, today, hours, *, respect_dismissal=True, include_a
         if remaining <= 0:
             message = f'You reached {reminder.milestone_label()}.'
             severity = 'success'
-        elif (remaining <= 10 and (reminder.kind in (Reminder.Kind.FLIGHT_TIME, Reminder.Kind.COMPANY_TIME, Reminder.Kind.FLIGHT_CONDITION) or reminder.aircraft_id)):
+        elif (remaining <= 10 and (reminder.kind in (Reminder.Kind.FLIGHT_TIME, Reminder.Kind.COMPANY_TIME, Reminder.Kind.FLIGHT_CONDITION, Reminder.Kind.CATEGORY_CLASS) or reminder.aircraft_id)):
             message = f'{remaining:.1f} hours to go. {reminder.milestone_label(hours)}.'
             severity = 'success'
         elif include_all_milestones:

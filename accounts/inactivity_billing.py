@@ -13,6 +13,10 @@ TERMINAL_STATUSES = frozenset({'canceled', 'incomplete_expired'})
 def billing_protects_account(user, now):
     profile = Profile.objects.filter(user=user).first()
     record = BillingProvisioning.objects.filter(user=user).first()
+    from .early_access import early_access_status
+    early = early_access_status(user.pk, now=now)
+    if early and early['active']:
+        return True
     if profile and profile.free_access:
         return True
     if record and (record.status == BillingProvisioning.Status.PROCESSING or record.outcome_uncertain):

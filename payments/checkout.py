@@ -66,11 +66,23 @@ def start_checkout(request):
             profile = get_object_or_404(Profile.objects.select_for_update(), user=request.user)
             if profile.free_access:
                 return unavailable(request, 'Your account already has free access. No subscription is needed.', 409)
-            if not (profile.customer_id and profile.subscription_id and profile.end_date):
+            from accounts.models import EarlyAccessEnrollment
+            early_member = EarlyAccessEnrollment.objects.filter(user=request.user).exists()
+            if not early_member and not (profile.customer_id and profile.subscription_id and profile.end_date):
                 return unavailable(request, 'Your billing account is still being set up. Please try again from your profile shortly.', 409)
             billing = BillingProvisioning.objects.filter(user=request.user).first()
             if billing and (billing.status == BillingProvisioning.Status.PROCESSING or billing.outcome_uncertain):
                 return unavailable(request, 'Your billing account needs confirmation before checkout. Please contact support.', 409)
+            if early_member and not profile.customer_id:
+                from allauth.account.models import EmailAddress
+                if not EmailAddress.objects.filter(user=request.user, verified=True).exists():
+                    return unavailable(request, 'Verify your email before subscribing.', 409)
+                customer = stripe_data(stripe.Customer.create(
+                    email=request.user.email, name=request.user.get_full_name(),
+                    metadata={'direct2logbook_user_id': str(request.user.pk)},
+                    idempotency_key=f'd2l-beta-checkout-customer-{request.user.pk}', api_key=settings.STRIPE_SECRET_KEY))
+                profile.customer_id = customer['id']
+                profile.save(update_fields=['customer_id'])
             # Check Stripe too: a recent purchase may not yet have reached the webhook.
             subscriptions = stripe.Subscription.list(
                 customer=profile.customer_id, status='all', limit=100, api_key=settings.STRIPE_SECRET_KEY)

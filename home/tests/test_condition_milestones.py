@@ -38,7 +38,7 @@ class FlightConditionMilestoneTests(TestCase):
                 self.assertEqual(reminder_groups([{'kind': reminder.kind}])[1]['rows'], [{'kind': reminder.kind}])
 
     def test_choice_required_and_invalid_values_rejected(self):
-        for value in ('', 'night', 'total_time', 'user_id'):
+        for value in ('', 'total_time', 'user_id'):
             form = MilestoneForm({'kind': 'flight_condition', 'condition': value, 'target_hours': '100'}, user=self.user)
             self.assertFalse(form.is_valid())
             self.assertIn('condition', form.errors)
@@ -69,3 +69,17 @@ class FlightConditionMilestoneTests(TestCase):
         form = MilestoneForm({'kind': 'flight_time', 'target_hours': '200'}, instance=reminder, user=self.user)
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.save_for_user(self.user).condition, '')
+
+    def test_category_class_milestone_requires_valid_classification_and_syncs(self):
+        for value in ('', 'bad'):
+            form = MilestoneForm({'kind': 'category_class', 'classification': value, 'target_hours': '100'}, user=self.user)
+            self.assertFalse(form.is_valid())
+            self.assertIn('classification', form.errors)
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                Reminder.objects.create(user=self.user, kind='category_class', classification=value, target_hours=100)
+        response = self.mobile.post(reverse('mobile_manage_reminders'),
+            {'kind': 'category_class', 'classification': 'ASEL', 'target_hours': '100'}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['classification'], 'ASEL')
+        reminder = Reminder.objects.get(pk=response.data['id'])
+        self.assertEqual(milestone_hours(reminder, date.today()), Decimal('0'))

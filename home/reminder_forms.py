@@ -33,8 +33,8 @@ class ReminderForm(forms.ModelForm):
     class Meta:
         model = Reminder
         fields = ('title', 'kind', 'due_date', 'aircraft', 'crew_position', 'company',
-                  'company_start_date', 'company_end_date', 'target_hours', 'last_qualifying_date', 'completion_type', 'condition', 'instructor_period_start', 'ipc_completed_date', 'ipc_category')
-        labels = {'ipc_category': 'IPC Category', 'kind': 'Reminder Type', 'aircraft': 'Aircraft Type', 'crew_position': 'Crew Position',
+                  'company_start_date', 'company_end_date', 'target_hours', 'last_qualifying_date', 'completion_type', 'condition', 'instructor_period_start', 'ipc_completed_date', 'ipc_category', 'classification')
+        labels = {'classification': 'Category / Class', 'ipc_category': 'IPC Category', 'kind': 'Reminder Type', 'aircraft': 'Aircraft Type', 'crew_position': 'Crew Position',
                   'last_qualifying_date': 'Last Qualifying Date', 'completion_type': 'Completion Type', 'condition': 'Flight Condition', 'ipc_completed_date': 'IPC Completion Date', 'instructor_period_start': 'Recent Experience Period Start Date',
                   'company_start_date': 'Start date', 'company_end_date': 'End date (optional)'}
         help_texts = {'instructor_period_start': 'Use the start month on your recent-experience record. This may be the retained prior due month after early renewal. Due at month-end, 24 months later; this is a recent-experience deadline, not certificate expiration.','completion_type': 'Select only a qualifying event under 14 CFR 61.56. WINGS requires a completed phase, not individual credits.',
@@ -45,6 +45,7 @@ class ReminderForm(forms.ModelForm):
             'completion_type': forms.Select(attrs={'class': 'form-select'}),
             'instructor_period_start': NamedDateInput(format='%b %d, %Y', attrs={'type': 'text', 'class': 'form-control reminder-date'}),
             'ipc_completed_date': NamedDateInput(format='%b %d, %Y', attrs={'type': 'text', 'class': 'form-control reminder-date'}),
+            'classification': forms.Select(attrs={'class': 'form-select'}),
             'condition': forms.Select(attrs={'class': 'form-select'}),
             'kind': forms.Select(attrs={'class': 'form-select'}),
             'aircraft': forms.Select(attrs={'class': 'form-select'}),
@@ -128,6 +129,11 @@ class ReminderForm(forms.ModelForm):
         if kind != Reminder.Kind.FLIGHT_REVIEW:
             cleaned['last_qualifying_date'] = None
             cleaned['completion_type'] = ''
+        if kind == Reminder.Kind.CATEGORY_CLASS:
+            if not cleaned.get('classification') and 'classification' not in self.errors:
+                self.add_error('classification', 'Choose a category / class.')
+        else:
+            cleaned['classification'] = ''
         if kind == Reminder.Kind.FLIGHT_CONDITION:
             if not cleaned.get('condition') and 'condition' not in self.errors:
                 self.add_error('condition', 'Choose a flight condition.')

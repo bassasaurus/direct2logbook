@@ -30,6 +30,19 @@ class InstrumentPresentationTests(TestCase):
         with patch('django.utils.timezone.localdate', return_value=today):
             return instrument_recency(self.user, category='A')
 
+    def test_visual_approaches_do_not_count_or_extend_instrument_currency(self):
+        self.approaches(date(2026, 3, 1), count=5)
+        flight = Flight.objects.get(date=date(2026, 3, 1))
+        Approach.objects.create(flight_object=flight, approach_type='VISUAL', number=10)
+        snapshot = self.snapshot(date(2026, 3, 20))
+        self.assertEqual(snapshot['appr_quantity'], 5)
+        self.assertFalse(snapshot['ifr_current'])
+        Approach.objects.filter(flight_object=flight, approach_type='ILS').delete()
+        snapshot = self.snapshot(date(2026, 3, 20))
+        self.assertEqual(snapshot['appr_quantity'], 0)
+        self.assertIsNone(snapshot['appr_current_date'])
+        self.assertEqual(snapshot['next_instrument_requirement']['approaches_needed'], 6)
+
     def test_recent_ipc_sets_month_end_expiry_without_contradictory_missing_tasks(self):
         self.ipc(date(2026, 1, 12))
         result = self.snapshot(date(2026, 3, 1))

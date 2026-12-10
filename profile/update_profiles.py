@@ -21,6 +21,7 @@ def update_profiles():
         customer_id='',
         subscription_id='',
         user__is_active=True,
+        user__early_access_enrollment__isnull=True,
         user__emailaddress__verified=True,
         user__emailaddress__email__iexact=F('user__email'),
     ).select_related('user').distinct().order_by('pk')

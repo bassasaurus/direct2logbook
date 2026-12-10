@@ -155,3 +155,26 @@ class OnDemandCheckoutTests(TestCase):
         response = self.client.get(reverse('profile'))
         self.assertNotContains(response, 'Switch to yearly')
         self.assertContains(response, 'Cancel subscription')
+
+    def test_beta_member_explicitly_chooses_checkout_without_automatic_trial_or_charge(self):
+        from accounts.models import EarlyAccessEnrollment, ReleasePhase
+        from allauth.account.models import EmailAddress
+        EarlyAccessEnrollment.objects.create(user=self.user, phase='beta')
+        EmailAddress.objects.create(user=self.user, email='beta-checkout@example.test', primary=True, verified=True)
+        ReleasePhase.objects.filter(pk=1).update(phase='public', public_started_at=timezone.now())
+        p = self.user.profile
+        p.customer_id = p.subscription_id = ''
+        p.end_date = None
+        p.trial = False
+        p.save()
+        self.subscriptions.return_value = SimpleNamespace(auto_paging_iter=lambda:iter([]))
+        with patch('payments.checkout.stripe.Customer.create', return_value={'id':'cus_beta'}) as customer:
+            data = self.form()
+            customer.assert_not_called()
+            self.assertEqual(self.client.post(self.url, data).status_code, 303)
+            customer.assert_called_once()
+        self.assertEqual(self.create.call_args.kwargs['customer'], 'cus_beta')
+        self.assertNotIn('trial_period_days', self.create.call_args.kwargs)
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.customer_id, 'cus_beta')
+        self.assertEqual(self.user.profile.subscription_id, '')

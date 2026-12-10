@@ -34,6 +34,7 @@ class Profile(models.Model):
     sport_pilot_certificate = models.BooleanField(default=False)
     recreational_pilot_certificate = models.BooleanField(default=False)
     private_pilot_certificate = models.BooleanField(default=False)
+    instrument_rating = models.BooleanField(default=False)
     commercial_pilot_certificate = models.BooleanField(default=False)
     atp_certificate = models.BooleanField(default=False)
     cfi_features_enabled = models.BooleanField(default=False)
@@ -125,6 +126,7 @@ class Reminder(models.Model):
         CREW_IN_TYPE = 'crew_in_type', 'Crew Position in Type'
         COMPANY_TIME = 'company_time', 'Time at Company'
         FLIGHT_CONDITION = 'flight_condition', 'Flight Conditions'
+        CATEGORY_CLASS = 'category_class', 'Category / Class Time'
 
     class CompletionType(models.TextChoices):
         FLIGHT_REVIEW = 'flight_review', 'Flight Review'
@@ -143,12 +145,17 @@ class Reminder(models.Model):
         PIC = 'pilot_in_command', 'PIC'
         SIC = 'second_in_command', 'SIC'
         SOLO = 'solo', 'Solo'
-        DUAL = 'dual', 'Dual'
+        DUAL = 'dual', 'Dual Received'
         CFI = 'instructor', 'CFI'
         SIM = 'simulator', 'Sim'
-        XC = 'cross_country', 'Cross-country'
+        XC = 'cross_country', 'Cross-Country (XC)'
+        NIGHT = 'night', 'Night'
+        ACTUAL = 'instrument', 'Actual Instrument'
+        SIMULATED = 'simulated_instrument', 'Simulated Instrument'
 
-    condition = models.CharField(max_length=17, choices=FlightCondition.choices, blank=True)
+    from flights.aircraft_classification import CLASSIFICATION_CHOICES
+    classification = models.CharField(max_length=8, choices=CLASSIFICATION_CHOICES, blank=True, default='')
+    condition = models.CharField(max_length=20, choices=FlightCondition.choices, blank=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     title = models.CharField(max_length=80)
     kind = models.CharField(max_length=24, choices=Kind.choices)
@@ -217,6 +224,8 @@ class Reminder(models.Model):
             if current_hours is not None:
                 return f'{self.company} {hours}'
             return f'{hours} hours at {self.company}'
+        if self.kind == self.Kind.CATEGORY_CLASS:
+            return f'{self.get_classification_display()} {hours}'
         if not self.aircraft_id:
             return 'Select an aircraft type'
         position = f' {self.get_crew_position_display()}' if self.kind == self.Kind.CREW_IN_TYPE else ''

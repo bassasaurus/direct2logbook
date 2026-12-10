@@ -11,8 +11,9 @@ def flight_errors(values, aircraft=None, tailnumber=None):
     for name in ('device_type', 'device_id', 'atd_type'):
         data.setdefault(name, '')
     errors = validate_flight(data, instance)
-    from flights.approach_instrument import approach_instrument_errors
-    errors.update(approach_instrument_errors(values.get('approaches'), values.get('instrument'), values.get('simulated_instrument')))
+    from flights.approach_instrument import approach_instrument_errors, instrument_approach_count
+    count = instrument_approach_count(values['approach_details']) if 'approach_details' in values else values.get('approaches')
+    errors.update(approach_instrument_errors(count, values.get('instrument'), values.get('simulated_instrument')))
     # The file's names are validated before this point. Resolve their identities
     # and category-dependent requirements after completing Aircraft/Tailnumbers.
     if values.get('registration') and tailnumber is None:

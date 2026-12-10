@@ -28,6 +28,34 @@ class ApproachIntegrityTests(APITestCase):
         self.data=dict(date='11/30/2026',duration='1.5',aircraft_type='C172',registration='N12345',
             route='KIAH-KCLL',pilot_in_command=True,operating_rule='91',instrument='0.1')
 
+    def test_visual_can_save_without_instrument_but_mixed_and_retyped_rows_require_it(self):
+        data = {**self.data, 'instrument': '0', 'simulated_instrument': '0',
+                'approaches': [{'approach_type': 'VISUAL', 'number': 1, 'airport': 'KIAH', 'runway': '18R'}]}
+        response = self.client.post('/api/flights/', data, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        flight = Flight.objects.get(pk=response.data['id'])
+        approach = flight.approach_set.get()
+        url = f'/api/flights/{flight.pk}/'
+        self.assertEqual(self.client.patch(url, {'remarks': 'Visual only'}, format='json').status_code, 200)
+        response = self.client.patch(url, {'approaches': [{'id': approach.pk, 'approach_type': 'ILS', 'number': 1, 'airport': 'KIAH', 'runway': '18R'}]}, format='json')
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn('instrument', response.data)
+        response = self.client.post('/api/flights/', {**data, 'approaches': data['approaches'] +
+            [{'approach_type': 'ILS', 'number': 1, 'airport': 'KIAH', 'runway': '18R'}]}, format='json')
+        self.assertEqual(response.status_code, 400, response.data)
+        from csv_app.flight_rules import flight_errors
+        errors = flight_errors({'date': date(2026, 11, 30), 'duration': '1.5',
+            'instrument': 0, 'simulated_instrument': 0, 'approaches': 1,
+            'approach_details': data['approaches']})
+        self.assertNotIn('instrument', errors)
+        from flights.forms import ApproachFormSet
+        formset = ApproachFormSet(data={'approach_set-TOTAL_FORMS': '1', 'approach_set-INITIAL_FORMS': '0',
+            'route': 'KIAH-KCLL', 'instrument': '0', 'simulated_instrument': '0',
+            'approach_set-0-approach_type': 'VISUAL', 'approach_set-0-number': '1',
+            'approach_set-0-airport': 'KIAH', 'approach_set-0-runway': '18R'},
+            instance=Flight(route='KIAH-KCLL', instrument=0, simulated_instrument=0))
+        self.assertTrue(formset.is_valid(), (formset.errors, formset.non_form_errors()))
+
     def test_api_rejects_incomplete_invalid_and_zero_approaches_without_saving_flight(self):
         for approach in ({'approach_type':'ILS','number':''},{'approach_type':'ILS'},
                          {'approach_type':'ILS','number':None},{'approach_type':'ILS','number':0},

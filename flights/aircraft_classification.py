@@ -37,3 +37,9 @@ def class_display(category, aircraft_class):
 def summary_key(category, aircraft_class):
     return next((key for key, pair in SUMMARY_CLASSIFICATIONS.items()
                  if pair == (category, aircraft_class)), None)
+
+
+CLASSIFICATION_CHOICES = tuple(
+    (key, f"{dict(CATEGORY_CHOICES)[category]} — {dict(CLASS_CHOICES)[klass]}" if klass else dict(CATEGORY_CHOICES)[category])
+    for key, (category, klass) in SUMMARY_CLASSIFICATIONS.items()
+)

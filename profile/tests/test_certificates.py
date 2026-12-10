@@ -20,7 +20,7 @@ class CertificateProfileTests(TestCase):
     def test_profile_displays_independent_checkboxes_without_inferred_selections(self):
         page = self.client.get(reverse('profile'))
         for text in ('Certificates Held', 'Student Pilot', 'Sport Pilot', 'Recreational Pilot',
-                     'Private Pilot', 'Commercial Pilot', 'Airline Transport Pilot (ATP)',
+                     'Private Pilot', 'Instrument Rating', 'Commercial Pilot', 'Airline Transport Pilot (ATP)',
                      'Flight Instructor', 'Instrument Instructor', 'Multi-Engine Instructor',
                      'Ground Instructor', 'Advanced Ground Instructor', 'Flight Engineer'):
             self.assertContains(page, text)
@@ -29,7 +29,7 @@ class CertificateProfileTests(TestCase):
             self.assertContains(page, f'type="checkbox" name="{field}"')
 
     def test_multiple_certificates_save_to_authenticated_account_only(self):
-        selected = ['private_pilot_certificate', 'commercial_pilot_certificate', 'atp_certificate']
+        selected = ['instrument_rating', 'private_pilot_certificate', 'commercial_pilot_certificate', 'atp_certificate']
         data = {field: 'on' for field in selected}
         data.update(user=self.other.pk, id=self.other.profile.pk)
         response = self.client.post(reverse('profile'), data)
@@ -83,3 +83,8 @@ class CertificateProfileTests(TestCase):
     def test_database_rejects_advanced_rating_without_ground_instructor(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
             Profile.objects.filter(pk=self.user.profile.pk).update(advanced_ground_instructor=True)
+
+    def test_certificate_form_uses_shared_saved_state(self):
+        page = self.client.get(reverse('profile'))
+        self.assertContains(page, 'data-certificates-form data-save-state="true"')
+        self.assertContains(page, 'disabled data-save-status="saved">Saved</button>')

@@ -22,6 +22,9 @@ from payments.models import BillingProvisioning
                    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 class AdditionalSocialProviderTests(TestCase):
     def setUp(self):
+        # These existing cases verify ordinary public-launch trial provisioning.
+        from accounts.models import ReleasePhase
+        ReleasePhase.objects.filter(pk=1).update(phase='public')
         cache.clear()
         self.addCleanup(cache.clear)
         self.apps = {}
@@ -124,3 +127,24 @@ class AdditionalSocialProviderTests(TestCase):
             send_google_welcome.run(user.pk, 'http://testserver/home/', provider)
             self.assertIn(f'using {provider.title()}', mail.outbox[-1].body)
             self.assertNotIn('using Google', mail.outbox[-1].body)
+
+    @patch('payments.signals.provision_trial_task.apply_async')
+    @patch('accounts.signals.send_google_welcome.apply_async')
+    def test_verified_beta_provider_signup_enrolls_without_billing(self, welcome, trial):
+        from accounts.models import ReleasePhase, EarlyAccessEnrollment
+        from profile.access import has_logbook_access
+        ReleasePhase.objects.filter(pk=1).update(phase='beta')
+        for provider in self.apps:
+            with self.subTest(provider=provider):
+                welcome.reset_mock()
+                user = get_user_model().objects.create_user(username='beta-'+provider, email=provider+'@example.test')
+                EmailAddress.objects.create(user=user, email=user.email, verified=True)
+                request = SimpleNamespace(build_absolute_uri=lambda path: 'http://testserver'+path)
+                login = SimpleNamespace(account=SimpleNamespace(provider=provider))
+                with self.captureOnCommitCallbacks(execute=True):
+                    user_signed_up.send(sender=type(user), request=request, user=user, sociallogin=login)
+                self.assertEqual(EarlyAccessEnrollment.objects.get(user=user).phase, 'beta')
+                self.assertTrue(has_logbook_access(user.profile))
+                trial.assert_not_called()
+                welcome.assert_called_once()
+                self.assertFalse(BillingProvisioning.objects.filter(user=user).exists())

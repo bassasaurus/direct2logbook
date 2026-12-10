@@ -167,3 +167,11 @@ test('any filled approach field triggers instrument requirement', () => {
     assert.ok(flightEntryErrors(values,simulatorEntryErrors).simulated_instrument,field);
   }
 });
+
+
+test('visual-only approaches do not require instrument time; mixed rows still do', () => {
+  const values={...valid,'approach_set-0-approach_type':'VISUAL','approach_set-0-number':'1','approach_set-0-runway':'18R'};
+  assert.deepEqual(flightEntryErrors(values,simulatorEntryErrors),{});
+  const mixed={...values,'approach_set-1-approach_type':'ILS','approach_set-1-number':'1','approach_set-1-runway':'18R'};
+  assert.ok(flightEntryErrors(mixed,simulatorEntryErrors).instrument);
+});

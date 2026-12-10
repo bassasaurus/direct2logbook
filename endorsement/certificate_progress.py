@@ -230,7 +230,7 @@ def certificate_progress(user, category='A', today=None, aircraft_class='', path
     attach_tower_airports(rows)
     approaches = {}
     from flights.models import Approach
-    for item in Approach.objects.filter(flight_object__user=user, flight_object__date__lte=today).values('flight_object_id','approach_type','number'):
+    for item in Approach.objects.filter(flight_object__user=user, flight_object__date__lte=today).exclude(approach_type='VISUAL').values('flight_object_id','approach_type','number'):
         approaches.setdefault(item['flight_object_id'], []).append(item)
     if category == 'A':
         credit = instrument_airplane_device_credit(user)['device_credit']

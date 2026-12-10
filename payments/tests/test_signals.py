@@ -12,6 +12,9 @@ from payments.models import BillingProvisioning
 
 class EmailConfirmedProvisioningTests(TestCase):
     def setUp(self):
+        # These tests exercise the ordinary public-launch trial pathway.
+        from accounts.models import ReleasePhase
+        ReleasePhase.objects.filter(pk=1).update(phase='public')
         self.user = get_user_model().objects.create_user(
             username="confirmed_trial_user",
             email="confirmed_trial@example.com",

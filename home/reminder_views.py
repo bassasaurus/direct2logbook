@@ -24,7 +24,7 @@ def manage_reminders(request, pk=None, reminder_kind=None):
         reminder = editable.filter(kind=reminder_kind).order_by('-pk').first()
     selected_kind = request.POST.get('kind') or (reminder.kind if reminder else reminder_kind or request.GET.get('kind'))
     inferred_group = 'milestones' if selected_kind in (
-        Reminder.Kind.FLIGHT_TIME, Reminder.Kind.TIME_IN_TYPE, Reminder.Kind.CREW_IN_TYPE, Reminder.Kind.COMPANY_TIME, Reminder.Kind.FLIGHT_CONDITION,
+        Reminder.Kind.FLIGHT_TIME, Reminder.Kind.TIME_IN_TYPE, Reminder.Kind.CREW_IN_TYPE, Reminder.Kind.COMPANY_TIME, Reminder.Kind.FLIGHT_CONDITION, Reminder.Kind.CATEGORY_CLASS,
     ) else 'regulatory'
     group = inferred_group if reminder else request.POST.get('reminder_group') or request.GET.get('group') or inferred_group
     if group not in ('regulatory', 'milestones'):
@@ -143,7 +143,7 @@ def web_reminder_action(request):
         from home.regulatory_preferences import apply_action
         today = timezone.localdate(timezone=utc_timezone.utc)
         days = request.POST.get('days')
-        if action not in ('snooze', 'dismiss', 'restore') or (action == 'snooze' and days not in ('1', '3', '7', '14')):
+        if action not in ('snooze', 'dismiss', 'restore') or (action == 'snooze' and days not in ('1', '3', '7', '14', '30')):
             return redirect('home')
         until = today + timedelta(days=30 if action == 'dismiss' else int(days) if action == 'snooze' else 0)
         try:

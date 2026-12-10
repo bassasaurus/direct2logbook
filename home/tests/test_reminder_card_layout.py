@@ -44,3 +44,15 @@ class ReminderCardLayoutTests(TestCase):
         self.assertContains(page, 'Nov 30, 2026 — Completed WINGS Phase')
         self.assertNotContains(page, 'Last recorded completion:')
         self.assertContains(page, f'data-reminder-id="{row.pk}"', count=1)
+
+
+    def test_dashboard_due_row_preserves_expired_severity_and_actions_are_text(self):
+        from django.template.loader import render_to_string
+        notice = {'kind': 'ipc', 'title': 'IFR — Airplane', 'message': 'Expired Nov 30, 2026',
+                  'severity': 'danger', 'web_action_token': 'test-token'}
+        html = render_to_string('home/dashboard_reminder_item.html', {'reminder': notice})
+        self.assertIn('reminder-due-line reminder-due-danger', html)
+        self.assertIn('Expired Nov 30, 2026', html)
+        self.assertIn('btn btn-link p-0', html)
+        self.assertNotIn('btn-outline', html)
+        self.assertNotIn('<hr', html)

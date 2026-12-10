@@ -9,6 +9,15 @@ from accounts.activity import record_activity
 
 
 class DeviceTokenAuthentication(TokenAuthentication):
+    def authenticate(self, request):
+        result = super().authenticate(request)
+        if result:
+            from accounts.early_access import blocks_record_write
+            if blocks_record_write(result[0], request.method, request.path):
+                from rest_framework.exceptions import PermissionDenied
+                raise PermissionDenied('Your beta access has ended. Subscribe to add or change records. Viewing and export remain available.')
+        return result
+
     def authenticate_credentials(self, key):
         if not key.startswith('d2l_'):
             user, token = super().authenticate_credentials(key)

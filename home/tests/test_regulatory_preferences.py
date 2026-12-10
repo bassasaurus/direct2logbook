@@ -82,7 +82,7 @@ class RegulatoryPreferenceTests(TestCase):
         self.assertEqual(state['generations'][row['preference_key']], 1)
 
     def test_account_isolation_validation_and_category_separation(self):
-        self.assertEqual(self.act('snooze', '2026-12-15').status_code, 400)
+        self.assertEqual(self.act('snooze', '2026-12-31').status_code, 400)
         other = get_user_model().objects.create_user('regulatory-other')
         self.api.force_authenticate(other)
         payload = {'key': 'regulatory:' + str(self.row.pk), 'action': 'dismiss', 'generation': 0,
@@ -107,3 +107,10 @@ class RegulatoryPreferenceTests(TestCase):
         self.assertEqual(result.status_code, 204)
         self.act('dismiss', row=row)
         self.assertEqual(self.api.get(self.url).data['preferences'], {})
+
+    def test_thirty_day_snooze_is_shared_between_web_and_mobile(self):
+        row = self.alert()
+        token = web_reminder_token(self.user, row)
+        self.client.post(reverse('web_reminder_action'), {'key': token, 'action': 'snooze', 'days': '30'})
+        self.assertEqual(self.api.get(self.url).data['preferences'][row['preference_key']]['until'], '2026-12-30')
+        self.assertEqual(self.act('snooze', '2026-12-30').status_code, 200)

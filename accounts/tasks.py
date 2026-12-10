@@ -38,9 +38,12 @@ def send_google_welcome(user_id, home_url, provider='google'):
         user=user, email=user.email, verified=True,
     ).exists():
         return
+    from .models import EarlyAccessEnrollment
+    enrollment = EarlyAccessEnrollment.objects.filter(user=user).first()
     body = render_to_string('account/email/google_welcome.txt', {
         'first_name': user.first_name, 'home_url': home_url,
         'provider_name': SOCIAL_PROVIDER_NAMES[provider],
+        'early_access_phase': enrollment.phase if enrollment else '',
     })
     sent = send_mail('Welcome to Direct2Logbook', body, settings.DEFAULT_FROM_EMAIL,
                      [user.email], fail_silently=False)
@@ -73,3 +76,15 @@ def cleanup_deleted_account(self, cleanup_id, using='default'):
         clean_external_resources(cleanup_id, using)
     except Exception as error:
         raise self.retry(exc=RuntimeError(type(error).__name__), countdown=300)
+
+
+from celery import shared_task
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def send_early_access_launch_notices(self):
+    from .early_access import send_launch_notices
+    try:
+        return send_launch_notices()
+    except Exception as error:
+        raise self.retry(exc=error)
