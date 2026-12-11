@@ -8,12 +8,7 @@ from operations.admin_utils import ReadOnlyRecordAdmin
 from .models import EndorsementLifecycle, EndorsementRescissionChallenge, EndorsementCorrectionRequest, EndorsementInvalidationDelivery, Endorsement, EndorsementInvalidation, EndorsementDelivery, InstructorEmailChallenge, EndorsementInvitation, EndorsementTestingSettings
 
 
-@admin.register(Endorsement)
-class EndorsementAdmin(ReadOnlyRecordAdmin):
-    list_display = ('id', 'lesson_number', 'flight_number', 'user', 'student_user', 'instructor_user', 'kind', 'completed_date', 'issuing_instructor', 'flight_index', 'created_at')
-    list_filter = ('kind', 'completed_date', 'issuing_instructor')
-    search_fields = ('user__username', 'user__email', 'student_user__email', 'instructor_user__email', 'fingerprint')
-
+class TestingTrainingDeletionAdmin(ReadOnlyRecordAdmin):
     def has_delete_permission(self, request, obj=None):
         user = getattr(request, 'user', None)
         return bool(user and user.is_active and user.is_staff and user.is_superuser
@@ -29,11 +24,19 @@ class EndorsementAdmin(ReadOnlyRecordAdmin):
         deleted, counts, permissions, protected = super().get_deleted_objects(objs, request)
         if self.has_delete_permission(request):
             from api.models import TrainingPushEvent, TrainingPushDelivery
+            from .models import GroundTrainingRecord
             # Delete the endorsement's dependent test records in the same
             # confirmed operation; their individual Admin views stay read-only.
             permissions.difference_update(model._meta.verbose_name for model in
-                                          (TrainingPushEvent, TrainingPushDelivery, TrainingNotification, EndorsementDelivery, EndorsementInvalidation, EndorsementInvalidationDelivery, EndorsementCorrectionRequest, EndorsementLifecycle, EndorsementRescissionChallenge, InstructorTestResult, InstructorTestResultEvent))
+                                          (GroundTrainingRecord, TrainingPushEvent, TrainingPushDelivery, TrainingNotification, EndorsementDelivery, EndorsementInvalidation, EndorsementInvalidationDelivery, EndorsementCorrectionRequest, EndorsementLifecycle, EndorsementRescissionChallenge, InstructorTestResult, InstructorTestResultEvent))
         return deleted, counts, permissions, protected
+
+
+@admin.register(Endorsement)
+class EndorsementAdmin(TestingTrainingDeletionAdmin):
+    list_display = ('id', 'lesson_number', 'flight_number', 'user', 'student_user', 'instructor_user', 'kind', 'completed_date', 'issuing_instructor', 'flight_index', 'created_at')
+    list_filter = ('kind', 'completed_date', 'issuing_instructor')
+    search_fields = ('user__username', 'user__email', 'student_user__email', 'instructor_user__email', 'fingerprint')
 
     def delete_model(self, request, obj):
         from .endorsements import reset_corrected_reminder
@@ -73,7 +76,7 @@ class InstructorEmailChallengeAdmin(ReadOnlyRecordAdmin):
 
 
 @admin.register(EndorsementInvitation)
-class EndorsementInvitationAdmin(ReadOnlyRecordAdmin):
+class EndorsementInvitationAdmin(TestingTrainingDeletionAdmin):
     list_display = ('id', 'user', 'created_at', 'expires_at', 'consumed_at', 'revoked_at')
 
 
@@ -158,9 +161,22 @@ class CertificateRequirementCompletionAdmin(admin.ModelAdmin):
 from .models import GroundTrainingRecord
 
 @admin.register(GroundTrainingRecord)
-class GroundTrainingRecordAdmin(ReadOnlyRecordAdmin):
+class GroundTrainingRecordAdmin(TestingTrainingDeletionAdmin):
     list_display = ('endorsement', 'duration')
     search_fields = ('endorsement__user__username', 'endorsement__user__email')
+
+    def get_deleted_objects(self, objs, request):
+        # GroundTrainingRecord is a projection of its signed endorsement. Delete
+        # both together rather than leaving a signed ground lesson out of totals.
+        records = Endorsement.objects.filter(pk__in=[obj.endorsement_id for obj in objs])
+        return super().get_deleted_objects(records, request)
+
+    def delete_model(self, request, obj):
+        admin.site._registry[Endorsement].delete_model(request, obj.endorsement)
+
+    def delete_queryset(self, request, queryset):
+        records = Endorsement.objects.filter(pk__in=queryset.values('endorsement_id'))
+        admin.site._registry[Endorsement].delete_queryset(request, records)
 
 
 from .models import TrainingNotification
