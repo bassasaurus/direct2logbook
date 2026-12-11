@@ -14,6 +14,13 @@ from deploy.ci_checks import (
 
 
 class CISelectionTests(SimpleTestCase):
+    def test_training_entry_points_select_the_relationship_grid(self):
+        for path in ('endorsement/endorsements.py', 'endorsement/invitations.py',
+                     'templates/endorsement/endorsement_form.html'):
+            with self.subTest(path=path):
+                self.assertIn('endorsement.test_relationship_grid', select_tests([path])['labels'])
+
+
     def test_profile_changes_cover_reusable_signature_integrations(self):
         labels = select_tests(['profile/models.py'])['labels']
         for label in ('api.tests.test_mobile_signature','endorsement.tests','pdf_output.tests.test_pdf_rendering_security'):
