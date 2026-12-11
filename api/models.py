@@ -167,3 +167,20 @@ class AndroidBetaDelivery(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['publication', 'tester'], name='android_beta_delivery_unique')]
+
+
+class AndroidUpdatePushDelivery(models.Model):
+    publication = models.ForeignKey(AndroidBetaPublication, on_delete=models.PROTECT)
+    session = models.ForeignKey(DeviceSession, on_delete=models.CASCADE)
+    build = models.PositiveBigIntegerField(editable=False)
+    status = models.CharField(max_length=12, default='pending', choices=[
+        (value, value.title()) for value in ('pending', 'sending', 'accepted', 'confirmed', 'failed', 'uncertain', 'skipped')])
+    attempts = models.PositiveSmallIntegerField(default=0)
+    ticket_id = models.CharField(max_length=100, blank=True)
+    token_digest = models.CharField(max_length=64, blank=True, editable=False)
+    error_code = models.CharField(max_length=40, blank=True)
+    next_attempt = models.DateTimeField(default=timezone.now, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['session', 'build'], name='android_update_push_device_build_unique')]

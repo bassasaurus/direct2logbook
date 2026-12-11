@@ -10,6 +10,16 @@ iOS identifies TestFlight versus App Store from its native signing/store environ
 
 ## Android beta download emails
 
+### Android update push notifications
+
+New Google Play builds register update-notification support with their installed version/build. After a beta publication is confirmed, opted-in Android devices receive **Direct2Logbook Update Available** with a Google Play download link. Tapping opens that link; the app never installs an update, restarts, or changes local drafts or pending edits automatically. Android's **App Updates** notification channel can be managed independently in system notification settings.
+
+Only active testers with a matching verified account email and an active device session qualify. Old clients without update-push support, iOS, development/ADB builds, current/newer installed builds, revoked sessions, and superseded releases are excluded. There is one push per device/build even when the same build is published on both beta tracks. Pushes contain only public release information.
+
+The existing Expo service, Celery worker, and scheduled training-push recovery handle delivery; no additional service or cron is needed. Admin → API → **Android Update Push Deliveries** shows pending, accepted, confirmed, failed, and uncertain delivery states. An unknown send result is not automatically resent, preventing duplicate alerts. Expo receipt confirmation does not prove a person saw the notification. `APP_UPDATE_PUSH_ENABLED` controls delivery and defaults to the existing push-service setting. Emails and the in-app banner remain independent fallbacks.
+
+Builds 63/64 cannot gain notification-tap handling from a server deployment. Install a build containing the new handler before expecting system update pushes for subsequent releases.
+
 Superusers manage **Android Beta Testers**, **Android Beta Publications**, and **Android Beta Deliveries** in Admin → API. Tester membership is explicit and separate for Internal Testing and Closed Beta; adding a website user or beta-access enrollment does not subscribe them. Keep these lists aligned with the corresponding Play Console tester lists. Disable a tester to stop queued and future notifications.
 
 After Play Console shows a release **Available to testers**, the final publication step is to confirm its publication in Admin using **Confirm Published in Google Play and Email Testers**, or run:

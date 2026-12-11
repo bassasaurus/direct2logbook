@@ -97,6 +97,20 @@ class DeviceSessionAdmin(ReadOnlyRecordAdmin):
 
 
 from .models import MobileRelease
+from .models import AndroidUpdatePushDelivery
+
+
+@admin.register(AndroidUpdatePushDelivery)
+class AndroidUpdatePushDeliveryAdmin(ReadOnlyRecordAdmin):
+    list_display = ('publication', 'session', 'build', 'status', 'attempts', 'error_code', 'next_attempt')
+    list_filter = ('status',)
+    list_select_related = ('publication', 'session')
+
+    def has_module_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
 
 
 @admin.register(MobileRelease)

@@ -55,6 +55,7 @@ SIGNATURE_ENCRYPTION_KEY_FILE = config('SIGNATURE_ENCRYPTION_KEY_FILE', default=
 
 # Activate only after mobile push credentials and signed builds are ready.
 TRAINING_PUSH_ENABLED = config('TRAINING_PUSH_ENABLED', default=False, cast=bool)
+APP_UPDATE_PUSH_ENABLED = config('APP_UPDATE_PUSH_ENABLED', default=TRAINING_PUSH_ENABLED, cast=bool)
 EXPO_PUSH_ACCESS_TOKEN = config('EXPO_PUSH_ACCESS_TOKEN', default='')
 
 SITE_ID = 8
