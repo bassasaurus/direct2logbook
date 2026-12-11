@@ -5,7 +5,7 @@ from xml.sax.saxutils import escape
 from reportlab.lib import colors
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.lib.styles import ParagraphStyle
-from reportlab.platypus import PageBreak, Paragraph, Table, TableStyle
+from reportlab.platypus import ActionFlowable, PageBreak, Paragraph, Table, TableStyle
 
 from flights.aircraft_classification import summary_key
 from logbook.date_formats import display_date
@@ -17,6 +17,21 @@ CATEGORY_LABELS.update(OTHER='OTHER')
 
 STYLE = ParagraphStyle('TraditionalLogbook', fontName='Helvetica', fontSize=7, leading=8.5)
 HEADER = ParagraphStyle('TraditionalHeader', parent=STYLE, alignment=1, fontSize=6, leading=7)
+
+
+class AlignTraditionalSpread(ActionFlowable):
+    """For duplex printing, a left-hand page has an even physical page number."""
+    def apply(self, doc):
+        if doc.page % 2:
+            doc.canv._d2l_traditional_page_side = 'separator'
+            doc.handle_pageBreak()
+
+
+class TraditionalPageTable(Table):
+    """Identify the rendered spread side independently of cover/addendum pages."""
+    def draw(self):
+        self.canv._d2l_traditional_page_side = self.traditional_side
+        super().draw()
 
 
 def number(value):
@@ -116,7 +131,8 @@ def flight_rows(flights, categories, remarks_width, *, lessons, include_remarks)
 
 
 def make_table(data, widths, heights=None, *, side, category_count=0):
-    table = Table(data, colWidths=widths, rowHeights=heights, hAlign='LEFT')
+    table = TraditionalPageTable(data, colWidths=widths, rowHeights=heights, hAlign='LEFT')
+    table.traditional_side = side
     spans = [('SPAN', (0, 0), (2, 0)), ('SPAN', (3, 0), (3, 1)),
              ('SPAN', (5, 0), (4+category_count, 0)), ('SPAN', (-2, 0), (-1, 0))] if side == 'left' else [
              ('SPAN', (0, 0), (4, 0)), ('SPAN', (5, 0), (10, 0))]
