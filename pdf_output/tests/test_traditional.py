@@ -290,6 +290,49 @@ class TraditionalExportIntegrationTests(TestCase):
                 checked+=1
             self.assertGreater(checked,0)
 
+    def test_pilot_signature_is_only_on_the_first_page_of_each_facing_spread(self):
+        import base64
+        import hashlib
+        from PIL import Image
+        from unittest.mock import PropertyMock
+        from flights.models import Flight
+        from profile.models import Profile
+        from pdf_output.pdf_generate_task import _build_pdf
+        image=BytesIO()
+        Image.new('RGB',(20,10),color='black').save(image,format='PNG')
+        signature='data:image/png;base64,'+base64.b64encode(image.getvalue()).decode()
+        signature_hash=hashlib.sha256(image.getvalue()).hexdigest()
+        self.user.first_name='TEST';self.user.last_name='Pilot'
+        Flight.objects.bulk_create([Flight(user=self.user,date=date(2026,11,30),duration='1',
+            aircraft_type=self.aircraft,registration=self.tail,route='IAH-MCO',pilot_in_command=True)
+            for _ in range(15)])
+        for sections in (['flights'],['cover','flights'],['totals','flights'],
+                         ['cover','totals','flights','simulators']):
+            with self.subTest(sections=sections),patch.object(Profile,'rendered_signature',new_callable=PropertyMock,return_value=signature):
+                data=_build_pdf(self.user,sections=sections,layout='traditional')
+                with pdfplumber.open(BytesIO(data)) as pdf:
+                    sides=[]
+                    for page in pdf.pages:
+                        text=page.extract_text() or ''
+                        if 'Route of Flight' in text:
+                            sides.append('left')
+                            self.assertEqual(page.page_number % 2,0)
+                            self.assertIn('I certify that the entries in this logbook are true.',text)
+                            self.assertIn('TEST Pilot',text)
+                            self.assertIn(signature_hash,text)
+                            self.assertEqual(len(page.images),1)
+                        elif 'Remarks and Endorsements' in text:
+                            sides.append('right')
+                            self.assertEqual(page.page_number % 2,1)
+                            for excluded in ('I certify','TEST Pilot','Signature Hash',signature_hash):
+                                self.assertNotIn(excluded,text)
+                            self.assertEqual(len(page.images),0)
+                            self.assertIn('Powered by Direct2Logbook.com',text)
+                            self.assertIn(str(page.page_number),text)
+                        elif 'Simulator Sessions - Addendum' in text:
+                            self.assertIn('I certify',text)
+                    self.assertEqual(sides,['left','right','left','right'])
+
     @override_settings(DEBUG=True)
     def test_local_preview_limits_both_formats_to_latest_100_flights(self):
         from flights.models import Flight
@@ -310,18 +353,20 @@ class TraditionalExportIntegrationTests(TestCase):
             _build_pdf(self.user,sections=['flights'],layout='traditional')
         self.assertEqual(len(full.call_args.args[0]),105)
 
-    def test_actual_export_dispatches_to_two_pages_without_simulator_time_or_color(self):
+    def test_actual_export_aligns_two_page_spread_without_simulator_time_or_color(self):
         from pdf_output.pdf_generate_task import _build_pdf
         data=_build_pdf(self.user,sections=['flights','remarks'],layout='traditional')
         with pdfplumber.open(BytesIO(data)) as pdf:
-            self.assertEqual(len(pdf.pages),2)
+            self.assertEqual(len(pdf.pages),3)
+            self.assertEqual(pdf.pages[0].extract_text(),'')
+            self.assertFalse(pdf.pages[0].images)
             text='\n'.join(page.extract_text() or '' for page in pdf.pages)
             self.assertIn('Route of Flight',text)
             self.assertIn('Remarks and Endorsements',text)
             self.assertNotIn('Flight Logbook - Spread',text)
             self.assertNotIn('TEST-SIM',text)
             self.assertNotIn('Flight Simulator',text)
-            for number,page in enumerate(pdf.pages,1):
+            for number,page in enumerate(pdf.pages[1:],2):
                 words=page.extract_words()
                 brand=[word for word in words if word['text']=='Direct2Logbook.com' and word['top']>page.height-45]
                 number_words=[word for word in words if word['text']==str(number) and word['top']>page.height-30]

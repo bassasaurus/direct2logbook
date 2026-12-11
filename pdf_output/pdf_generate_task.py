@@ -267,54 +267,55 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None, lay
             "Powered by Direct2Logbook.com"
         )
 
-        # Hash the exact signature image bytes; this is not a PDF digital signature.
-        signature_hash = None
-        # Draw signature from storage if exists (use storage name, not URL)
-        try:
-            logger.debug("PDF sig: checking signature for user=%s", user.pk)
-            if Profile.objects.filter(user=user).exists():
-                sig = Profile.objects.get(user=user)
-                raw = sig.rendered_signature
-                if raw and isinstance(raw, str) and raw.startswith('data:image'):
-                    import base64
-                    header, encoded = raw.split(',', 1)
-                    img_bytes = base64.b64decode(encoded)
-                    reader = ImageReader(BytesIO(img_bytes))
-                    canvas.drawImage(reader, 240, 50, width=100,
-                                     height=40, mask='auto')
-                    signature_hash = hashlib.sha256(img_bytes).hexdigest()
-                else:
-                    sig_key = _derive_storage_key_from_signature(sig)
-                    if sig_key:
-                        with default_storage.open(sig_key, 'rb') as fh:
-                            img_bytes = fh.read()
+        if getattr(canvas, '_d2l_traditional_page_side', None) != 'right':
+            # Hash the exact signature image bytes; this is not a PDF digital signature.
+            signature_hash = None
+            # Draw signature from storage if exists (use storage name, not URL)
+            try:
+                logger.debug("PDF sig: checking signature for user=%s", user.pk)
+                if Profile.objects.filter(user=user).exists():
+                    sig = Profile.objects.get(user=user)
+                    raw = sig.rendered_signature
+                    if raw and isinstance(raw, str) and raw.startswith('data:image'):
+                        import base64
+                        header, encoded = raw.split(',', 1)
+                        img_bytes = base64.b64decode(encoded)
                         reader = ImageReader(BytesIO(img_bytes))
-                        canvas.drawImage(
-                            reader, 240, 50, width=100, height=40, mask='auto')
+                        canvas.drawImage(reader, 240, 50, width=100,
+                                         height=40, mask='auto')
                         signature_hash = hashlib.sha256(img_bytes).hexdigest()
-        except SoftTimeLimitExceeded:
-            raise
-        except Exception as e:
-            logger.warning("PDF sig: failed to embed signature: %s", e)
-            # Non-fatal if signature cannot be loaded
-            pass
+                    else:
+                        sig_key = _derive_storage_key_from_signature(sig)
+                        if sig_key:
+                            with default_storage.open(sig_key, 'rb') as fh:
+                                img_bytes = fh.read()
+                            reader = ImageReader(BytesIO(img_bytes))
+                            canvas.drawImage(
+                                reader, 240, 50, width=100, height=40, mask='auto')
+                            signature_hash = hashlib.sha256(img_bytes).hexdigest()
+            except SoftTimeLimitExceeded:
+                raise
+            except Exception as e:
+                logger.warning("PDF sig: failed to embed signature: %s", e)
+                # Non-fatal if signature cannot be loaded
+                pass
 
-        canvas.setFont('Helvetica', 10)
-        canvas.drawString(
-            30, 50, "I certify that the entries in this logbook are true.")
+            canvas.setFont('Helvetica', 10)
+            canvas.drawString(
+                30, 50, "I certify that the entries in this logbook are true.")
 
-        canvas.setStrokeColorRGB(0, 0, 0)
-        canvas.setLineWidth(0.5)
-        canvas.line(240, 50, 480, 50)
-        pilot_name = ' '.join(filter(None, [user.first_name, user.last_name]))
-        canvas.setFont('Helvetica', 8)
-        canvas.drawString(240, 39, pilot_name)
-        if signature_hash:
-            hash_label = 'Signature Hash (SHA-256): ' + signature_hash
-            from reportlab.pdfbase.pdfmetrics import stringWidth
-            hash_size = min(5.5, 240 * 5.5 / stringWidth(hash_label, 'Helvetica', 5.5))
-            canvas.setFont('Helvetica', hash_size)
-            canvas.drawString(240, 28, hash_label)
+            canvas.setStrokeColorRGB(0, 0, 0)
+            canvas.setLineWidth(0.5)
+            canvas.line(240, 50, 480, 50)
+            pilot_name = ' '.join(filter(None, [user.first_name, user.last_name]))
+            canvas.setFont('Helvetica', 8)
+            canvas.drawString(240, 39, pilot_name)
+            if signature_hash:
+                hash_label = 'Signature Hash (SHA-256): ' + signature_hash
+                from reportlab.pdfbase.pdfmetrics import stringWidth
+                hash_size = min(5.5, 240 * 5.5 / stringWidth(hash_label, 'Helvetica', 5.5))
+                canvas.setFont('Helvetica', hash_size)
+                canvas.drawString(240, 28, hash_label)
 
         canvas.setFont('Helvetica', 10)
         page_number_text = f"{doc_.page}"
@@ -541,12 +542,15 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None, lay
         lesson_rows = {}
 
     if layout == 'traditional':
-        from .traditional import traditional_logbook
+        from .traditional import AlignTraditionalSpread, traditional_logbook
         from flights.models import Imported
         opening_balances = list(Imported.objects.filter(user=user).select_related('aircraft_type'))
-        story.extend(traditional_logbook(flight_objects, doc.width - 12, doc.height - 12,
+        logbook_spreads = traditional_logbook(flight_objects, doc.width - 12, doc.height - 12,
             lessons=lesson_records, include_remarks='remarks' in chosen_sections,
-            opening_balances=opening_balances))
+            opening_balances=opening_balances)
+        if logbook_spreads:
+            story.append(AlignTraditionalSpread())
+            story.extend(logbook_spreads)
     else:
         approach_style = styles['Normal'].clone('LogbookApproaches')
         approach_style.fontSize = 10
@@ -893,8 +897,23 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None, lay
         story.append(Paragraph('No Records for the Selected Portions', styles['Heading2']))
 
     # build pdf
-    doc.multiBuild(story, onFirstPage=title_page if 'cover' in chosen_sections else add_later_page_number,
-                   onLaterPages=add_later_page_number)
+    if layout == 'traditional':
+        def begin_traditional_page(canvas, doc_):
+            canvas._d2l_traditional_page_side = None
+
+        def finish_traditional_page():
+            if getattr(doc.canv, '_d2l_traditional_page_side', None) == 'separator':
+                return
+            footer = title_page if doc.page == 1 and 'cover' in chosen_sections else add_later_page_number
+            footer(doc.canv, doc)
+
+        # Draw after the table identifies its side. Physical odd/even page numbers
+        # are unreliable when optional cover or totals pages precede the spreads.
+        doc.afterPage = finish_traditional_page
+        doc.multiBuild(story, onFirstPage=begin_traditional_page, onLaterPages=begin_traditional_page)
+    else:
+        doc.multiBuild(story, onFirstPage=title_page if 'cover' in chosen_sections else add_later_page_number,
+                       onLaterPages=add_later_page_number)
 
     pdf_bytes = buffer.getvalue()
     buffer.close()
