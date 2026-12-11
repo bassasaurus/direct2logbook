@@ -40,6 +40,20 @@ class MobileReleaseView(APIView):
         except (ValueError, TypeError):
             return Response({'detail': 'Provide a supported channel, version, and native build number.'}, status=400)
         release = MobileRelease.objects.filter(channel=channel, available=True).first()
+        if channel == 'google_play':
+            from allauth.account.models import EmailAddress
+            from .models import AndroidBetaPublication, AndroidBetaTester
+            verified = EmailAddress.objects.filter(user=request.user, verified=True).values_list('email', flat=True)
+            tracks = AndroidBetaTester.objects.filter(active=True, email__in=verified).values_list('track', flat=True)
+            beta = AndroidBetaPublication.objects.filter(track__in=tracks, published_at__isnull=False).order_by('-build').first()
+            if beta:
+                from .beta_emails import validate_publication
+                try:
+                    validate_publication(beta)
+                    if not release or (version_parts(beta.version), beta.build) > (version_parts(release.version), release.build):
+                        release = beta
+                except (ValueError, ValidationError):
+                    pass
         if not release:
             return Response({'available': False})
         # Fail closed if an operator bypassed model validation using a database update.

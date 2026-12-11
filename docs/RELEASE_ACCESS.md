@@ -20,6 +20,8 @@ python manage.py publish_android_beta --track internal --app-version 0.32.0 --bu
 
 For Closed Beta, use `--track closed` and `https://play.google.com/apps/testing/com.direct2lobook.mobile` only after review/rollout completes. This command is the release workflow's confirmation hook; Django does not independently poll Google Play. Running it after a build/upload or while a release is in review would send a premature notice.
 
+Confirmed beta publications also appear in the existing in-app Update Available banner, only for active testers whose verified account email matches that track’s tester list. Unpublished builds and non-testers are excluded. No global Google Play release notice needs to be enabled for an internal beta.
+
 Confirmation queues individual HTML/plain-text download emails through the existing Celery worker. Each track/build/tester gets one durable delivery record. Repeated confirmation and task delivery do not resend successful emails. Admin can retry Pending/Failed records after a queue or confirmed non-submission failure. Sending/Delivery Uncertain records are never automatically resent: inspect provider logs first, because provider acceptance and the database receipt cannot be committed atomically. No new service or scheduler is required.
 
 ## Alpha/Beta/Public access
