@@ -60,3 +60,36 @@ class MobileReleaseTests(APITestCase):
         self.assertFalse(model_admin.has_add_permission(request))
         self.user.is_superuser = True
         self.assertTrue(model_admin.has_change_permission(request))
+
+    def test_confirmed_beta_notice_is_only_available_to_active_verified_testers(self):
+        from allauth.account.models import EmailAddress
+        from django.utils import timezone
+        from api.models import AndroidBetaTester, AndroidBetaPublication
+        address = EmailAddress.objects.create(user=self.user, email='tester@example.com', verified=False)
+        tester = AndroidBetaTester.objects.create(email=address.email, track='internal')
+        publication = AndroidBetaPublication.objects.create(track='internal', version='0.32.1', build=71,
+            download_url='https://play.google.com/apps/internaltest/4701642067587273040')
+        self.assertFalse(self.check().data['available'])
+        publication.published_at = timezone.now()
+        publication.save()
+        self.assertFalse(self.check().data['available'])
+        address.verified = True
+        address.save()
+        self.assertTrue(self.check().data['available'])
+        self.assertEqual(self.check().data['download_url'], publication.download_url)
+        self.assertFalse(self.check(version='0.32.1', build='71').data['available'])
+        tester.active = False
+        tester.save()
+        self.assertFalse(self.check().data['available'])
+
+    def test_beta_notices_do_not_hide_a_newer_public_release(self):
+        from allauth.account.models import EmailAddress
+        from django.utils import timezone
+        from api.models import AndroidBetaTester, AndroidBetaPublication
+        EmailAddress.objects.create(user=self.user, email='tester@example.com', verified=True)
+        AndroidBetaTester.objects.create(email='tester@example.com', track='closed')
+        AndroidBetaPublication.objects.create(track='closed', version='0.32.0', build=69,
+            download_url='https://play.google.com/apps/testing/com.direct2lobook.mobile', published_at=timezone.now())
+        self.release.available = True
+        self.release.save()
+        self.assertEqual(self.check().data['build'], 70)

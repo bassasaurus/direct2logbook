@@ -112,3 +112,58 @@ class MobileRelease(models.Model):
 
     def __str__(self):
         return f'{self.get_channel_display()} — {self.version} ({self.build})'
+
+
+ANDROID_BETA_TRACKS = [('internal', 'Internal Testing'), ('closed', 'Closed Beta')]
+
+
+class AndroidBetaTester(models.Model):
+    email = models.EmailField()
+    track = models.CharField(max_length=12, choices=ANDROID_BETA_TRACKS)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['email', 'track'], name='android_beta_tester_track_unique')]
+
+    def save(self, *args, **kwargs):
+        self.email = self.email.strip().lower()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.email} — {self.get_track_display()}'
+
+
+class AndroidBetaPublication(models.Model):
+    """A confirmed Play publication, independent of the all-users update banner."""
+    track = models.CharField(max_length=12, choices=ANDROID_BETA_TRACKS)
+    version = models.CharField(max_length=24)
+    build = models.PositiveBigIntegerField()
+    download_url = models.URLField()
+    published_at = models.DateTimeField(null=True, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['track', 'build'], name='android_beta_publication_unique')]
+
+    def clean(self):
+        from .beta_emails import validate_publication
+        validate_publication(self)
+
+    def __str__(self):
+        return f'{self.version} ({self.build}) — {self.get_track_display()}'
+
+
+class AndroidBetaDelivery(models.Model):
+    publication = models.ForeignKey(AndroidBetaPublication, on_delete=models.PROTECT)
+    tester = models.ForeignKey(AndroidBetaTester, on_delete=models.PROTECT)
+    recipient = models.EmailField(editable=False)
+    status = models.CharField(max_length=12, default='pending', choices=[
+        ('pending', 'Pending'), ('sending', 'Sending'), ('sent', 'Sent'),
+        ('failed', 'Failed'), ('uncertain', 'Delivery Uncertain'), ('skipped', 'Skipped'),
+    ])
+    attempts = models.PositiveIntegerField(default=0)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    error_code = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['publication', 'tester'], name='android_beta_delivery_unique')]

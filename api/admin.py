@@ -113,3 +113,70 @@ class MobileReleaseAdmin(admin.ModelAdmin):
     has_add_permission = has_view_permission
     has_change_permission = has_view_permission
     has_delete_permission = has_view_permission
+
+
+from .models import AndroidBetaTester, AndroidBetaPublication, AndroidBetaDelivery
+
+
+class SuperuserBetaAdmin(admin.ModelAdmin):
+    def has_module_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    has_add_permission = has_view_permission
+    has_change_permission = has_view_permission
+    has_delete_permission = has_view_permission
+
+
+@admin.register(AndroidBetaTester)
+class AndroidBetaTesterAdmin(SuperuserBetaAdmin):
+    list_display = ('email', 'track', 'active')
+    list_filter = ('track', 'active')
+    search_fields = ('email',)
+
+
+@admin.register(AndroidBetaPublication)
+class AndroidBetaPublicationAdmin(SuperuserBetaAdmin):
+    list_display = ('version', 'build', 'track', 'published_at')
+    list_filter = ('track',)
+    actions = ('confirm_published',)
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj and obj.published_at:
+            return ('track', 'version', 'build', 'download_url', 'published_at', 'created_at')
+        return ('published_at', 'created_at')
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.action(description='Confirm Published in Google Play and Email Testers')
+    def confirm_published(self, request, queryset):
+        from .beta_emails import confirm_publication
+        count = sum(confirm_publication(pk) for pk in queryset.values_list('pk', flat=True))
+        self.message_user(request, f'{count} tester email(s) queued. Use only after Play confirms this release is available on its track.')
+
+
+@admin.register(AndroidBetaDelivery)
+class AndroidBetaDeliveryAdmin(ReadOnlyRecordAdmin):
+    list_display = ('publication', 'recipient', 'status', 'attempts', 'sent_at', 'error_code')
+    list_filter = ('status', 'publication__track')
+    list_select_related = ('publication',)
+    actions = ('retry_unsent',)
+
+    def has_module_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_retry_permission(self, request):
+        return self.has_module_permission(request)
+
+    @admin.action(description='Retry Pending or Failed Emails', permissions=['retry'])
+    def retry_unsent(self, request, queryset):
+        from .beta_emails import queue_deliveries
+        ids = list(queryset.filter(status__in=['pending', 'failed']).values_list('pk', flat=True))
+        queue_deliveries(ids)
+        self.message_user(request, f'{len(ids)} email(s) queued. Sent, Sending, and Delivery Uncertain records were not resent.')
