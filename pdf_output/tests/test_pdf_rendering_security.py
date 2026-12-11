@@ -61,6 +61,21 @@ class PDFRenderingSecurityTests(SimpleTestCase):
         self.assertTrue(result.startswith(b'%PDF-'))
         self.assertGreater(len(result), 2000)
 
+    def test_page_numbers_are_below_right_aligned_branding_on_every_page(self):
+        from io import BytesIO
+        import pdfplumber
+        with pdfplumber.open(BytesIO(render_sample('Alex', 'Pilot'))) as document:
+            self.assertGreaterEqual(len(document.pages),2)
+            for number,page in enumerate(document.pages,1):
+                footer_numbers=[word for word in page.extract_words()
+                                if word['text']==str(number) and word['top']>page.height-45]
+                self.assertEqual(len(footer_numbers),1)
+                branding=[word for word in page.extract_words() if word['text']=='Direct2Logbook.com' and word['top']>page.height-45]
+                self.assertEqual(len(branding),1)
+                self.assertAlmostEqual(footer_numbers[0]['x1'],page.width-30,places=1)
+                self.assertAlmostEqual(branding[0]['x1'],footer_numbers[0]['x1'],places=1)
+                self.assertGreater(footer_numbers[0]['top'],branding[0]['bottom'])
+
     def test_png_signature_is_embedded_by_the_upgraded_renderer(self):
         import base64
         from io import BytesIO
