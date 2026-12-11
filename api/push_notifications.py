@@ -31,6 +31,19 @@ KNOWN_ERRORS = TRANSIENT | {'DeviceNotRegistered', 'InvalidCredentials', 'Messag
 
 class PushRegistration(serializers.Serializer):
     token = serializers.RegexField(TOKEN, max_length=225)
+    update_client = serializers.JSONField(required=False)
+
+    def validate_update_client(self, value):
+        from .mobile_releases import version_parts
+        try:
+            if not isinstance(value, dict) or set(value) != {'channel', 'version', 'build'} or value['channel'] != 'google_play':
+                raise ValueError
+            version_parts(value['version'])
+            if type(value['build']) is not int or not 0 < value['build'] < 10**12:
+                raise ValueError
+        except (ValueError, TypeError):
+            raise serializers.ValidationError('Supply a valid Google Play version and build.') from None
+        return value
 
     def validate_token(self, value):
         if not TOKEN.fullmatch(value):
@@ -49,8 +62,8 @@ class MobilePushDeviceView(APIView):
 
     def post(self, request):
         device = self.device_session(request)
-        if not isinstance(request.data, dict) or set(request.data) != {'token'}:
-            raise serializers.ValidationError('Supply a notification token only.')
+        if not isinstance(request.data, dict) or 'token' not in request.data or set(request.data) - {'token', 'update_client'}:
+            raise serializers.ValidationError('Supply a notification token and optional update support.')
         form = PushRegistration(data=request.data)
         form.is_valid(raise_exception=True)
         token = form.validated_data['token']
@@ -62,8 +75,13 @@ class MobilePushDeviceView(APIView):
             if current.revoked_at or current.expires_at <= timezone.now():
                 raise serializers.ValidationError('Sign in again to enable notifications.')
             MobilePushDevice.objects.filter(token_digest=digest).exclude(session=current).delete()
-            MobilePushDevice.objects.update_or_create(session=current, defaults={
-                'token_digest': digest, 'encrypted_data': encrypt_payload({'push_token': token}, request.user.pk)})
+            payload = {'push_token': token}
+            if current.platform == 'android' and 'update_client' in form.validated_data:
+                payload['update_client'] = form.validated_data['update_client']
+            endpoint, _ = MobilePushDevice.objects.update_or_create(session=current, defaults={
+                'token_digest': digest, 'encrypted_data': encrypt_payload(payload, request.user.pk)})
+            from .update_push import queue_updates_safely
+            transaction.on_commit(lambda: queue_updates_safely(endpoint=endpoint))
         return Response({'enabled': True})
 
     def delete(self, request):
@@ -103,6 +121,8 @@ def enqueue_push(pk):
 
 
 def recover_pushes():
+    from .update_push import recover_update_pushes
+    recover_update_pushes()
     if getattr(settings, 'TRAINING_PUSH_ENABLED', False):
         for pk in TrainingPushDelivery.objects.filter(status__in=['pending', 'accepted'],
                 next_attempt__lte=timezone.now()).values_list('pk', flat=True)[:100]:

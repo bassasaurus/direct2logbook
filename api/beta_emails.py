@@ -47,6 +47,8 @@ def confirm_publication(publication_id):
         return 0
     publication.published_at = timezone.now()
     publication.save(update_fields=['published_at'])
+    from .update_push import queue_updates_safely
+    transaction.on_commit(lambda: queue_updates_safely(publication=publication))
     ids = []
     for tester in AndroidBetaTester.objects.filter(track=publication.track, active=True):
         delivery, created = AndroidBetaDelivery.objects.get_or_create(
