@@ -27,6 +27,8 @@ class TrainingAddendaTests(SimpleTestCase):
             holding_set=SimpleNamespace(all=lambda: []))
         table = simulator_addendum([session], 730)
         self.assertEqual(table.repeatRows, 1)
+        self.assertEqual(table._cellvalues[0][0],'Date')
+        self.assertEqual(table._cellvalues[1][0].getPlainText(),'Dec 1, 2026')
         self.assertEqual(table._cellvalues[-1][4:6], ['2.0', '1.5'])
         self.assertEqual(table._cellvalues[1][2].getPlainText(), 'FFS TEST<&>')
         for kind in ['ILS', 'LPV', 'VOR', 'LOC']:

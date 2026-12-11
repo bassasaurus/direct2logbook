@@ -19,13 +19,15 @@ from pdf_output.pdf_generate_task import _build_pdf, pdf_generate
 
 
 class PDFSectionFormTests(SimpleTestCase):
-    def test_sections_require_content_and_supported_choices(self):
-        for sections in ([], ['unknown'], ['lessons'], ['remarks'], ['cover', 'remarks']):
-            form=PDFExportForm({'sections':sections})
-            self.assertFalse(form.is_valid(),sections)
-        for sections in (['flights'], ['flights','remarks'], ['simulators','remarks'], ['ground'], ['endorsements'], ['simulators','lessons']):
+    def test_flights_are_always_included_and_only_additional_sections_are_choices(self):
+        self.assertNotIn('flights',dict(PDFExportForm().fields['sections'].choices))
+        for sections in ([], ['flights'], ['lessons'], ['remarks'], ['cover','remarks'], ['ground'], ['endorsements']):
             form=PDFExportForm({'sections':sections})
             self.assertTrue(form.is_valid(),form.errors)
+            self.assertIn('flights',form.cleaned_data['sections'])
+            self.assertEqual(form.cleaned_data['sections'].count('flights'),1)
+        self.assertFalse(PDFExportForm({'sections':['unknown']}).is_valid())
+        self.assertTrue(PDFExportForm({}).is_valid())
 
 
 @override_settings(SECURE_SSL_REDIRECT=False, EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
@@ -37,7 +39,7 @@ class PDFSectionRequestTests(TestCase):
 
     @patch('pdf_output.views.pdf_generate.apply_async')
     def test_invalid_choices_never_create_or_enqueue_job(self, queue):
-        for sections in ([], ['unknown'], ['lessons'], ['remarks'], ['cover', 'remarks']):
+        for sections in (['unknown'], ['flights','unknown']):
             response=self.client.post(self.url,{'sections_present':'1','sections':sections})
             self.assertEqual(response.status_code,400,response.content)
             self.assertFalse(PDFRequest.objects.exists())
@@ -48,11 +50,18 @@ class PDFSectionRequestTests(TestCase):
         first=self.client.post(self.url,{'sections_present':'1','sections':['ground','endorsements']})
         self.assertEqual(first.status_code,202)
         job=PDFRequest.objects.get()
-        self.assertEqual(job.sections,['ground','endorsements'])
+        self.assertEqual(job.sections,['flights','ground','endorsements'])
         second=self.client.post(self.url,{'sections_present':'1','sections':['flights']})
         self.assertEqual(second.status_code,202)
         job.refresh_from_db()
-        self.assertEqual(job.sections,['ground','endorsements'])
+        self.assertEqual(job.sections,['flights','ground','endorsements'])
+        queue.assert_called_once()
+
+    @patch('pdf_output.views.pdf_generate.apply_async')
+    def test_no_optional_sections_queues_flight_logbook_only(self, queue):
+        response=self.client.post(self.url,{'sections_present':'1','layout':'standard'})
+        self.assertEqual(response.status_code,202)
+        self.assertEqual(PDFRequest.objects.get().sections,['flights'])
         queue.assert_called_once()
 
     @patch('pdf_output.views.pdf_generate.apply_async')
@@ -142,6 +151,8 @@ class PDFSectionRenderingTests(TestCase):
         response=self.client.get(reverse('flight_list'))
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'pdf-export-modal')
+        self.assertNotContains(response,'value="flights"')
+        self.assertContains(response,'Optional Sections')
         self.assertNotContains(response,reverse('training')+'?tab=ground')
         self.assertNotContains(response,reverse('training')+'?tab=lessons')
         simulator=self.client.get(reverse('training'),{'tab':'simulators'})

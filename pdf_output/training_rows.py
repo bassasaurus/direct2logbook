@@ -26,7 +26,7 @@ def standalone_endorsements(user):
         'invalidation', 'replacement').order_by('completed_date', 'pk')
 
 
-def signed_record_content(record, width, scale=1):
+def signed_record_content(record, width, scale=1, *, compact=False, inline_lesson=False, signature_near_credentials=False):
     """Retain signed wording and hash; compensate for the outer table's scaling."""
     from endorsement.catalog import short_label, signer_date_applies
     from endorsement.solo_rescission import status
@@ -34,42 +34,61 @@ def signed_record_content(record, width, scale=1):
 
     payload = record.signed_data  # Decrypts and verifies the immutable snapshot.
     data = payload['document']
-    style = ParagraphStyle('PrintedSignedRecord', fontName='Helvetica', fontSize=8.5 / scale,
-                           leading=10.5 / scale, spaceAfter=3 / scale)
-    small = ParagraphStyle('PrintedSignatureAudit', parent=style, fontSize=7.5 / scale, leading=9 / scale)
+    style = ParagraphStyle('PrintedSignedRecord', fontName='Helvetica', fontSize=(6.5 if compact else 8.5) / scale,
+                           leading=(7.5 if compact else 10.5) / scale, spaceAfter=(.5 if compact else 3) / scale)
+    small = ParagraphStyle('PrintedSignatureAudit', parent=style,
+                           fontSize=(6 if compact else 7.5) / scale, leading=(7 if compact else 9) / scale)
 
     def paragraph(text, selected_style=style):
         return Paragraph(escape(str(text)).replace('\n', '<br/>'), selected_style)
 
-    from endorsement.record_names import training_record_title
-    title = training_record_title(record.flight_number) if record.kind == 'LES' else short_label(record.kind)
+    contextual_lesson = inline_lesson and record.kind == 'LES'
+    title = 'Lesson Details' if record.kind == 'LES' else short_label(record.kind)
     state = status(record)
     if state != 'signed':
         title += ' - ' + {'expired': 'EXPIRED', 'rescinded': 'VOID', 'invalidated': 'INVALID', 'previous': 'PREVIOUS VERSION'}.get(state, state.upper())
-    content = [Paragraph('<b>' + escape(title) + '</b>', style)]
+    content = [] if contextual_lesson and state == 'signed' else [Paragraph('<b>' + escape(title) + '</b>', style)]
     from endorsement.training_snapshot import signed_flight_details
-    content.extend(paragraph(line, small) for line in signed_flight_details(payload, include_remarks=False))
-    content.append(paragraph(payload['body']))
+    if not contextual_lesson:
+        content.extend(paragraph(line, small) for line in signed_flight_details(payload, include_remarks=False))
+    # This is a presentation of fields in the verified signed snapshot, never a
+    # rewrite of the stored body. Historical records without detail_1 keep it all.
+    lesson_details = (data.get('details', {}).get('detail_1') or data.get('detail_1')) if contextual_lesson else None
+    content.append(paragraph(lesson_details if lesson_details else payload['body']))
     credential = data.get('instructor_name', '')
     if data.get('instructor_certificate'):
         credential += ' | Certificate / Authorization ' + data['instructor_certificate']
-    if data.get('instructor_end_date') and signer_date_applies(data):
-        credential += ' | ' + data.get('instructor_date_type', '') + ' ' + display_date(data['instructor_end_date'])
+    if data.get('instructor_end_date') and (contextual_lesson or signer_date_applies(data)):
+        date_type = data.get('instructor_date_type', '')
+        date_label = {'RE': 'Recent Experience Through', 'Exp.': 'Certificate Expires'}.get(date_type, date_type) if contextual_lesson else date_type
+        credential += ' | ' + date_label + ' ' + display_date(data['instructor_end_date'])
     signature = render_signature(payload['strokes'], payload['aspect_ratio'])
+    signature_width = (46 if compact else 66) / scale
+    signature_slot = (56 if compact else 90) / scale
     image = Image(BytesIO(base64.b64decode(signature.split(',', 1)[1])),
-                  width=66 / scale, height=66 / scale / payload['aspect_ratio'])
+                  width=signature_width, height=signature_width / payload['aspect_ratio'])
     image.hAlign = 'LEFT'
-    signature_row = Table([[paragraph('Instructor: ' + credential, small), image]],
-                          colWidths=[width - 90 / scale, 90 / scale])
+    credential_label = ('' if contextual_lesson else 'Instructor: ') + credential
+    credential_width = width - signature_slot
+    if signature_near_credentials:
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+        credential_width = min(credential_width, stringWidth(credential_label, small.fontName, small.fontSize) + 8 / scale)
+    signature_row = Table([[paragraph(credential_label, small), image]],
+                          colWidths=[credential_width, signature_slot], hAlign='LEFT')
     signature_row.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                                        ('LEFTPADDING', (0, 0), (-1, -1), 0),
                                        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
-                                       ('TOPPADDING', (0, 0), (-1, -1), 1 / scale),
-                                       ('BOTTOMPADDING', (0, 0), (-1, -1), 1 / scale)]))
+                                       ('TOPPADDING', (0, 0), (-1, -1), (.5 if compact else 1) / scale),
+                                       ('BOTTOMPADDING', (0, 0), (-1, -1), (.5 if compact else 1) / scale)]))
     content.append(signature_row)
     signed = parse_datetime(payload['signed_at'])
-    content.append(paragraph('Signed Electronically ' + signed.strftime('%b %d, %Y %H:%M %Z') +
-                             ' | Signature Hash: ' + record.fingerprint, small))
+    signed_label = 'Signed Electronically ' + signed.strftime('%b %d, %Y %H:%M %Z')
+    if compact:
+        content.append(paragraph(signed_label, small))
+        hash_style = ParagraphStyle('CompactSignatureHash', parent=small, fontSize=5 / scale, leading=6 / scale)
+        content.append(paragraph('SHA-256: ' + record.fingerprint, hash_style))
+    else:
+        content.append(paragraph(signed_label + ' | Signature Hash: ' + record.fingerprint, small))
     return content
 
 
@@ -85,14 +104,14 @@ def display_table(header, rows, lessons, indices, widths, table_style, scale):
         if index in lessons:
             row_index = len(data)
             # Extra padding is inside the spanning cell, never a hidden column.
-            content = signed_record_content(lessons[index], sum(widths) - 40 / scale, scale)
+            content = signed_record_content(lessons[index], sum(widths) - 40 / scale, scale, compact=True, inline_lesson=True, signature_near_credentials=True)
             data.append([content] + [''] * (len(header) - 1))
             spans.extend([('SPAN', (0, row_index), (-1, row_index)),
                           ('ALIGN', (0, row_index), (-1, row_index), 'LEFT'),
                           ('LEFTPADDING', (0, row_index), (-1, row_index), 20 / scale),
                           ('RIGHTPADDING', (0, row_index), (-1, row_index), 20 / scale),
-                          ('TOPPADDING', (0, row_index), (-1, row_index), 4 / scale),
-                          ('BOTTOMPADDING', (0, row_index), (-1, row_index), 4 / scale),
+                          ('TOPPADDING', (0, row_index), (-1, row_index), 2 / scale),
+                          ('BOTTOMPADDING', (0, row_index), (-1, row_index), 2 / scale),
                           ('BACKGROUND', (0, row_index), (-1, row_index), colors.HexColor('#f7f7f7'))])
             gap = len(data)
             data.append([''] * len(header))
@@ -103,7 +122,7 @@ def display_table(header, rows, lessons, indices, widths, table_style, scale):
                           ('TOPPADDING', (0, gap), (-1, gap), 0),
                           ('BOTTOMPADDING', (0, gap), (-1, gap), 0)])
         groups.append((start, len(data)))
-    heights = [6 / scale if index in gaps else None for index in range(len(data))]
+    heights = [3 / scale if index in gaps else None for index in range(len(data))]
     table = Table(data, colWidths=widths, rowHeights=heights, repeatRows=1, hAlign='LEFT')
     table.setStyle(table_style)
     table.setStyle(TableStyle(spans))
@@ -129,14 +148,14 @@ def simulator_addendum(records, width, *, lessons=None, include_remarks=True):
     records = list(records)
     lessons = lessons or {}
     spans, groups = [], []
-    rows = [['No. / Date', 'Aircraft Type', 'Device / ID', 'Program', 'Duration', 'Sim Instrument', 'Approaches', 'Holding']]
+    rows = [['Date', 'Aircraft Type', 'Device / ID', 'Program', 'Duration', 'Sim Instrument', 'Approaches', 'Holding']]
     for record in records:
         start = len(rows)
         from flights.approach_locations import approach_label
         approaches = '\n'.join(f'{approach_label(item)} × {item.number}'
                                for item in record.approach_set.all())
         holding = record.hold or any(item.hold for item in record.holding_set.all())
-        rows.append([cell(f'{record.logbook_number}\n{display_date(record.date)}'),
+        rows.append([cell(display_date(record.date)),
                      cell(record.aircraft_type), cell(' '.join(filter(None, [record.device_type, record.atd_type, record.device_id])) or record.registration),
                      cell(record.training_program), f'{record.duration:.1f}',
                      f'{record.simulated_instrument or 0:.1f}', cell(approaches), 'Yes' if holding else '—'])

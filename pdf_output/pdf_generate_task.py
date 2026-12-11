@@ -198,10 +198,12 @@ def _derive_storage_key_from_signature(sig):
 
 # --- main task -------------------------------------------------------------
 
-def _build_pdf(user, *, sample=False, include_training=False, sections=None):
+def _build_pdf(user, *, sample=False, include_training=False, sections=None, layout='standard'):
     from .sections import DEFAULT_SECTIONS, validate_sections
     chosen_sections = set(validate_sections(sections)) if sections is not None else set(DEFAULT_SECTIONS)
-    include_training = include_training or sections is not None
+    if layout not in ('standard', 'traditional'):
+        raise ValueError('Choose a valid logbook format.')
+    include_training = include_training or sections is not None or layout == 'traditional'
     user_pk = user.pk
 
     logger.info("pdf_generate: START user=%s env=%s fp=%s",
@@ -245,11 +247,11 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None):
 
         canvas.setFont('Helvetica-Oblique', 7)
         canvas.drawRightString(
-            10.75 * inch, 30, "Powered by Direct2Logbook.com")
+            doc_.pagesize[0] - 30, 30, "Powered by Direct2Logbook.com")
 
         canvas.setFont('Helvetica', 10)
         page_number_text = f"{doc_.page}"
-        canvas.drawCentredString(14 * inch / 2, 30, page_number_text)
+        canvas.drawRightString(doc_.pagesize[0] - 30, 18, page_number_text)
         canvas.restoreState()
 
     def add_later_page_number(canvas, doc_):
@@ -260,7 +262,7 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None):
 
         canvas.setFont('Helvetica-Oblique', 7)
         canvas.drawRightString(
-            10.75 * inch,
+            doc_.pagesize[0] - 30,
             30,
             "Powered by Direct2Logbook.com"
         )
@@ -316,7 +318,7 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None):
 
         canvas.setFont('Helvetica', 10)
         page_number_text = f"{doc_.page}"
-        canvas.drawCentredString(14 * inch / 2, 30, page_number_text)
+        canvas.drawRightString(doc_.pagesize[0] - 30, 18, page_number_text)
         canvas.restoreState()
 
     spacer15 = Spacer(1, 1.5 * inch)
@@ -514,15 +516,18 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None):
         flight_objects = Flight.objects.filter(user=user).order_by('date', 'pk')[:50]
     elif settings.DEBUG:
         flight_objects = Flight.objects.filter(
-            user=user).order_by('-date')[:50]
+            user=user).order_by('-date', '-pk')[:100]
     else:
-        flight_objects = Flight.objects.filter(user=user).order_by('date')
+        flight_objects = Flight.objects.filter(user=user).order_by('date', 'pk')
 
     if include_training:
         if not chosen_sections.intersection(('flights', 'simulators')):
             flight_objects = flight_objects.none()
-        from flights.cumulative_hours import with_cumulative_category_hours
-        flight_objects = list(with_cumulative_category_hours(flight_objects).select_related('aircraft_type', 'registration').prefetch_related('approach_set', 'holding_set'))
+        if layout == 'standard':
+            from flights.cumulative_hours import with_cumulative_category_hours
+            flight_objects = with_cumulative_category_hours(flight_objects)
+        flight_objects = list(flight_objects.select_related('aircraft_type', 'registration').prefetch_related('approach_set', 'holding_set'))
+        flight_objects.sort(key=lambda flight: (flight.date, flight.pk))
         from .training_rows import signed_lessons, partition_sessions
         lesson_records = signed_lessons(user, flight_objects) if 'lessons' in chosen_sections else {}
         flight_objects, simulator_sessions = partition_sessions(flight_objects)
@@ -535,320 +540,330 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None):
     else:
         lesson_rows = {}
 
-    approach_style = styles['Normal'].clone('LogbookApproaches')
-    approach_style.fontSize = 10
-    approach_style.leading = 12
-    if include_training:
-        approach_style.fontSize = 8.5
-        approach_style.leading = 10
-
-    # Build raw rows with Decimals for numeric fields.
-    logbook_rows = []
-    for f in flight_objects:
-        date_str = display_date(f.date)
-        if getattr(f, 'logbook_number', None) is not None:
-            index_label = str(f.logbook_number)
-            date_str = Paragraph(f'<font size="6.5" color="#64748b">{index_label}</font><br/>{escape(date_str)}', approach_style)
-        from flights.approach_locations import approach_label
-        approach_lines = [escape(f'{approach_label(approach)} × {approach.number}')
-                          for approach in f.approach_set.all()]
-        appr = Paragraph('<br/>'.join(approach_lines), approach_style) if approach_lines else ''
+    if layout == 'traditional':
+        from .traditional import traditional_logbook
+        from flights.models import Imported
+        opening_balances = list(Imported.objects.filter(user=user).select_related('aircraft_type'))
+        story.extend(traditional_logbook(flight_objects, doc.width - 12, doc.height - 12,
+            lessons=lesson_records, include_remarks='remarks' in chosen_sections,
+            opening_balances=opening_balances))
+    else:
+        approach_style = styles['Normal'].clone('LogbookApproaches')
+        approach_style.fontSize = 10
+        approach_style.leading = 12
         if include_training:
-            from .training_rows import approach_cell
-            appr = approach_cell(list(f.approach_set.all()), approach_style)
-        hold = 'Yes' if getattr(f, 'hold', False) or any(h.hold for h in f.holding_set.all()) else '-'
+            approach_style.fontSize = 8.5
+            approach_style.leading = 10
 
-        def dec_or_zero(val):
-            # For numeric fields: if not null/empty, wrap in Decimal(str(val)), else Decimal("0.0")
-            if val not in (None, '', '-'):
-                try:
-                    return Decimal(str(val))
-                except SoftTimeLimitExceeded:
-                    raise
-                except Exception:
-                    return Decimal("0.0")
-            return Decimal("0.0")
-        # Ensure PIC, SIC, XC, Night, IFR, CFI, Dual, Solo go through dec_or_zero
-        row = [
-            date_str,
-            str(f.aircraft_type),
-            str(f.device_id or f.registration or '') if getattr(f, 'simulator', False) else str(f.registration),
-            str(f.route),
-            dec_or_zero(f.duration) if not f.simulator else Decimal('0.0'), # Aircraft block time
-            dec_or_zero(f.duration) if getattr(f, "pilot_in_command", False) and not f.simulator else Decimal(
-                "0.0"),   # PIC time = duration if logged as PIC
-            dec_or_zero(f.duration) if getattr(f, "second_in_command", False) and not f.simulator else Decimal(
-                "0.0"),  # SIC time = duration if logged as SIC
-            dec_or_zero(f.duration) if getattr(f, "cross_country", False) and not f.simulator else Decimal(
-                "0.0"),  # XC time = duration if logged as XC
-            dec_or_zero(f.night) if not f.simulator else Decimal("0.0"),              # Night
-            dec_or_zero(f.instrument) if not f.simulator else Decimal("0.0"),         # IFR
-            appr,
-            hold,
-            dec_or_zero(f.landings_day) if not f.simulator else Decimal("0.0"),
-            dec_or_zero(f.landings_night) if not f.simulator else Decimal("0.0"),
-            dec_or_zero(f.simulated_instrument) if not f.simulator else Decimal("0.0"),
-            dec_or_zero(f.duration) if getattr(f, "instructor", False) and not f.simulator else Decimal(
-                "0.0"),  # CFI time = duration if logged as CFI
-            dec_or_zero(f.duration) if getattr(f, "dual", False) and not f.simulator else Decimal(
-                "0.0"),        # Dual time = duration if logged as Dual
-            dec_or_zero(f.duration) if getattr(f, "solo", False) and not f.simulator else Decimal(
-                "0.0"),  # Solo time = duration if logged as Solo
-            dec_or_zero(f.duration) if f.simulator else Decimal("0.0"),
-        ]
-        logbook_rows.append(row[:-1] if include_training else row)
+        # Build raw rows with Decimals for numeric fields.
+        logbook_rows = []
+        for f in flight_objects:
+            date_str = display_date(f.date)
+            from flights.approach_locations import approach_label
+            approach_lines = [escape(f'{approach_label(approach)} × {approach.number}')
+                              for approach in f.approach_set.all()]
+            appr = Paragraph('<br/>'.join(approach_lines), approach_style) if approach_lines else ''
+            if include_training:
+                from .training_rows import approach_cell
+                appr = approach_cell(list(f.approach_set.all()), approach_style)
+            hold = 'Yes' if getattr(f, 'hold', False) or any(h.hold for h in f.holding_set.all()) else '-'
 
-    # Now, build display rows for logbook (convert Decimals to pretty strings)
-    from decimal import ROUND_HALF_UP
+            def dec_or_zero(val):
+                # For numeric fields: if not null/empty, wrap in Decimal(str(val)), else Decimal("0.0")
+                if val not in (None, '', '-'):
+                    try:
+                        return Decimal(str(val))
+                    except SoftTimeLimitExceeded:
+                        raise
+                    except Exception:
+                        return Decimal("0.0")
+                return Decimal("0.0")
+            # Ensure PIC, SIC, XC, Night, IFR, CFI, Dual, Solo go through dec_or_zero
+            row = [
+                date_str,
+                str(f.aircraft_type),
+                str(f.device_id or f.registration or '') if getattr(f, 'simulator', False) else str(f.registration),
+                str(f.route),
+                dec_or_zero(f.duration) if not f.simulator else Decimal('0.0'), # Aircraft block time
+                dec_or_zero(f.duration) if getattr(f, "pilot_in_command", False) and not f.simulator else Decimal(
+                    "0.0"),   # PIC time = duration if logged as PIC
+                dec_or_zero(f.duration) if getattr(f, "second_in_command", False) and not f.simulator else Decimal(
+                    "0.0"),  # SIC time = duration if logged as SIC
+                dec_or_zero(f.duration) if getattr(f, "cross_country", False) and not f.simulator else Decimal(
+                    "0.0"),  # XC time = duration if logged as XC
+                dec_or_zero(f.night) if not f.simulator else Decimal("0.0"),              # Night
+                dec_or_zero(f.instrument) if not f.simulator else Decimal("0.0"),         # IFR
+                appr,
+                hold,
+                dec_or_zero(f.landings_day) if not f.simulator else Decimal("0.0"),
+                dec_or_zero(f.landings_night) if not f.simulator else Decimal("0.0"),
+                dec_or_zero(f.simulated_instrument) if not f.simulator else Decimal("0.0"),
+                dec_or_zero(f.duration) if getattr(f, "instructor", False) and not f.simulator else Decimal(
+                    "0.0"),  # CFI time = duration if logged as CFI
+                dec_or_zero(f.duration) if getattr(f, "dual", False) and not f.simulator else Decimal(
+                    "0.0"),        # Dual time = duration if logged as Dual
+                dec_or_zero(f.duration) if getattr(f, "solo", False) and not f.simulator else Decimal(
+                    "0.0"),  # Solo time = duration if logged as Solo
+                dec_or_zero(f.duration) if f.simulator else Decimal("0.0"),
+            ]
+            logbook_rows.append(row[:-1] if include_training else row)
 
-    def display_cell(val, colidx):
-        # Numeric columns: 4,5,6,7,8,9,12,13,14,15,16,17,18
-        # Landings columns (12, 13) as integer, others as 1 decimal
-        if colidx in [4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18]:
-            if colidx in (12, 13):
-                # Landings: int, show 0 if 0
-                try:
-                    return str(int(val)) if val is not None else '0'
-                except SoftTimeLimitExceeded:
-                    raise
-                except Exception:
-                    return '0'
+        # Now, build display rows for logbook (convert Decimals to pretty strings)
+        from decimal import ROUND_HALF_UP
+
+        def display_cell(val, colidx):
+            # Numeric columns: 4,5,6,7,8,9,12,13,14,15,16,17,18
+            # Landings columns (12, 13) as integer, others as 1 decimal
+            if colidx in [4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18]:
+                if colidx in (12, 13):
+                    # Landings: int, show 0 if 0
+                    try:
+                        return str(int(val)) if val is not None else '0'
+                    except SoftTimeLimitExceeded:
+                        raise
+                    except Exception:
+                        return '0'
+                else:
+                    # Other numerics: 1 decimal place
+                    try:
+                        return str(val.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+                    except SoftTimeLimitExceeded:
+                        raise
+                    except Exception:
+                        return '0.0'
             else:
-                # Other numerics: 1 decimal place
-                try:
-                    return str(val.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
-                except SoftTimeLimitExceeded:
-                    raise
-                except Exception:
-                    return '0.0'
-        else:
-            # Non-numeric fields: leave as is
-            return val
+                # Non-numeric fields: leave as is
+                return val
 
-    logbook_display_rows = []
-    for row_index, row in enumerate(logbook_rows):
-        disp_row = [display_cell(row[i], i) for i in range(len(row))]
-        if include_training:
-            from .training_rows import aircraft_type_cell, flight_route_cell
-            disp_row[1] = aircraft_type_cell(flight_objects[row_index].aircraft_type, approach_style, getattr(flight_objects[row_index], 'cumulative_category_hours', None))
-            disp_row[3] = flight_route_cell(flight_objects[row_index], approach_style, include_remarks='remarks' in chosen_sections)
-            for column in (2,):
-                disp_row[column] = Paragraph(escape(disp_row[column]), approach_style)
-        logbook_display_rows.append(disp_row)
-    # Map each display row to its corresponding raw row index (since 1:1)
-    display_row_map = list(range(len(logbook_rows)))
+        logbook_display_rows = []
+        for row_index, row in enumerate(logbook_rows):
+            disp_row = [display_cell(row[i], i) for i in range(len(row))]
+            if include_training:
+                from .training_rows import aircraft_type_cell, flight_route_cell
+                disp_row[1] = aircraft_type_cell(flight_objects[row_index].aircraft_type, approach_style, getattr(flight_objects[row_index], 'cumulative_category_hours', None))
+                disp_row[3] = flight_route_cell(flight_objects[row_index], approach_style, include_remarks='remarks' in chosen_sections)
+                for column in (2,):
+                    disp_row[column] = Paragraph(escape(disp_row[column]), approach_style)
+            logbook_display_rows.append(disp_row)
+        # Map each display row to its corresponding raw row index (since 1:1)
+        display_row_map = list(range(len(logbook_rows)))
 
-    # Fix the approach column so additional entries grow the row, not the page width.
-    numeric_cols = [4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17]
-    if not include_training:
-        numeric_cols.append(18)
-    all_data = [logbook_header] + logbook_display_rows
-    total_width_row = [''] * len(logbook_header)
-    for col in numeric_cols:
-        total_width_row[col] = display_cell(sum((row[col] for row in logbook_rows), Decimal('0')), col)
-    natural_widths = [None] * len(logbook_header)
-    natural_widths[0] = 90
-    natural_widths[10] = 100
-    # Running totals can have more digits than an individual flight.
-    proto_table = Table(all_data + [total_width_row], colWidths=natural_widths, repeatRows=1, hAlign='LEFT')
-    proto_style = TableStyle([
-        ('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 10),
-        ('LINEBELOW', (0, 0), (-1, 0), 1.0, colors.black),
-        ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
-        ('LINEBELOW', (0, 0), (-1, -1), .25, colors.black),
-        ('ALIGN', (4, 0), (-1, -1), 'RIGHT'),
-        ('ALIGN', (10, 0), (10, -1), 'LEFT'),
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('RIGHTPADDING', (0, 0), (0, -1), 10),
-        ('LEFTPADDING', (1, 0), (1, -1), 8),
-        ('RIGHTPADDING', (2, 0), (2, -1), 10),
-        ('LEFTPADDING', (3, 0), (3, -1), 8),
-        ('RIGHTPADDING', (3, 0), (3, -1), 10),
-        # Add padding to numeric columns to prevent overlap for large numbers
-        ('RIGHTPADDING', (4, 0), (-1, -1), 8),
-        ('LEFTPADDING', (4, 0), (-1, -1), 6),
-    ])
-    proto_table.setStyle(proto_style)
-    proto_table.wrapOn(None, doc.width, doc.height)
-    col_widths = getattr(proto_table, '_colWidths', None)
-    # Slightly increase widths for Block, PIC, SIC, and XC columns
-    if col_widths:
-        for idx in [4, 5, 6, 7]:  # Block, PIC, SIC, XC
-            col_widths[idx] += 10
-
-        # Keep natural widths: PageWidthTable scales text, padding and columns
-        # together. Shrinking columns alone makes dates overlap aircraft types.
-
-    if include_training:
-        # Reserve real print space rather than scaling a very wide table's text
-        # down to fit. Long routes and approach lists grow vertically.
-        from reportlab.pdfbase.pdfmetrics import stringWidth
-        col_widths = [70, 70, 50, 124, 28, 24, 24, 24, 28, 24, 94, 24, 26, 26, 26, 24, 24, 24]
-        for column in numeric_cols:
-            col_widths[column] = max(col_widths[column], stringWidth(total_width_row[column], 'Helvetica', 8.5) + 4)
+        # Fix the approach column so additional entries grow the row, not the page width.
+        numeric_cols = [4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17]
+        if not include_training:
+            numeric_cols.append(18)
+        all_data = [logbook_header] + logbook_display_rows
+        total_width_row = [''] * len(logbook_header)
+        for col in numeric_cols:
+            total_width_row[col] = display_cell(sum((row[col] for row in logbook_rows), Decimal('0')), col)
+        natural_widths = [None] * len(logbook_header)
+        natural_widths[0] = 90
+        natural_widths[10] = 100
+        # Running totals can have more digits than an individual flight.
+        proto_table = Table(all_data + [total_width_row], colWidths=natural_widths, repeatRows=1, hAlign='LEFT')
         proto_style = TableStyle([
-            ('FONT', (0, 0), (-1, -1), 'Helvetica', 8.5),
-            ('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 7.5),
-            ('LINEBELOW', (0, 0), (-1, 0), .8, colors.black),
-            ('LINEBELOW', (0, 1), (-1, -1), .25, colors.lightgrey),
+            ('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 10),
+            ('LINEBELOW', (0, 0), (-1, 0), 1.0, colors.black),
+            ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
+            ('LINEBELOW', (0, 0), (-1, -1), .25, colors.black),
             ('ALIGN', (4, 0), (-1, -1), 'RIGHT'),
             ('ALIGN', (10, 0), (10, -1), 'LEFT'),
-            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('LEFTPADDING', (0, 0), (-1, -1), 2),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 2),
-            ('TOPPADDING', (0, 0), (-1, -1), 2),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('RIGHTPADDING', (0, 0), (0, -1), 10),
+            ('LEFTPADDING', (1, 0), (1, -1), 8),
+            ('RIGHTPADDING', (2, 0), (2, -1), 10),
+            ('LEFTPADDING', (3, 0), (3, -1), 8),
+            ('RIGHTPADDING', (3, 0), (3, -1), 10),
+            # Add padding to numeric columns to prevent overlap for large numbers
+            ('RIGHTPADDING', (4, 0), (-1, -1), 8),
+            ('LEFTPADDING', (4, 0), (-1, -1), 6),
+        ])
+        proto_table.setStyle(proto_style)
+        proto_table.wrapOn(None, doc.width, doc.height)
+        col_widths = getattr(proto_table, '_colWidths', None)
+        # Slightly increase widths for Block, PIC, SIC, and XC columns
+        if col_widths:
+            for idx in [4, 5, 6, 7]:  # Block, PIC, SIC, XC
+                col_widths[idx] += 10
+
+            # Keep natural widths: PageWidthTable scales text, padding and columns
+            # together. Shrinking columns alone makes dates overlap aircraft types.
+
+        if include_training:
+            # Reserve real print space rather than scaling a very wide table's text
+            # down to fit. Long routes and approach lists grow vertically.
+            from reportlab.pdfbase.pdfmetrics import stringWidth
+            col_widths = [70, 70, 50, 124, 28, 24, 24, 24, 28, 24, 94, 24, 26, 26, 26, 24, 24, 24]
+            for column in numeric_cols:
+                col_widths[column] = max(col_widths[column], stringWidth(total_width_row[column], 'Helvetica', 8.5) + 4)
+            proto_style = TableStyle([
+                ('FONT', (0, 0), (-1, -1), 'Helvetica', 8.5),
+                ('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 7.5),
+                ('LINEBELOW', (0, 0), (-1, 0), .8, colors.black),
+                ('LINEBELOW', (0, 1), (-1, -1), .25, colors.lightgrey),
+                ('ALIGN', (4, 0), (-1, -1), 'RIGHT'),
+                ('ALIGN', (10, 0), (10, -1), 'LEFT'),
+                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                ('LEFTPADDING', (0, 0), (-1, -1), 2),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+                ('TOPPADDING', (0, 0), (-1, -1), 2),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+            ])
+
+        header_para = Paragraph(
+            "<para size=15 align=left><u><b>Logbook</b></u></para>", style=styles["Normal"])
+        _, header_h = header_para.wrap(doc.width, doc.height)
+        first_spacer_h = 0.25 * inch
+
+        # SimpleDocTemplate's default frame has six-point insets on every side.
+        frame_width, frame_height = doc.width - 12, doc.height - 12
+        scale = min(1.0, frame_width / sum(col_widths))
+        if include_training:
+            from .training_rows import display_table
+            measured_table, row_groups = display_table(logbook_header, logbook_display_rows, lesson_rows,
+                range(len(logbook_rows)), col_widths, proto_style, scale)
+        else:
+            measured_table = Table(all_data, colWidths=col_widths)
+            measured_table.setStyle(proto_style)
+        measured_table.wrapOn(None, frame_width, frame_height)
+        header_height = measured_table._rowHeights[0]
+        row_heights = ([sum(measured_table._rowHeights[start:end]) for start, end in row_groups]
+                       if include_training else measured_table._rowHeights[1:])
+
+        # Totals are data rows, so do not inherit the table header's smaller font.
+        footer_style = TableStyle(proto_style.getCommands() + [
+            ('FONT', (0, 0), (-1, -1), 'Helvetica', 8.5 if include_training else 10),
         ])
 
-    header_para = Paragraph(
-        "<para size=15 align=left><u><b>Logbook</b></u></para>", style=styles["Normal"])
-    _, header_h = header_para.wrap(doc.width, doc.height)
-    first_spacer_h = 0.25 * inch
+        # Reserve the actual footer height, including the amount-forwarded row on
+        # subsequent pages. Keep each flight and its totals on the same page.
+        sample_footer = Table(
+            [['' for _ in logbook_header]] * 3,
+            colWidths=col_widths, hAlign='LEFT'
+        )
+        sample_footer.setStyle(footer_style)
+        _, reserved_footer_h = sample_footer.wrap(doc.width, doc.height)
+        footer_row_height = reserved_footer_h / 3
+        footer_gap = 0.1 * inch
 
-    # SimpleDocTemplate's default frame has six-point insets on every side.
-    frame_width, frame_height = doc.width - 12, doc.height - 12
-    scale = min(1.0, frame_width / sum(col_widths))
-    if include_training:
-        from .training_rows import display_table
-        measured_table, row_groups = display_table(logbook_header, logbook_display_rows, lesson_rows,
-            range(len(logbook_rows)), col_widths, proto_style, scale)
-    else:
-        measured_table = Table(all_data, colWidths=col_widths)
-        measured_table.setStyle(proto_style)
-    measured_table.wrapOn(None, frame_width, frame_height)
-    header_height = measured_table._rowHeights[0]
-    row_heights = ([sum(measured_table._rowHeights[start:end]) for start, end in row_groups]
-                   if include_training else measured_table._rowHeights[1:])
-
-    # Reserve the actual footer height, including the amount-forwarded row on
-    # subsequent pages. Keep each flight and its totals on the same page.
-    sample_footer = Table(
-        [['' for _ in logbook_header]] * 3,
-        colWidths=col_widths, hAlign='LEFT'
-    )
-    sample_footer.setStyle(proto_style)
-    _, reserved_footer_h = sample_footer.wrap(doc.width, doc.height)
-    footer_row_height = reserved_footer_h / 3
-    footer_gap = 0.1 * inch
-
-    page_chunks = []
-    page_row_indices = []
-    n_rows = len(logbook_display_rows)
-    page_start = 0
-    while page_start < n_rows:
-        first_page = not page_chunks
-        reserved = (2 if first_page else 3) * footer_row_height * scale + footer_gap
-        if first_page:
-            reserved += header_h + first_spacer_h
-        available = frame_height - reserved - header_height * scale
-        page_end, used_height = page_start, 0
-        while page_end < n_rows and used_height + row_heights[page_end] * scale <= available:
-            used_height += row_heights[page_end] * scale
-            page_end += 1
-        if page_end == page_start:
-            raise ValueError('A flight and its approach or lesson details are too tall to fit on one PDF page.')
-        rows_this_page = list(range(page_start, page_end))
-        table_data = [logbook_header] + [logbook_display_rows[idx]
-                                         for idx in rows_this_page]
-        if include_training:
-            page_table, _ = display_table(logbook_header, logbook_display_rows, lesson_rows,
-                rows_this_page, col_widths, proto_style, scale)
-        else:
-            page_table = Table(table_data, colWidths=col_widths,
-                               repeatRows=1, hAlign='LEFT')
-            page_table.setStyle(proto_style)
-        page_chunks.append(page_table)
-        page_row_indices.append([display_row_map[idx]
-                                for idx in rows_this_page])
-        page_start = page_end
-
-    # Second pass: render each page, append only the logbook table for each page
-    num_pages = len(page_chunks)
-    # --- Initialize cumulative totals for running total ---
-    cumulative_vals = {col: Decimal("0.0") for col in numeric_cols}
-    for i, (this_page_table, row_indices) in enumerate(zip(page_chunks, page_row_indices), start=1):
-        is_first = (i == 1)
-        is_last = (i == num_pages)
-        if is_first:
-            story.append(header_para)
-            story.append(Spacer(1, first_spacer_h))
-        story.append(PageWidthTable(this_page_table))
-        # --- Compute page totals (footer) for this page ---
-        footer_vals = ['Current page'] + \
-            ['' for _ in range(len(logbook_header)-1)]
-        footer_decimals = {}
-        for col in numeric_cols:
-            col_sum = Decimal("0.0")
-            for idx in row_indices:
-                if idx < len(logbook_rows):
-                    val = logbook_rows[idx][col]
-                    if isinstance(val, Decimal):
-                        col_sum += val
-                    else:
-                        try:
-                            col_sum += Decimal(str(val))
-                        except SoftTimeLimitExceeded:
-                            raise
-                        except Exception:
-                            pass
-            footer_decimals[col] = col_sum
-            if col in (12, 13):
-                footer_vals[col] = str(int(col_sum))
+        page_chunks = []
+        page_row_indices = []
+        n_rows = len(logbook_display_rows)
+        page_start = 0
+        while page_start < n_rows:
+            first_page = not page_chunks
+            reserved = (2 if first_page else 3) * footer_row_height * scale + footer_gap
+            if first_page:
+                reserved += header_h + first_spacer_h
+            available = frame_height - reserved - header_height * scale
+            page_end, used_height = page_start, 0
+            while page_end < n_rows and used_height + row_heights[page_end] * scale <= available:
+                used_height += row_heights[page_end] * scale
+                page_end += 1
+            if page_end == page_start:
+                raise ValueError('A flight and its approach or lesson details are too tall to fit on one PDF page.')
+            rows_this_page = list(range(page_start, page_end))
+            table_data = [logbook_header] + [logbook_display_rows[idx]
+                                             for idx in rows_this_page]
+            if include_training:
+                page_table, _ = display_table(logbook_header, logbook_display_rows, lesson_rows,
+                    rows_this_page, col_widths, proto_style, scale)
             else:
-                footer_vals[col] = str(col_sum.quantize(
-                    Decimal("0.1"), rounding=ROUND_HALF_UP))
+                page_table = Table(table_data, colWidths=col_widths,
+                                   repeatRows=1, hAlign='LEFT')
+                page_table.setStyle(proto_style)
+            page_chunks.append(page_table)
+            page_row_indices.append([display_row_map[idx]
+                                    for idx in rows_this_page])
+            page_start = page_end
 
-        # --- Prepare "Amount Forwarded" row using cumulative_vals before updating for this page ---
-        forwarded_vals = dict(cumulative_vals)  # snapshot before updating
-        forwarded_row = ['Amount Forwarded'] + \
-            ['' for _ in range(len(logbook_header)-1)]
-        for col in numeric_cols:
-            if col in (12, 13):
-                forwarded_row[col] = str(int(forwarded_vals[col]))
-            else:
-                forwarded_row[col] = str(forwarded_vals[col].quantize(
-                    Decimal("0.1"), rounding=ROUND_HALF_UP))
-
-        # --- Prepare Running Total row (always last in reserved footer space) ---
-        # Update cumulative_vals with the current page's footer_decimals (use raw Decimals)
-        for col in numeric_cols:
-            cumulative_vals[col] += footer_decimals[col]
-        running_row = ['Running Total'] + \
-            ['' for _ in range(len(logbook_header)-1)]
-        for col in numeric_cols:
-            if col in (12, 13):
-                running_row[col] = str(int(cumulative_vals[col]))
-            else:
-                running_row[col] = str(cumulative_vals[col].quantize(
-                    Decimal("0.1"), rounding=ROUND_HALF_UP))
-
-        # --- Combine all footer rows into a single Table ---
-        footer_data = [footer_vals]
-        if not is_first:
-            footer_data.append(forwarded_row)
-        footer_data.append(running_row)
-        footer_table = Table(footer_data, colWidths=col_widths, hAlign='LEFT')
-        footer_table.setStyle(proto_style)
-        footer_table.setStyle(TableStyle([
-            ('SPAN', (0, row), (3, row)) for row in range(len(footer_data))
-        ]))
-        # Align numeric columns for all rows
-        for row_idx_ in range(len(footer_data)):
+        # Second pass: render each page, append only the logbook table for each page
+        num_pages = len(page_chunks)
+        # --- Initialize cumulative totals for running total ---
+        cumulative_vals = {col: Decimal("0.0") for col in numeric_cols}
+        for i, (this_page_table, row_indices) in enumerate(zip(page_chunks, page_row_indices), start=1):
+            is_first = (i == 1)
+            is_last = (i == num_pages)
+            if is_first:
+                story.append(header_para)
+                story.append(Spacer(1, first_spacer_h))
+            story.append(PageWidthTable(this_page_table))
+            # --- Compute page totals (footer) for this page ---
+            footer_vals = ['Current page'] + \
+                ['' for _ in range(len(logbook_header)-1)]
+            footer_decimals = {}
             for col in numeric_cols:
-                footer_table.setStyle(TableStyle([
-                    ('ALIGN', (col, row_idx_), (col, row_idx_), 'RIGHT'),
-                ]))
-        # Set background for Page Total (row 0) and Running Total (last row)
-        footer_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.whitesmoke),
-            ('BACKGROUND', (0, len(footer_data)-1),
-             (-1, len(footer_data)-1), colors.whitesmoke),
-        ]))
-        # Insert a fixed spacer to separate table and footer
-        story.append(Spacer(1, footer_gap))
-        story.append(PageWidthTable(footer_table))
-        if not is_last:
-            story.append(PageBreak())
+                col_sum = Decimal("0.0")
+                for idx in row_indices:
+                    if idx < len(logbook_rows):
+                        val = logbook_rows[idx][col]
+                        if isinstance(val, Decimal):
+                            col_sum += val
+                        else:
+                            try:
+                                col_sum += Decimal(str(val))
+                            except SoftTimeLimitExceeded:
+                                raise
+                            except Exception:
+                                pass
+                footer_decimals[col] = col_sum
+                if col in (12, 13):
+                    footer_vals[col] = str(int(col_sum))
+                else:
+                    footer_vals[col] = str(col_sum.quantize(
+                        Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+            # --- Prepare "Amount Forwarded" row using cumulative_vals before updating for this page ---
+            forwarded_vals = dict(cumulative_vals)  # snapshot before updating
+            forwarded_row = ['Amount Forwarded'] + \
+                ['' for _ in range(len(logbook_header)-1)]
+            for col in numeric_cols:
+                if col in (12, 13):
+                    forwarded_row[col] = str(int(forwarded_vals[col]))
+                else:
+                    forwarded_row[col] = str(forwarded_vals[col].quantize(
+                        Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+            # --- Prepare Running Total row (always last in reserved footer space) ---
+            # Update cumulative_vals with the current page's footer_decimals (use raw Decimals)
+            for col in numeric_cols:
+                cumulative_vals[col] += footer_decimals[col]
+            running_row = ['Running Total'] + \
+                ['' for _ in range(len(logbook_header)-1)]
+            for col in numeric_cols:
+                if col in (12, 13):
+                    running_row[col] = str(int(cumulative_vals[col]))
+                else:
+                    running_row[col] = str(cumulative_vals[col].quantize(
+                        Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+            # --- Combine all footer rows into a single Table ---
+            footer_data = [footer_vals]
+            if not is_first:
+                footer_data.append(forwarded_row)
+            footer_data.append(running_row)
+            footer_table = Table(footer_data, colWidths=col_widths, hAlign='LEFT')
+            footer_table.setStyle(footer_style)
+            footer_table.setStyle(TableStyle([
+                ('SPAN', (0, row), (3, row)) for row in range(len(footer_data))
+            ]))
+            # Align numeric columns for all rows
+            for row_idx_ in range(len(footer_data)):
+                for col in numeric_cols:
+                    footer_table.setStyle(TableStyle([
+                        ('ALIGN', (col, row_idx_), (col, row_idx_), 'RIGHT'),
+                    ]))
+            # Set background for Page Total (row 0) and Running Total (last row)
+            footer_table.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), colors.whitesmoke),
+                ('BACKGROUND', (0, len(footer_data)-1),
+                 (-1, len(footer_data)-1), colors.whitesmoke),
+            ]))
+            # Insert a fixed spacer to separate table and footer
+            story.append(Spacer(1, footer_gap))
+            story.append(PageWidthTable(footer_table))
+            if not is_last:
+                story.append(PageBreak())
 
     if include_training:
         from reportlab.platypus import KeepTogether, HRFlowable
@@ -927,7 +942,10 @@ def pdf_generate(self, user_pk, request_id=None):
     rendering_complete = False
     try:
         user = User.objects.get(pk=user_pk)
-        pdf_bytes = _build_pdf(user, sections=job.sections) if job.sections is not None else _build_pdf(user)
+        render_options = {'sections': job.sections} if job.sections is not None else {}
+        if job.layout != 'standard':
+            render_options['layout'] = job.layout
+        pdf_bytes = _build_pdf(user, **render_options)
         rendering_complete = True
         email = EmailMessage(
             f'Logbook for {user.first_name} {user.last_name}',

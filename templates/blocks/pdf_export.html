@@ -11,8 +11,12 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label" for="{{ export_form.layout.id_for_label }}">Format</label>
+            {{ export_form.layout }}
+          </div>
           <fieldset>
-            <legend class="fs-6">Include</legend>
+            <legend class="fs-6">Optional Sections</legend>
             {% for option in export_form.sections %}
               <div class="form-check mb-2">{{ option.tag }}<label class="form-check-label" for="{{ option.id_for_label }}">{{ option.choice_label }}</label></div>
             {% endfor %}
@@ -36,16 +40,9 @@
     var form = $('#pdf-request-form');
     function exportDialog() { return bootstrap.Modal.getOrCreateInstance(document.getElementById('pdf-export-modal')); }
     var exportError = $('#pdf-export-error');
-    function updateChoices() {
-      var hasEntries = form.find('[name="sections"][value="flights"], [name="sections"][value="simulators"]').is(':checked');
-      var lessons = form.find('[name="sections"][value="lessons"], [name="sections"][value="remarks"]');
-      if (!hasEntries) lessons.prop('checked', false);
-      lessons.prop('disabled', !hasEntries);
-      $('#pdf-export-submit').prop('disabled', !form.find('[name="sections"]:checked').length);
+    form.on('change', '[name="sections"]', function () {
       exportError.prop('hidden', true);
-    }
-    form.on('change', '[name="sections"]', updateChoices);
-    updateChoices();
+    });
     var statusLine = $('#pdf-request-status');
     var pollTimer;
     var hideTimer;
@@ -161,12 +158,12 @@
     button.on('click', function (event) {
       event.preventDefault();
       if (pending) return;
-      updateChoices();
+      exportError.prop('hidden', true);
       exportDialog().show();
     });
     form.on('submit', function (event) {
       event.preventDefault();
-      if (pending || !form.find('[name="sections"]:checked').length) return;
+      if (pending) return;
       exportDialog().hide();
       pending = true;
       showPDFStatus('Submitting Lobook request…', 'processing');

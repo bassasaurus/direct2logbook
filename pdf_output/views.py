@@ -27,11 +27,17 @@ logger = logging.getLogger('django.pdf_output')
 @csrf_protect
 def PDFView(request, user_id):
     sections = None
-    if 'sections_present' in request.POST or 'sections' in request.POST:
-        form = PDFExportForm(request.POST)
+    layout = 'standard'
+    if 'sections_present' in request.POST or 'sections' in request.POST or 'layout' in request.POST:
+        data = request.POST.copy()
+        if 'layout' in data and 'sections_present' not in data and 'sections' not in data:
+            from .sections import DEFAULT_SECTIONS
+            data.setlist('sections', DEFAULT_SECTIONS)
+        form = PDFExportForm(data)
         if not form.is_valid():
-            return JsonResponse({'message': ' '.join(form.errors['sections']), 'errors': form.errors.get_json_data()}, status=400)
+            return JsonResponse({'message': ' '.join(message for errors in form.errors.values() for message in errors), 'errors': form.errors.get_json_data()}, status=400)
         sections = form.cleaned_data['sections']
+        layout = form.cleaned_data['layout']
     # The URL and request body must never choose another user's export.
     # Lock a stable per-account row: even concurrent first requests share a budget.
     with transaction.atomic():
@@ -51,7 +57,7 @@ def PDFView(request, user_id):
                 response = JsonResponse({'message': 'Please wait before requesting another logbook copy.'}, status=429)
                 response['Retry-After'] = str(wait)
                 return response
-        job = PDFRequest.objects.create(user=request.user, task_id=str(uuid.uuid4()), sections=sections)
+        job = PDFRequest.objects.create(user=request.user, task_id=str(uuid.uuid4()), sections=sections, layout=layout)
     status_url = reverse('pdf_status', args=[job.pk])
     try:
         pdf_generate.apply_async(

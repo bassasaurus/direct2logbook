@@ -116,13 +116,9 @@ class ApproachPaginationTests(SimpleTestCase):
         self.assertIn('&lt;b&gt;', paragraph.text)
 
 
-    def test_flight_index_is_above_date_and_rows_still_fit_with_multiple_approaches(self):
+    def test_flight_index_is_omitted_and_date_still_fits_with_multiple_approaches(self):
         tables=[]
         result=approach_sample(3,captured=tables)
         self.assertTrue(result.startswith(b'%PDF-'))
         row=logbooks(tables)[0]._cellvalues[1]
-        paragraph=row[0][0]
-        self.assertIn('1',paragraph.getPlainText())
-        self.assertNotIn('14847',paragraph.getPlainText())
-        self.assertIn('Nov 24, 2026',paragraph.getPlainText())
-        self.assertLess(paragraph.text.index('1'),paragraph.text.index('Nov 24, 2026'))
+        self.assertEqual(row[0],'Nov 24, 2026')
