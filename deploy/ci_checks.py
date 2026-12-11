@@ -106,6 +106,7 @@ SUPPORT_CHECKS = {
     'endorsement.test_signing_security',
 }
 SIGNING_CHECKS = {
+    'endorsement.test_relationship_grid',
     'endorsement.tests', 'endorsement.test_endorsements', 'endorsement.test_signing_security',
     'endorsement.test_signing_races', 'endorsement.test_catalog_save',
     'endorsement.test_catalog_audit', 'endorsement.test_draft_preview',
@@ -117,6 +118,7 @@ SIGNING_CHECKS = {
     'api.tests.test_mobile_endorsement_forms', 'profile.tests.test_signature_update',
 }
 INVITATION_CHECKS = {
+    'endorsement.test_relationship_grid',
     'endorsement.tests', 'endorsement.test_ground_training',
     'endorsement.test_resend', 'endorsement.test_unsigned_edits',
     'endorsement.test_instructor_corrections', 'endorsement.test_live_signoffs',
@@ -129,6 +131,7 @@ CERTIFICATE_TEMPLATE_CHECKS = {
     'endorsement.test_certificate_progress', 'endorsement.test_certificate_categories',
 }
 ENDORSEMENT_FORM_CHECKS = {
+    'endorsement.test_relationship_grid',
     'endorsement.test_catalog_save', 'endorsement.test_catalog_audit',
     'endorsement.test_draft_preview', 'endorsement.test_month_fields',
     'endorsement.test_training', 'endorsement.test_ground_training',
