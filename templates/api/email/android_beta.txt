@@ -1,0 +1,8 @@
+Direct2Logbook {{ release.version }} ({{ release.build }}) is ready for Android {{ release.get_track_display }}.
+
+Download or Update:
+{{ release.download_url }}
+
+Open the link on your Android device using the Google account invited to this test. Updates may take a little time to appear in Google Play.
+
+Thank you for testing Direct2Logbook!

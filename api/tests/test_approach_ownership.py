@@ -122,6 +122,14 @@ class FlightApproachOwnershipTests(APITestCase):
         self.flight.refresh_from_db()
         self.assertEqual(self.flight.remarks, 'Original')
 
+    def test_legacy_patch_keeps_omitted_approaches_and_requires_their_instrument_time(self):
+        response = self.client.patch(self.url, {'instrument': None}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertIn('instrument', response.data)
+        self.flight.refresh_from_db()
+        self.assertEqual(str(self.flight.instrument), '0.1')
+        self.assertTrue(Approach.objects.filter(pk=self.approach.pk).exists())
+
     def test_missing_approach_id_is_rejected(self):
         unused_id = max(self.approach.pk, self.other_approach.pk, self.sibling_approach.pk) + 1
         response = self.patch_approaches([

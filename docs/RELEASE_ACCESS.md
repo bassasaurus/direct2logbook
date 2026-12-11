@@ -8,6 +8,20 @@ The app checks on launch/foreground, at most once every six hours after success 
 
 iOS identifies TestFlight versus App Store from its native signing/store environment. Simulator, development, enterprise/ad-hoc, and unknown environments are suppressed. Android store builds set `EXPO_PUBLIC_UPDATE_CHANNEL=google_play`; the EAS production profile supplies this by default. Internal/ADB APKs leave the channel unset because their signing certificate may be incompatible with Play. These notifications require a native app release containing the new code; existing installed builds cannot gain them from Django alone.
 
+## Android beta download emails
+
+Superusers manage **Android Beta Testers**, **Android Beta Publications**, and **Android Beta Deliveries** in Admin → API. Tester membership is explicit and separate for Internal Testing and Closed Beta; adding a website user or beta-access enrollment does not subscribe them. Keep these lists aligned with the corresponding Play Console tester lists. Disable a tester to stop queued and future notifications.
+
+After Play Console shows a release **Available to testers**, the final publication step is to confirm its publication in Admin using **Confirm Published in Google Play and Email Testers**, or run:
+
+```sh
+python manage.py publish_android_beta --track internal --app-version 0.32.0 --build 63 --download-url https://play.google.com/apps/internaltest/4701642067587273040 --confirmed-published
+```
+
+For Closed Beta, use `--track closed` and `https://play.google.com/apps/testing/com.direct2lobook.mobile` only after review/rollout completes. This command is the release workflow's confirmation hook; Django does not independently poll Google Play. Running it after a build/upload or while a release is in review would send a premature notice.
+
+Confirmation queues individual HTML/plain-text download emails through the existing Celery worker. Each track/build/tester gets one durable delivery record. Repeated confirmation and task delivery do not resend successful emails. Admin can retry Pending/Failed records after a queue or confirmed non-submission failure. Sending/Delivery Uncertain records are never automatically resent: inspect provider logs first, because provider acceptance and the database receipt cannot be committed atomically. No new service or scheduler is required.
+
 ## Alpha/Beta/Public access
 
 Admin → Accounts → **Release Phase and Beta Access** controls the shared product phase. The initial phase is **Beta** for web, iOS, and Android. New real signups (including supported social signups) are enrolled once in Alpha or Beta according to the current phase. Existing accounts and paid subscriptions are unchanged. Beta/alpha still require verified email; they do not create a Stripe trial or change permanent free-access flags.

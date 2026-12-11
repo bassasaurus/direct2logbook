@@ -149,6 +149,41 @@ class MobileSyncTests(APITestCase):
         self.assertEqual(cleared.status_code, 200, cleared.data)
         self.assertEqual(cleared.data['flight']['approaches'], [])
 
+    def test_mobile_can_clear_approaches_and_instrument_time_together(self):
+        self.data.update(instrument='0.3', approaches=[
+            {'approach_type': 'RNP AR', 'number': 1, 'airport': 'KIAH', 'runway': '02'},
+        ])
+        _, first = self.create()
+        # The mobile Remove action retains empty form slots, including the old ID.
+        removed = {**first['flight']['approaches'][0], 'approach_type': '',
+                   'number': '', 'airport': '', 'runway': ''}
+        operation = {'operation_id': str(uuid.uuid4()), 'action': 'update',
+                     'flight_id': first['flight']['id'], 'base_revision': first['flight']['revision'],
+                     'data': {**self.data, 'instrument': None, 'simulated_instrument': None,
+                              'approaches': [removed, {'approach_type': '', 'number': ''}]}}
+        cleared = self.send(**operation)
+        self.assertEqual(cleared.status_code, 200, cleared.data)
+        self.assertEqual(cleared.data['flight']['approaches'], [])
+        self.assertIsNone(cleared.data['flight']['instrument'])
+        self.assertEqual(self.send(**operation).data, cleared.data)
+        flight = Flight.objects.get(pk=first['flight']['id'])
+        self.assertIsNone(flight.instrument)
+        self.assertFalse(flight.approach_set.exists())
+        self.assertEqual(MobileSyncReceipt.objects.count(), 2)
+
+    def test_retained_instrument_approach_still_requires_instrument_and_keeps_original_on_failure(self):
+        self.data.update(instrument='0.3', approaches=[{'approach_type': 'ILS', 'number': 1}])
+        _, first = self.create()
+        rejected = self.send(operation_id=str(uuid.uuid4()), action='update',
+                             flight_id=first['flight']['id'], base_revision=first['flight']['revision'],
+                             data={**self.data, 'instrument': None, 'simulated_instrument': None})
+        self.assertEqual(rejected.status_code, 400, rejected.data)
+        self.assertIn('instrument', rejected.data)
+        flight = Flight.objects.get(pk=first['flight']['id'])
+        self.assertEqual(str(flight.instrument), '0.3')
+        self.assertEqual(flight.approach_set.count(), 1)
+        self.assertEqual(MobileSyncReceipt.objects.count(), 1)
+
     def test_delete_retry_is_acknowledged_after_flight_is_gone(self):
         _, first = self.create()
         operation = {'operation_id': str(uuid.uuid4()), 'action': 'delete',

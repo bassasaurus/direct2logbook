@@ -295,8 +295,10 @@ class FlightSerializer(FriendlyValidationSerializer):
         prepare_flight_rule(attrs, self.instance, owner)
         from flights.approach_locations import route_airports
         allowed_airports = route_airports(attrs.get('route', getattr(self.instance, 'route', '')))
+        # Mobile sends a complete replacement; legacy PATCH merges nested rows.
+        # Validate the approaches that will remain after saving, not removed rows.
         effective = {row.pk: {'airport': row.airport, 'number': row.number, 'approach_type': row.approach_type} for row in
-                     self.instance.approach_set.all()} if self.instance else {}
+                     self.instance.approach_set.all()} if self.instance and not self.context.get('replace_approaches') else {}
         for index, row in enumerate(getattr(self, '_validated_approaches', [])):
             key = row.get('id', f'new-{index}')
             effective[key] = {**effective.get(key, {}), **row}

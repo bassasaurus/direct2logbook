@@ -81,7 +81,9 @@ class MobileFlightSyncView(APIView):
                     {key: value for key, value in row.items() if key not in ('id', 'flight_object')}
                     if isinstance(row, dict) else row for row in data['approaches']
                 ]
-            serializer = FlightSerializer(flight, data=data, context={'request': request})
+            serializer = FlightSerializer(flight, data=data, context={
+                'request': request, 'replace_approaches': True,
+            })
             serializer.is_valid(raise_exception=True)
             if flight is None and values.get('review_duplicates'):
                 from api.duplicate_review import review_duplicates
