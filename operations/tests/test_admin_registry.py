@@ -40,6 +40,9 @@ class AdminRegistryTests(SimpleTestCase):
                 if model._meta.label == 'api.DeviceSession':
                     self.assertEqual(view.actions, ('revoke_sessions',))
                     self.assertEqual(view.revoke_sessions.allowed_permissions, ['revoke'])
+                elif model._meta.label == 'api.AndroidBetaDelivery':
+                    self.assertEqual(view.actions, ('retry_unsent',))
+                    self.assertEqual(view.retry_unsent.allowed_permissions, ['retry'])
                 else:
                     self.assertIsNone(view.actions)
                 fields = view.get_readonly_fields(None)
@@ -48,6 +51,19 @@ class AdminRegistryTests(SimpleTestCase):
                     self.assertNotIn(secret, fields)
                     if secret in model_fields:
                         self.assertIn(secret, view.exclude)
+
+
+    def test_beta_delivery_retry_is_only_available_to_active_superusers(self):
+        from types import SimpleNamespace
+        from django.test import RequestFactory
+        from api.models import AndroidBetaDelivery
+        view = admin.site._registry[AndroidBetaDelivery]
+        request = RequestFactory().get('/admin/')
+        for active, superuser, expected in [(True, False, False), (False, True, False), (True, True, True)]:
+            request.user = SimpleNamespace(is_active=active, is_superuser=superuser)
+            with self.subTest(active=active, superuser=superuser):
+                self.assertEqual(view.has_retry_permission(request), expected)
+                self.assertEqual('retry_unsent' in view.get_actions(request), expected)
 
 
 @override_settings(SECURE_SSL_REDIRECT=False, SIGNATURE_ENCRYPTION_KEYS=[Fernet.generate_key().decode()],
