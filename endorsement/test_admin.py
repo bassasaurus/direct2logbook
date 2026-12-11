@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from endorsement.encryption import encrypt_payload
 from endorsement.endorsements import digest
-from endorsement.models import Endorsement, EndorsementDelivery, EndorsementInvalidation, EndorsementInvitation, EndorsementTestingSettings, InstructorTestResult, InstructorTestResultEvent
+from endorsement.models import Endorsement, EndorsementDelivery, EndorsementInvalidation, EndorsementInvitation, EndorsementTestingSettings, InstructorTestResult, InstructorTestResultEvent, GroundTrainingRecord, TrainingNotification
 from endorsement.tasks import deliver_endorsement
 
 
@@ -22,9 +22,9 @@ class EndorsementAdminDeletionTests(TestCase):
         self.client.force_login(self.user)
         self.toggle=EndorsementTestingSettings.objects.create(allow_endorsement_deletion=True)
 
-    def endorsement(self):
-        payload = {'body':'Synthetic test endorsement.'}
-        return Endorsement.objects.create(user=self.user,kind='BFR',completed_date=timezone.now().date(),
+    def endorsement(self,kind='BFR'):
+        payload = {'body':'Synthetic test endorsement.', 'document':{'kind':kind,'details':{'detail_2':'1.5'}}}
+        return Endorsement.objects.create(user=self.user,kind=kind,completed_date=timezone.now().date(),
             submission_id=uuid.uuid4(),encrypted_data=encrypt_payload({'endorsement':payload},self.user.pk),
             fingerprint=digest(payload),request_fingerprint='0'*64)
 
@@ -91,13 +91,90 @@ class EndorsementAdminDeletionTests(TestCase):
         self.assertEqual(self.client.post(reverse('admin:signature_endorsement_delete',args=[item.pk]),{'post':'yes'}).status_code,403)
         self.assertTrue(Endorsement.objects.filter(pk=item.pk).exists())
 
-    def test_enabled_deletion_does_not_enable_editing_or_related_record_deletion(self):
+    def test_enabled_deletion_does_not_enable_editing_or_independent_audit_deletion(self):
         item=self.endorsement()
         self.assertEqual(self.client.post(reverse('admin:signature_endorsement_change',args=[item.pk]),{'kind':'IPC'}).status_code,403)
         request=RequestFactory().get('/admin/');request.user=self.user
-        for model in (EndorsementDelivery,EndorsementInvalidation,EndorsementInvitation,InstructorTestResult,InstructorTestResultEvent):
+        for model in (EndorsementDelivery,EndorsementInvalidation,InstructorTestResult,InstructorTestResultEvent):
             self.assertFalse(admin.site._registry[model].has_delete_permission(request))
         item.refresh_from_db();self.assertEqual(item.kind,'BFR')
+
+    def ground_lesson(self):
+        record=self.endorsement('GND')
+        return GroundTrainingRecord.objects.create(endorsement=record,duration='1.5')
+
+    def invitation(self,kind='LES'):
+        return EndorsementInvitation.objects.create(user=self.user,submission_id=uuid.uuid4(),
+            token_digest=uuid.uuid4().hex*2,expires_at=timezone.now(),
+            encrypted_data=encrypt_payload({'invitation':{'kind':kind}},self.user.pk))
+
+    def test_signed_flight_and_ground_lessons_delete_with_their_dependents(self):
+        for kind in ('LES','GND'):
+            with self.subTest(kind=kind):
+                record=self.endorsement(kind)
+                if kind=='GND':
+                    GroundTrainingRecord.objects.create(endorsement=record,duration='1.5')
+                notice=TrainingNotification.objects.create(endorsement=record,event='signed')
+                url=reverse('admin:signature_endorsement_delete',args=[record.pk])
+                confirmation=self.client.get(url)
+                self.assertContains(confirmation,'Are you sure')
+                self.assertNotContains(confirmation,'your account doesn’t have permission')
+                self.assertEqual(self.client.post(url,{'post':'yes'}).status_code,302)
+                self.assertFalse(Endorsement.objects.filter(pk=record.pk).exists())
+                self.assertFalse(TrainingNotification.objects.filter(pk=notice.pk).exists())
+                self.assertFalse(GroundTrainingRecord.objects.filter(endorsement_id=record.pk).exists())
+
+    def test_ground_admin_deletes_the_signed_record_together_and_bulk_keeps_unselected(self):
+        ground=self.ground_lesson();keep=self.ground_lesson()
+        url=reverse('admin:signature_groundtrainingrecord_delete',args=[ground.pk])
+        self.assertContains(self.client.get(url),'Are you sure')
+        self.assertTrue(Endorsement.objects.filter(pk=ground.pk).exists())
+        self.assertEqual(self.client.post(url,{'post':'yes'}).status_code,302)
+        self.assertFalse(Endorsement.objects.filter(pk=ground.pk).exists())
+        other=self.ground_lesson()
+        url=reverse('admin:signature_groundtrainingrecord_changelist')
+        data={'action':'delete_selected','_selected_action':[other.pk]}
+        self.assertContains(self.client.post(url,data),'Are you sure')
+        self.assertEqual(self.client.post(url,{**data,'post':'yes'}).status_code,302)
+        self.assertTrue(Endorsement.objects.filter(pk=keep.pk).exists())
+        self.assertFalse(Endorsement.objects.filter(pk=other.pk).exists())
+
+    def test_pending_requests_for_each_training_kind_can_be_deleted_without_signed_records(self):
+        keep=self.endorsement()
+        for kind in ('LES','GND','BFR'):
+            with self.subTest(kind=kind):
+                invitation=self.invitation(kind)
+                notice=TrainingNotification.objects.create(invitation=invitation,event='initiated')
+                url=reverse('admin:signature_endorsementinvitation_delete',args=[invitation.pk])
+                self.assertContains(self.client.get(url),'Are you sure')
+                self.assertEqual(self.client.post(url,{'post':'yes'}).status_code,302)
+                self.assertFalse(EndorsementInvitation.objects.filter(pk=invitation.pk).exists())
+                self.assertFalse(TrainingNotification.objects.filter(pk=notice.pk).exists())
+        self.assertTrue(Endorsement.objects.filter(pk=keep.pk).exists())
+
+    def test_deleting_a_consumed_invitation_keeps_its_signed_record(self):
+        record=self.endorsement();invitation=self.invitation()
+        EndorsementInvitation.objects.filter(pk=invitation.pk).update(endorsement=record,consumed_at=timezone.now())
+        url=reverse('admin:signature_endorsementinvitation_delete',args=[invitation.pk])
+        self.assertEqual(self.client.post(url,{'post':'yes'}).status_code,302)
+        self.assertFalse(EndorsementInvitation.objects.filter(pk=invitation.pk).exists())
+        self.assertTrue(Endorsement.objects.filter(pk=record.pk).exists())
+
+    def test_all_training_delete_entry_points_require_toggle_and_superuser(self):
+        record=self.endorsement('LES');ground=self.ground_lesson();invitation=self.invitation()
+        records=[record,ground,invitation]
+        staff=get_user_model().objects.create_user('training-delete-staff',is_staff=True)
+        staff.user_permissions.add(*Permission.objects.filter(content_type__app_label='signature'))
+        for actor,enabled in ((self.user,False),(staff,True)):
+            self.toggle.allow_endorsement_deletion=enabled;self.toggle.save()
+            self.client.force_login(actor)
+            for obj in records:
+                with self.subTest(model=obj._meta.model_name,enabled=enabled,actor=actor.pk):
+                    url=reverse('admin:signature_'+obj._meta.model_name+'_delete',args=[obj.pk])
+                    self.assertEqual(self.client.post(url,{'post':'yes'}).status_code,403)
+                    request=RequestFactory().get('/admin/');request.user=actor
+                    self.assertEqual(admin.site._registry[type(obj)].get_actions(request),{})
+                    self.assertTrue(type(obj).objects.filter(pk=obj.pk).exists())
 
     def test_queued_delivery_for_deleted_test_record_is_a_no_op(self):
         item=self.endorsement();pk=item.pk;item.delete()
