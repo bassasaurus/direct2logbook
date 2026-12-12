@@ -1126,6 +1126,9 @@ table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a,
 .flight-detail-values dd { margin: 0; overflow-wrap: anywhere; }
 .flight-detail-role { display: inline-block; margin-inline-end: .6rem; }
 .flight-detail-route, .flight-detail-wrap, .flight-detail-remarks { overflow-wrap: anywhere; }
+.flight-detail-airport { display: inline-flex; align-items: center; gap: .35em; white-space: nowrap; }
+.flight-detail-flag { width: 1.15em; height: .8625em; object-fit: contain; border-radius: 2px; outline: 1px solid var(--bs-border-color); }
+.flight-detail-route-separator { margin-inline: .3em; }
 .flight-detail-remarks { white-space: pre-wrap; }
 .flight-detail-map-card { overflow: hidden; align-self: start; }
 #mapid.flight-detail-map { height: 250px; border-radius: inherit; }

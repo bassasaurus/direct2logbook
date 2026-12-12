@@ -29,7 +29,7 @@
     </div></header>
     <section class="card mb-2" aria-label="Flight Summary">
       <div class="card-body">
-        {% if flight.route %}<h2 class="h5 flight-detail-route mb-2">{{ flight.route }}</h2>{% endif %}
+        {% if flight.route %}<h2 class="h5 flight-detail-route mb-2" aria-label="{{ flight.route }}">{% for airport in route_airports %}<span class="flight-detail-airport">{% if airport.flag %}<img class="flight-detail-flag" src="{% static airport.flag %}" alt="{{ airport.country }}" title="{{ airport.country }}" width="24" height="18">{% endif %}{{ airport.code }}</span>{% if not forloop.last %}<span class="flight-detail-route-separator" aria-hidden="true">–</span><wbr>{% endif %}{% empty %}{{ flight.route }}{% endfor %}</h2>{% endif %}
         <div class="d-flex flex-wrap gap-3 mb-2">
           <div><div class="small text-muted">{% if flight.simulator %}Device Duration{% else %}Duration{% endif %}</div><div class="h4 mb-0">{{ flight.duration }} <span class="fs-6 text-muted">hr</span></div></div>
           {% if not flight.simulator %}<div title="Sum of great-circle distances between route airports, not the actual flown track."><div class="small text-muted">Distance</div><div class="h5 mb-0 mt-1">{% with distance=flight.distance_nm %}{% if distance != None %}{{ distance|distance_display:user.profile.distance_unit }}{% else %}Mileage unavailable{% endif %}{% endwith %}</div></div>{% endif %}

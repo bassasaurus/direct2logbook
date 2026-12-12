@@ -67,7 +67,7 @@ def batch_flight_summaries(user):
 def rebuild_flight_summaries(user, aircraft_ids, *, sections=None, categories=None):
     from flights.aircraft_classification import summary_key
     from flights.models import Aircraft, AllTotal
-    from flights.signal_stat import stat_update
+    from flights.signal_stat import prune_orphan_aircraft_totals, stat_update
     from flights.signal_total import total_all_update
     from flights.signal_extra import weight_update, regs_update, power_update, endorsement_update
 
@@ -85,6 +85,7 @@ def rebuild_flight_summaries(user, aircraft_ids, *, sections=None, categories=No
                 AllTotal.objects.get_or_create(user=user, total=key)
         total_all_update(None, instance, categories=None if categories is None else keys)
     if 'aircraft' in sections:
+        prune_orphan_aircraft_totals(user)
         for item in aircraft:
             stat_update(None, SimpleNamespace(user=user, user_id=user.pk, aircraft_type=item))
     if 'weight' in sections:

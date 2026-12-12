@@ -132,7 +132,8 @@ class CISelectionTests(SimpleTestCase):
                 self.assertFalse(set(labels) & APPS)
 
     def test_models_migrations_dependencies_and_unknown_code_get_cross_app_checks(self):
-        for path in ('flights/models.py', 'profile/migrations/0099_example.py',
+        for path in ('flights/models.py', 'flights/models/flight.py', 'flights/models/__init__.py',
+                     'profile/migrations/0099_example.py',
                      'requirements.txt', 'new_app/service.py', 'manage.py'):
             with self.subTest(path=path):
                 labels = select_tests([path])['labels']

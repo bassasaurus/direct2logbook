@@ -126,6 +126,45 @@ class FlightChangeCoordinatorTests(TestCase):
         self.assertEqual(self.aircraft.aircraft_type, 'C172')
         self.assertTrue(AircraftTotal.objects.filter(user=self.user, aircraft_type='C172').exists())
 
+    def test_rebuild_removes_stale_rename_without_double_counting_or_crossing_accounts(self):
+        from flights.summary_batch import rebuild_flight_summaries
+
+        stale = AircraftTotal.objects.create(user=self.user, aircraft_type='737', total_time='279.6')
+        other = with_part_91_default(get_user_model().objects.create_user('other-summary-owner'))
+        other_aircraft = Aircraft.objects.create(user=other, aircraft_type='737')
+        other_total = AircraftTotal.objects.create(user=other, aircraft_type='737', total_time='236.2')
+        # A real same-account aircraft is retained even when rebuilding another type.
+        retained_aircraft = Aircraft.objects.create(user=self.user, aircraft_type='BE58')
+        retained_total = AircraftTotal.objects.create(user=self.user, aircraft_type='BE58', total_time='99')
+        flights_before = list(Flight.objects.values())
+        balances_before = list(Imported.objects.values())
+        for _ in range(2):  # Maintenance and retry must be idempotent.
+            rebuild_flight_summaries(self.user, {self.aircraft.pk}, sections={'aircraft'})
+        self.assertFalse(AircraftTotal.objects.filter(pk=stale.pk).exists())
+        self.assertEqual(AircraftTotal.objects.get(user=self.user, aircraft_type='C172').total_time, Decimal('1.5'))
+        other_total.refresh_from_db()
+        retained_total.refresh_from_db()
+        self.assertEqual(other_total.total_time, Decimal('236.2'))
+        self.assertEqual(retained_total.total_time, Decimal('99'))
+        self.assertTrue(Aircraft.objects.filter(pk=other_aircraft.pk).exists())
+        self.assertTrue(Aircraft.objects.filter(pk=retained_aircraft.pk).exists())
+        self.assertEqual(list(Flight.objects.values()), flights_before)
+        self.assertEqual(list(Imported.objects.values()), balances_before)
+
+    def test_duration_update_removes_old_summary_and_cleanup_rolls_back_on_failure(self):
+        stale = AircraftTotal.objects.create(user=self.user, aircraft_type='OLD', total_time='99')
+        self.flight.duration = '2.0'
+        with patch.object(signal_stat, 'stat_update', side_effect=RuntimeError('Test rebuild failure')):
+            with self.assertRaises(RuntimeError):
+                self.flight.save(update_fields=['duration'])
+        self.assertTrue(AircraftTotal.objects.filter(pk=stale.pk).exists())
+        self.flight.refresh_from_db()
+        self.assertEqual(self.flight.duration, Decimal('1.5'))
+        self.flight.duration = '2.0'
+        self.flight.save(update_fields=['duration'])
+        self.assertFalse(AircraftTotal.objects.filter(pk=stale.pk).exists())
+        self.assertEqual(AircraftTotal.objects.get(user=self.user, aircraft_type='C172').total_time, Decimal('2.0'))
+
     def test_direct_balance_save_rolls_back_source_and_summaries(self):
         balance = Imported.objects.create(user=self.user, aircraft_type=self.aircraft, total_time='10', pilot_in_command='10')
         balance.pilot_in_command = '5'
