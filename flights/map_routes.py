@@ -12,10 +12,24 @@ def _coordinates(airport):
     return None
 
 
-def flight_map_data(flights, user=None):
+def map_queryset(queryset, *, with_registration=False):
+    """Read only map fields; monthly/day lists also render the registration."""
+    fields = ['id', 'user_id', 'date', 'route', 'route_data', 'simulator']
+    if with_registration:
+        fields.append('registration__registration')
+        queryset = queryset.select_related('registration')
+    return queryset.only(*fields)
+
+
+def flight_map_data(flights, user=None, *, full_history=False):
     """Render owner-scoped, per-flight routes without shared per-user caches."""
     from flights.mileage import route_distance_nm
-    from flights.airport_visits import airport_key, airport_visit_statistics
+    from flights.airport_visits import aggregate_visits, airport_key, airport_visit_statistics
+
+    if full_history:
+        # Only the complete owner-scoped archive can supply lifetime history.
+        # Year/month/aircraft maps must still read the entire owner's history.
+        flights = list(flights)
 
     routes, features, seen = {}, [], set()
     total_nm, counted, unavailable = 0.0, 0, 0
@@ -50,7 +64,17 @@ def flight_map_data(flights, user=None):
                 })
         routes[str(flight.pk)] = points
     if user is not None:
-        visits = airport_visit_statistics(user, set(feature_keys))
+        if full_history:
+            from django.utils import timezone
+            today = timezone.localdate()
+            if any(flight.user_id != user.pk for flight in flights):
+                raise ValueError('Map history must belong to the requested account.')
+            history = ((flight.date, flight.route_data) for flight in sorted(
+                (flight for flight in flights if not flight.simulator and flight.date and flight.date <= today),
+                key=lambda row: (row.date, row.pk)))
+            visits = aggregate_visits(history, set(feature_keys))
+        else:
+            visits = airport_visit_statistics(user, set(feature_keys))
         for key, feature in zip(feature_keys, features):
             feature['properties'].update(visits.get(key, {'first_visit': None, 'last_visit': None, 'total_visits': 0}))
     return {'routes': routes, 'airports': {'type': 'FeatureCollection', 'features': features},

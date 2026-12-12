@@ -23,14 +23,14 @@ class RouteFlagTests(SimpleTestCase):
 
     def test_puerto_rico_uses_territory_flag_for_both_reference_formats(self):
         rows = self.render([('TJSJ', 'Puerto Rico', ''), ('SJU', 'United States', 'PR')])
-        self.assertEqual([row['flag'] for row in rows], ['images/flags/pr.svg', ''])
+        self.assertEqual([row['flag'] for row in rows], ['images/flags/pr.svg'] * 2)
         self.assertEqual([row['country'] for row in rows], ['Puerto Rico'] * 2)
 
-    def test_domestic_route_shows_only_the_first_flag_without_changing_codes(self):
+    def test_domestic_route_shows_a_flag_for_every_airport_without_changing_codes(self):
         rows = self.render([('SEA', 'United States', 'WA'), ('ORD', 'United States', 'IL'),
                             ('MEM', 'United States', 'TN')])
         self.assertEqual([row['code'] for row in rows], ['SEA', 'ORD', 'MEM'])
-        self.assertEqual([row['flag'] for row in rows], ['images/flags/us.svg', '', ''])
+        self.assertEqual([row['flag'] for row in rows], ['images/flags/us.svg'] * 3)
 
     def test_unresolved_stop_does_not_hide_later_known_flags(self):
         rows = self.render([('IAH', 'United States', 'TX'), ('XXXX', None, ''),

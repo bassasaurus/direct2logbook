@@ -5,7 +5,7 @@ from django.views.generic.dates import YearArchiveView, MonthArchiveView, DayArc
 from profile.views import ProfileNotActiveMixin
 from django.shortcuts import reverse
 from accounts.views import LoginRequiredMixin
-from flights.map_routes import flight_map_data
+from flights.map_routes import flight_map_data, map_queryset
 
 
 class FlightArchive(LoginRequiredMixin, ProfileNotActiveMixin, ArchiveIndexView):
@@ -16,14 +16,14 @@ class FlightArchive(LoginRequiredMixin, ProfileNotActiveMixin, ArchiveIndexView)
     allow_future = False
 
     def get_queryset(self):
-        queryset = Flight.objects.filter(user=self.request.user).exclude(simulator=True)
+        queryset = map_queryset(Flight.objects.filter(user=self.request.user).exclude(simulator=True))
         return queryset
 
     def get_context_data(self, **kwargs):
         context = super(FlightArchive, self).get_context_data(**kwargs)
         user = self.request.user
-        object_list = self.object_list.filter(user=user)
-        context['flight_map'] = flight_map_data(object_list, user=self.request.user)
+        object_list = self.object_list
+        context['flight_map'] = flight_map_data(object_list, user=self.request.user, full_history=True)
         groups = {}
         for flight in object_list:
             groups.setdefault(str(flight.date.year), []).append(str(flight.pk))
@@ -48,13 +48,13 @@ class FlightArchiveYear(LoginRequiredMixin, ProfileNotActiveMixin, YearArchiveVi
     allow_future = False
 
     def get_queryset(self):
-        queryset = Flight.objects.filter(user=self.request.user).exclude(simulator=True)
+        queryset = map_queryset(Flight.objects.filter(user=self.request.user).exclude(simulator=True))
         return queryset
 
     def get_context_data(self, **kwargs):
         context = super(FlightArchiveYear, self).get_context_data(**kwargs)
         user = self.request.user
-        object_list = self.object_list.filter(user=user)
+        object_list = self.object_list
         context['flight_map'] = flight_map_data(object_list, user=self.request.user)
         groups = {}
         for flight in object_list:
@@ -79,7 +79,7 @@ class FlightArchiveMonth(LoginRequiredMixin, ProfileNotActiveMixin, MonthArchive
     allow_future = False
 
     def get_queryset(self):
-        queryset = Flight.objects.filter(user=self.request.user).exclude(simulator=True).select_related('registration')
+        queryset = map_queryset(Flight.objects.filter(user=self.request.user).exclude(simulator=True), with_registration=True)
         return queryset
 
     def get_context_data(self, **kwargs):
@@ -109,7 +109,7 @@ class FlightArchiveDay(LoginRequiredMixin, ProfileNotActiveMixin, DayArchiveView
     date_field = 'date'
 
     def get_queryset(self):
-        return Flight.objects.filter(user=self.request.user).exclude(simulator=True).select_related('registration')
+        return map_queryset(Flight.objects.filter(user=self.request.user).exclude(simulator=True), with_registration=True)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

@@ -46,7 +46,4 @@ def flight_route_flags(flight):
             code, country = territories.get(airport.state.strip().upper(), (code, country))
         route.append({'code': item['code'], 'country': country,
                       'flag': f'images/flags/{code}.svg' if code else ''})
-    if route and route[0]['flag'] and all(stop['flag'] == route[0]['flag'] for stop in route):
-        for stop in route[1:]:
-            stop['flag'] = ''
     return route
