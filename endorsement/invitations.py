@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from .encryption import encrypt_payload, decrypt_payload
 from .models import EndorsementInvitation
-from .endorsements import EndorsementForm
+from .forms import EndorsementForm
 
 
 def token_digest(token):

@@ -1,6 +1,6 @@
 """The same server-side field schema and validation for web and mobile."""
 from .catalog import CATALOG, field_specs, ISSUERS, GROUPS, short_label, faa_designator, navigation_label, navigation_group, presentation
-from .endorsements import EndorsementForm
+from .forms import EndorsementForm
 from django.utils import timezone
 
 

@@ -7,7 +7,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image, HRFlowable
 from endorsement.rendering import render_signature
-from endorsement.endorsements import RESPONSIBILITY
+from endorsement.documents import RESPONSIBILITY
 from logbook.date_formats import display_date
 from django.utils import timezone
 from datetime import date

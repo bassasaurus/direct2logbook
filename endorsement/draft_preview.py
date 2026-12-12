@@ -2,7 +2,7 @@
 from django.core.exceptions import ValidationError
 from logbook.date_formats import display_date
 from .catalog import CATALOG, signer_date_applies, field_specs
-from .endorsements import endorsement_text
+from .documents import endorsement_text
 
 
 def draft_preview(form):

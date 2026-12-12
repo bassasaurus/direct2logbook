@@ -139,7 +139,7 @@ class MobileInstructorSigningView(APIView):
             return {'signed':False, 'needs_instructor_details':True,
                     'fields':[dict(field, hidden=False, readonly=False) for field in result['fields'] if field['name'] in SIGNER_FIELDS]}
         from endorsement.invitations import invitation_form
-        from endorsement.endorsements import consent_for
+        from endorsement.documents import consent_for
         from endorsement.catalog import faa_designator
         from endorsement.draft_preview import draft_preview
         form=invitation_form(row,details_only=True)
@@ -172,7 +172,7 @@ class MobileInstructorSigningView(APIView):
         if not isinstance(request.data,dict) or set(request.data)-fields or request.data.get('consent') is not True:
             raise ValidationError('Draw your signature and confirm before signing.')
         from endorsement.invitations import invitation_form
-        from endorsement.endorsements import sign_endorsement
+        from endorsement.signing_service import sign_endorsement
         from django.core.exceptions import ValidationError as FormValidationError
         form=invitation_form(row,request.data)
         if not form.is_valid():

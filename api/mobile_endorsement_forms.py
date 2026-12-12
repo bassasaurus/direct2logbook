@@ -12,7 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from endorsement.catalog import CATALOG, field_specs, presentation, short_label, faa_designator
-from endorsement.endorsements import EndorsementForm
+from endorsement.forms import EndorsementForm
 from endorsement.draft_preview import draft_preview
 from endorsement.invitations import send_invitation
 from endorsement.catalog_api import catalog_response

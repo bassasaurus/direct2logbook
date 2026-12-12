@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from .encryption import decrypt_payload, encrypt_payload
-from .endorsements import EndorsementForm
+from .forms import EndorsementForm
 
 SIGNER_FIELDS = ('instructor_name', 'instructor_certificate', 'issuer_role',
                  'instructor_date_type', 'instructor_end_date')

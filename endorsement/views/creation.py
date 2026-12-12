@@ -9,7 +9,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from flights.models import Flight
 from endorsement.models import Endorsement
-from endorsement.endorsements import EndorsementForm, RESPONSIBILITY, capture_request_digest
+from endorsement.forms import EndorsementForm, capture_request_digest
+from endorsement.documents import RESPONSIBILITY
 from .common import instructor_records_url
 from .common import creation_instructor_mode
 from .records import invalidate_endorsement

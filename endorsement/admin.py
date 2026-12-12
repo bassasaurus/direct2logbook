@@ -39,13 +39,13 @@ class EndorsementAdmin(TestingTrainingDeletionAdmin):
     search_fields = ('user__username', 'user__email', 'student_user__email', 'instructor_user__email', 'fingerprint')
 
     def delete_model(self, request, obj):
-        from .endorsements import reset_corrected_reminder
+        from .signing_service import reset_corrected_reminder
         with transaction.atomic():
             obj.delete()
             if obj.user_id: reset_corrected_reminder(obj.user, obj)
 
     def delete_queryset(self, request, queryset):
-        from .endorsements import reset_corrected_reminder
+        from .signing_service import reset_corrected_reminder
         with transaction.atomic():
             records = list(queryset.select_related('user'))
             queryset.delete()

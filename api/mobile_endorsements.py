@@ -10,7 +10,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from flights.models import Flight
 from endorsement.models import Endorsement
-from endorsement.endorsements import EndorsementForm, sign_endorsement, capture_request_digest
+from endorsement.forms import EndorsementForm, capture_request_digest
+from endorsement.signing_service import sign_endorsement
 from endorsement.endorsement_pdf import endorsement_pdf, endorsement_pdf_filename
 from endorsement.tasks import queue_endorsement_delivery
 
