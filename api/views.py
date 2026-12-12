@@ -70,6 +70,10 @@ class OwnedRecordsViewSet(viewsets.ModelViewSet):
 class FlightViewSet(OwnedRecordsViewSet):
     serializer_class = FlightSerializer
 
+    def perform_destroy(self, instance):
+        from flights.saving import delete_flight
+        delete_flight(user=self.request.user, flight_id=instance.pk)
+
     def get_queryset(self):
 
         user = self.request.user

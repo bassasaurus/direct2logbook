@@ -10,7 +10,8 @@ from django.core import mail
 from endorsement import test_endorsements as fixtures
 from .catalog import CATALOG, field_specs
 from .endorsements import EndorsementForm, capture_request_digest, sign_endorsement
-from .invitations import send_invitation, invitation_form
+from .invitations import invitation_form
+from .test_delivery_support import send_invitation
 from .verification import send_challenge
 from .models import Endorsement, EndorsementInvitation
 from profile.models import Reminder

@@ -11,18 +11,13 @@ from endorsement.models import Endorsement, EndorsementDelivery
 from endorsement.endorsements import RESPONSIBILITY
 from endorsement.endorsement_pdf import endorsement_pdf, endorsement_pdf_filename
 
+from .delivery import queue_training_task, send_training_email
+
 logger = logging.getLogger(__name__)
 
 
 def queue_endorsement_delivery(pk):
-    try:
-        # Broker outages must not leave the instructor waiting on a committed
-        # signature. Persisted delivery rows are picked up by the retry sweep.
-        with deliver_endorsement.app.connection_for_write(connect_timeout=2) as connection:
-            deliver_endorsement.apply_async(args=[pk], connection=connection, retry=False, timeout=2)
-    except Exception:
-        # Signing remains successful even if the mail queue is unavailable.
-        logger.warning('Endorsement delivery queue unavailable for record %s', pk)
+    queue_training_task(deliver_endorsement, args=[pk])
 
 
 @shared_task(name='signature.tasks.deliver_endorsement', bind=True, max_retries=5)
@@ -70,7 +65,7 @@ def deliver_endorsement(self, pk):
                     paragraphs.append('The Rescind link remains available throughout this solo authorization. Withdrawal requires a fresh confirmation email to your original instructor address.')
                 message.attach_alternative(action_email(paragraphs,actions),'text/html')
                 message.attach(endorsement_pdf_filename(endorsement), pdf, 'application/pdf')
-                if message.send() != 1:
+                if send_training_email(message) != 1:
                     raise RuntimeError('Email service did not accept the message')
                 delivery.sent_at = timezone.now()
                 delivery.failed = False
@@ -96,6 +91,7 @@ def recover_training_requests_task():
 def retry_pending_endorsements():
     from api.push_notifications import recover_pushes
     recover_pushes()
+    retry_pending_invitations()
     cutoff = timezone.now() - timedelta(minutes=10)
     ids = EndorsementDelivery.objects.filter(sent_at__isnull=True).filter(~Q(endorsement__kind__in=('LES','GND')) | Q(requested_copy=True)).filter(
         Q(last_attempt__isnull=True) |
@@ -143,7 +139,7 @@ def deliver_lesson_invalidation_warnings():
                     headers={'Message-ID': f'<endorsement-invalidated-{event.pk}-{delivery.recipient}@direct2logbook.com>'})
                 if event.source=='instructor_void':
                     message.attach(endorsement_pdf_filename(endorsement),endorsement_pdf(endorsement),'application/pdf')
-                if message.send() != 1:
+                if send_training_email(message) != 1:
                     raise RuntimeError('Email service did not accept the warning')
                 delivery.sent_at = timezone.now()
                 delivery.failed = False
@@ -154,11 +150,7 @@ def deliver_lesson_invalidation_warnings():
 
 
 def queue_correction_request(pk):
-    try:
-        with deliver_correction_requests.app.connection_for_write(connect_timeout=2) as connection:
-            deliver_correction_requests.apply_async(args=[pk], connection=connection, retry=False, timeout=2)
-    except Exception:
-        logger.warning('Instructor correction request delivery queue unavailable for request %s', pk)
+    queue_training_task(deliver_correction_requests, args=[pk])
 
 
 @shared_task(name='signature.tasks.deliver_correction_requests')
@@ -194,7 +186,7 @@ def deliver_correction_requests(pk=None):
                     f"{data['instructor_name']} requested a correction:", row.reason,
                     'A new instructor signature is required. Signed originals stay locked and retained.',
                 ], [('Review Corrections', url)]), 'text/html')
-                if message.send() != 1:
+                if send_training_email(message) != 1:
                     raise RuntimeError('Email service did not accept the correction request')
                 row.notified_at = timezone.now()
             except Exception:
@@ -203,11 +195,7 @@ def deliver_correction_requests(pk=None):
 
 
 def queue_invalidation_warnings():
-    try:
-        with deliver_lesson_invalidation_warnings.app.connection_for_write(connect_timeout=2) as connection:
-            deliver_lesson_invalidation_warnings.apply_async(connection=connection,retry=False,timeout=2)
-    except Exception:
-        logger.warning('Invalidation warning queue unavailable; pending notices retained.')
+    queue_training_task(deliver_lesson_invalidation_warnings)
 
 
 @shared_task(name='signature.tasks.check_endorsement_expiry')
@@ -244,7 +232,7 @@ def check_endorsement_expiry(endorsement_id=None):
                     body=f"The authorization recorded in your endorsement expired {display_date(row.expires_on)}.\n\nThe signed record is retained. Review it with your instructor before relying on it for further solo activity.\n\n{public_url(reverse('endorsement_detail',args=[item.pk]))}",
                     to=[data['pilot_email']],headers={'Message-ID':f'<endorsement-expired-{item.pk}@direct2logbook.com>'})
                 message.attach(endorsement_pdf_filename(item),endorsement_pdf(item),'application/pdf')
-                if message.send()!=1:raise RuntimeError('Email service did not accept expiry notice')
+                if send_training_email(message)!=1:raise RuntimeError('Email service did not accept expiry notice')
                 row.notified_at=timezone.now()
             except Exception:
                 logger.warning('Expiry notice delivery failed: endorsement %s',key)
@@ -252,11 +240,7 @@ def check_endorsement_expiry(endorsement_id=None):
 
 
 def queue_training_reconciliation(user_id):
-    try:
-        with reconcile_training_account.app.connection_for_write(connect_timeout=2) as connection:
-            reconcile_training_account.apply_async(args=[user_id],connection=connection,retry=False,timeout=2)
-    except Exception:
-        logger.warning('Training participant reconciliation queue unavailable for account %s.',user_id)
+    queue_training_task(reconcile_training_account, args=[user_id])
 
 
 @shared_task(name='signature.tasks.reconcile_training_account',autoretry_for=(Exception,),retry_backoff=True,max_retries=3)
@@ -280,11 +264,7 @@ def reconcile_training_account(user_id):
 
 
 def queue_training_notice(pk):
-    try:
-        with deliver_training_notice.app.connection_for_write(connect_timeout=2) as connection:
-            deliver_training_notice.apply_async(args=[pk],connection=connection,retry=False,timeout=2)
-    except Exception:
-        logger.warning('Student training notification queue unavailable for record %s.',pk)
+    queue_training_task(deliver_training_notice, args=[pk])
 
 
 @shared_task(name='signature.tasks.deliver_training_notice',bind=True,max_retries=5)
@@ -322,10 +302,76 @@ def deliver_training_notice(self,pk):
             message=EmailMessage(subject=subject,body='\n\n'.join(paragraphs+[label+': '+url for label,url in actions]),
                 to=[document['pilot_email']],headers={'Message-ID':f'<training-notice-{row.pk}@direct2logbook.com>'})
             message.attach_alternative(action_email(paragraphs,actions),'text/html')
-            if message.send()!=1: raise RuntimeError('Email service did not accept the notification')
+            if send_training_email(message)!=1: raise RuntimeError('Email service did not accept the notification')
             row.sent_at=timezone.now();row.failed=False
         except Exception:
             row.failed=True;failed=True
             logger.warning('Student training notification was not accepted: record %s.',pk)
         row.save()
     if failed: raise self.retry(countdown=60*(self.request.retries+1))
+
+
+def queue_invitation_delivery(pk):
+    queue_training_task(deliver_invitation, args=[pk])
+
+
+@shared_task(name='signature.tasks.deliver_invitation', bind=True, max_retries=5)
+def deliver_invitation(self, pk):
+    from django.contrib.auth import get_user_model
+    from .models import EndorsementInvitation, EndorsementInvitationDelivery
+    from .encryption import decrypt_payload
+    from .invitations import send_mail
+    owner_id = EndorsementInvitationDelivery.objects.filter(pk=pk).values_list('invitation__user_id', flat=True).first()
+    if owner_id is None:
+        return
+    failed = False
+    with transaction.atomic():
+        # Match the account -> invitation lock order used by signing/resending.
+        if not get_user_model().objects.select_for_update().filter(pk=owner_id).exists():
+            return
+        invitation_id = EndorsementInvitationDelivery.objects.filter(pk=pk).values_list('invitation_id', flat=True).first()
+        invitation = EndorsementInvitation.objects.select_for_update().filter(pk=invitation_id).first()
+        if invitation is None:
+            return
+        delivery = EndorsementInvitationDelivery.objects.select_for_update().get(pk=pk)
+        if delivery.sent_at or delivery.cancelled_at:
+            return
+        now = timezone.now()
+        if (invitation.revoked_at or invitation.consumed_at or invitation.endorsement_id
+                or delivery.expires_at <= now
+                or (not delivery.resent and invitation.expires_at <= now)):
+            delivery.cancelled_at = now
+            delivery.encrypted_data = ''
+            delivery.save(update_fields=['cancelled_at', 'encrypted_data'])
+            return
+        delivery.attempts += 1
+        delivery.last_attempt = now
+        try:
+            message = decrypt_payload(delivery.encrypted_data, owner_id)['email']
+            if send_mail(**message) != 1:
+                raise RuntimeError('Email service did not accept the invitation')
+        except Exception:
+            delivery.failed = failed = True
+            logger.warning('Signing invitation email was not accepted: delivery %s.', pk)
+        else:
+            invitation.token_digest = delivery.token_digest
+            invitation.last_sent_at = timezone.now()
+            invitation.send_count += 1
+            # Queue delays must not consume the 24 hours promised in the email.
+            invitation.expires_at = invitation.last_sent_at + timedelta(hours=24)
+            invitation.save(update_fields=['token_digest', 'last_sent_at', 'send_count', 'expires_at'])
+            delivery.sent_at = timezone.now()
+            delivery.failed = False
+            delivery.encrypted_data = ''  # No longer retain the private email link.
+        delivery.save()
+    if failed:
+        raise self.retry(countdown=60 * (self.request.retries + 1))
+
+
+def retry_pending_invitations():
+    from .models import EndorsementInvitationDelivery
+    cutoff = timezone.now() - timedelta(minutes=10)
+    ids = EndorsementInvitationDelivery.objects.filter(sent_at__isnull=True, cancelled_at__isnull=True).filter(
+        Q(last_attempt__isnull=True) | Q(last_attempt__lt=cutoff)).order_by('pk').values_list('pk', flat=True)[:100]
+    for pk in ids:
+        queue_invitation_delivery(pk)

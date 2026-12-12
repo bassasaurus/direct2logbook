@@ -38,7 +38,7 @@ class CSVConfirmationTests(TestCase):
         self.assertEqual(result.content, '')
 
     def test_write_failure_rolls_back_completion_and_remains_retryable(self):
-        with patch('csv_app.csv_import.Approach.objects.create', side_effect=RuntimeError('write failed')):
+        with patch('flights.models.Approach.save', side_effect=RuntimeError('write failed')):
             with self.assertRaises(RuntimeError):
                 confirm_csv_import(self.request, self.batch.pk)
         self.batch.refresh_from_db()

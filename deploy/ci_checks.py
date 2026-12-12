@@ -51,7 +51,7 @@ RELATED = {
     'logbook': SHARED_CHECKS,
     'operations': set(),
     'payments': {'profile.tests.test_billing_views', 'accounts.tests.test_user_deletion'},
-    'pdf_output': {'home.tests.test_pilot_time'},
+    'pdf_output': {'home.tests.test_pilot_time', 'home.tests.test_reference_logbook', 'home.tests.test_expanded_currency_misc'},
     'profile': {'home.tests.test_reminders', 'api.tests.test_mobile_profile',
                 'api.tests.test_mobile_signature', 'endorsement.tests',
                 'pdf_output.tests.test_pdf_rendering_security'},
@@ -118,6 +118,7 @@ SIGNING_CHECKS = {
     'api.tests.test_mobile_endorsement_forms', 'profile.tests.test_signature_update',
 }
 INVITATION_CHECKS = {
+    'endorsement.test_invitation_delivery', 'endorsement.test_delivery_policy',
     'endorsement.test_relationship_grid',
     'endorsement.tests', 'endorsement.test_ground_training',
     'endorsement.test_resend', 'endorsement.test_unsigned_edits',
@@ -176,6 +177,18 @@ FOCUSED_CHECKS = {
     'templates/accounts/support_access_banner.html': SUPPORT_CHECKS,
     'static/js/support_access.js': SUPPORT_CHECKS,
 }
+# Preserve reviewed flight-view selection after moving the public module into
+# a package. These endpoints still need the same ownership/integration checks.
+for _view_module in ('__init__', 'common', 'lookups', 'routes', 'logbook', 'records',
+                     'aircraft', 'tailnumbers', 'previous_totals'):
+    FOCUSED_CHECKS[f'flights/views/{_view_module}.py'] = (
+        PYTHON_CHECKS['flights/views.py'] | RELATED['flights'] | {
+            'operations.tests.test_view_imports', 'flights.tests.test_urls',
+            'flights.tests.test_inline_errors', 'flights.tests.test_friendly_database_errors',
+            'flights.tests.test_related_record_modals', 'flights.tests.test_starting_balances',
+            'endorsement.test_lesson_custody', 'accounts.tests.test_support_access',
+        })
+
 SLOW_TEST_COUNT = 25
 
 

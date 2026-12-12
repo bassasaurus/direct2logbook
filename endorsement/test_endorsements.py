@@ -32,7 +32,9 @@ class EndorsementTests(TestCase):
         self.day = timezone.localdate() - timedelta(days=1)
         self.flight = Flight.objects.bulk_create([Flight(user=self.user, aircraft_type=self.aircraft, registration=self.tail,
             date=self.day, route='IAH-IAH', duration='1.5')])[0]
-        self.api = APIClient()
+        from .test_delivery_support import InvitationEmailClient, InvitationEmailAPIClient
+        self.client = InvitationEmailClient()
+        self.api = InvitationEmailAPIClient()
         self.api.force_authenticate(self.user)
         self.queue = patch('endorsement.tasks.queue_endorsement_delivery').start()
         self.addCleanup(patch.stopall)

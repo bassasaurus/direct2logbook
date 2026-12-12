@@ -56,6 +56,35 @@ class ApproachIntegrityTests(APITestCase):
             instance=Flight(route='KIAH-KCLL', instrument=0, simulated_instrument=0))
         self.assertTrue(formset.is_valid(), (formset.errors, formset.non_form_errors()))
 
+    def test_all_adapters_agree_on_visual_and_instrument_approaches(self):
+        from flights.forms import ApproachFormSet
+        from csv_app.validation import parse_csv
+        for kind, actual, simulated, valid in (
+            ('VISUAL', '0', '0', True), ('ILS', '0', '0', False),
+            ('ILS', '0.1', '0', True), ('ILS', '0', '0.1', True),
+        ):
+            with self.subTest(kind=kind, actual=actual, simulated=simulated):
+                approach = dict(approach_type=kind, number=1, airport='KIAH', runway='18R')
+                data = {**self.data, 'instrument': actual, 'simulated_instrument': simulated}
+                formset = ApproachFormSet(instance=Flight(), data={**data,
+                    'approach_set-TOTAL_FORMS': '1', 'approach_set-INITIAL_FORMS': '0',
+                    **{'approach_set-0-' + key: value for key, value in approach.items()}})
+                self.assertEqual(formset.is_valid(), valid,
+                    (formset.errors, formset.non_form_errors()))
+                response = self.client.post('/api/flights/',
+                    {**data, 'approaches': [approach]}, format='json')
+                self.assertEqual(response.status_code, 201 if valid else 400, response.data)
+                extras = [''] * len(OPTIONAL_HEADERS)
+                extras[OPTIONAL_HEADERS.index('approach types')] = kind + ' RWY 18R @IAH: 1'
+                csv = content([row(**{'9': actual, '13': simulated, '10': '1'}) + extras])
+                if valid:
+                    parsed, _ = parse_csv(csv)
+                    self.assertEqual(parsed[0]['approaches'], 1)
+                else:
+                    with self.assertRaisesRegex(CSVValidationError,
+                            'Actual or Simulated Instrument time required for approaches'):
+                        parse_csv(csv)
+
     def test_api_rejects_incomplete_invalid_and_zero_approaches_without_saving_flight(self):
         for approach in ({'approach_type':'ILS','number':''},{'approach_type':'ILS'},
                          {'approach_type':'ILS','number':None},{'approach_type':'ILS','number':0},

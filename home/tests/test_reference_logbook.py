@@ -22,6 +22,7 @@ from flights.tests.factories import with_part_91_default
 from home.pilot_time import pilot_time_report
 from home.passenger_currency import passenger_currency
 from pdf_output import pdf_generate_task as pdf_module
+from pdf_output import rendering as pdf_rendering
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -111,11 +112,11 @@ class ReferenceLogbookTests(TestCase):
         exported=self.client.get(reverse('csv_download'));self.assertEqual(exported.status_code,200)
         rows,_=parse_csv(exported.content.decode())
         self.assertEqual(sum(row['duration'] for row in rows if not row['simulator']),Decimal(str(expected['total_time'])))
-        tables=[];wrapper=pdf_module.PageWidthTable
+        tables=[];wrapper=pdf_rendering.PageWidthTable
         def capture(table):
             tables.append(table._cellvalues)
             return wrapper(table)
-        with patch.object(pdf_module,'PageWidthTable',side_effect=capture):
+        with patch.object(pdf_rendering,'PageWidthTable',side_effect=capture):
             data=pdf_module._build_pdf(self.user)
         with pdfplumber.open(BytesIO(data)) as pdf:
             self.assertGreater(len(pdf.pages),0)

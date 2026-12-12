@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 from pdf_output import pdf_generate_task as module
+from pdf_output import rendering as renderer
 from pdf_output.tests.test_pdf_rendering_security import render_sample
 
 
@@ -21,14 +22,13 @@ def mixed_session_pdf(captured=None):
             second_in_command=False, dual=True, solo=False, instructor=False, cross_country=not bool(kind),
             approach_set=SimpleNamespace(all=lambda: []), holding_set=SimpleNamespace(all=lambda: [])))
     build = module._build_pdf
-    table_wrapper = module.PageWidthTable
+    table_wrapper = renderer.PageWidthTable
     def capture(table):
         if captured is not None:
             captured.append(table)
         return table_wrapper(table)
     def render(user):
-        with patch.object(module.Flight.objects, 'filter') as flights, patch.object(module, 'PageWidthTable', side_effect=capture):
-            flights.return_value.order_by.return_value = rows
+        with patch('pdf_output.export_data.select_flights', return_value=rows), patch.object(renderer, 'PageWidthTable', side_effect=capture):
             return build(user)
     with patch('pdf_output.tests.test_pdf_rendering_security._build_pdf', side_effect=render):
         return render_sample('Sample', 'Pilot')

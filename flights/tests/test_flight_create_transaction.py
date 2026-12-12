@@ -5,7 +5,6 @@ from django.db import transaction
 from django.test import TransactionTestCase, override_settings
 from django.urls import reverse
 
-from flights.forms import ApproachFormSet, HoldingFormSet
 from flights.models import Aircraft, Approach, Flight, Holding, MapData
 from flights.tests.factories import with_part_91_default
 
@@ -89,13 +88,15 @@ class FlightCreateTransactionTests(TransactionTestCase):
         self.assertFalse(Approach.objects.exists())
         self.assertFalse(Holding.objects.exists())
 
-    def assert_failed_save_rolls_back(self, formset_class, expected_holds):
+    def assert_failed_save_rolls_back(self, model, expected_holds):
         before_totals = list(self.user.alltotal_set.order_by('pk').values())
         callbacks = []
-        original_save = formset_class.save
+        original_save = model.save
 
-        def fail_after_save(formset, *args, **kwargs):
-            original_save(formset, *args, **kwargs)
+        def fail_after_save(row, *args, **kwargs):
+            result = original_save(row, *args, **kwargs)
+            if model is Approach and Approach.objects.count() < 2:
+                return result
             # Prove the failure occurs after real database writes, not before them.
             self.assertEqual(Flight.objects.count(), 1)
             self.assertEqual(Approach.objects.count(), 2)
@@ -103,7 +104,7 @@ class FlightCreateTransactionTests(TransactionTestCase):
             transaction.on_commit(lambda: callbacks.append('committed'))
             raise RuntimeError('Inline save failed')
 
-        with patch.object(formset_class, 'save', autospec=True, side_effect=fail_after_save):
+        with patch.object(model, 'save', autospec=True, side_effect=fail_after_save):
             with self.assertRaisesMessage(RuntimeError, 'Inline save failed'):
                 self.client.post(self.url, self.payload())
         self.assertFalse(Flight.objects.exists())
@@ -113,10 +114,10 @@ class FlightCreateTransactionTests(TransactionTestCase):
         self.assertEqual(callbacks, [])
 
     def test_approach_failure_rolls_back_flight_approaches_and_totals(self):
-        self.assert_failed_save_rolls_back(ApproachFormSet, expected_holds=0)
+        self.assert_failed_save_rolls_back(Approach, expected_holds=0)
 
     def test_holding_failure_rolls_back_all_records_and_totals(self):
-        self.assert_failed_save_rolls_back(HoldingFormSet, expected_holds=1)
+        self.assert_failed_save_rolls_back(Holding, expected_holds=1)
 
     def test_updated_dual_flight_returns_to_required_lesson_entry(self):
         created = self.client.post(self.url, self.payload())

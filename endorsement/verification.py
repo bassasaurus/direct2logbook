@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password, check_password
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
+from .delivery import send_training_mail as send_mail
 from django.db import transaction
 from django.utils import timezone
 from .models import InstructorEmailChallenge

@@ -8,22 +8,8 @@ from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Image, Paragraph, Table, TableStyle
 
-from endorsement.models import Endorsement
-from endorsement.participants import received
+from .export_data import signed_lessons, standalone_endorsements, ground_training_records
 from endorsement.rendering import render_signature
-
-
-def signed_lessons(user, flights):
-    records = received(user, Endorsement.objects.all()).filter(
-        kind='LES', flight_id__in=[flight.pk for flight in flights],
-        invalidation__isnull=True, replacement__isnull=True,
-    ).select_related('flight').order_by('completed_date', 'pk')
-    return {record.flight_id: record for record in records}
-
-
-def standalone_endorsements(user):
-    return received(user, Endorsement.objects.all()).exclude(kind__in=['LES', 'GND']).select_related(
-        'invalidation', 'replacement').order_by('completed_date', 'pk')
 
 
 def signed_record_content(record, width, scale=1, *, compact=False, inline_lesson=False, signature_near_credentials=False):
@@ -44,7 +30,7 @@ def signed_record_content(record, width, scale=1, *, compact=False, inline_lesso
 
     contextual_lesson = inline_lesson and record.kind == 'LES'
     title = 'Lesson Details' if record.kind == 'LES' else short_label(record.kind)
-    state = status(record)
+    state = getattr(record, 'print_status', None) or status(record, payload)
     if state != 'signed':
         title += ' - ' + {'expired': 'EXPIRED', 'rescinded': 'VOID', 'invalidated': 'INVALID', 'previous': 'PREVIOUS VERSION'}.get(state, state.upper())
     content = [] if contextual_lesson and state == 'signed' else [Paragraph('<b>' + escape(title) + '</b>', style)]
@@ -208,13 +194,6 @@ def aircraft_type_cell(aircraft, style, cumulative_hours=None):
         hours = f' {cumulative_hours:.1f}' if cumulative_hours is not None else ''
         text += f'<br/><font size="6.5" color="#64748b">{escape(classification)}{hours}</font>'
     return Paragraph(text, style)
-
-
-def ground_training_records(user):
-    """Print current signed training received; omit superseded versions from totals."""
-    return received(user, Endorsement.objects.filter(kind='GND',
-        invalidation__isnull=True, replacement__isnull=True)).select_related(
-            'invalidation', 'replacement').order_by('completed_date', 'pk')
 
 
 def ground_training_addendum(records, width):

@@ -1,6 +1,6 @@
 """Use the Flight form's rules for imported flights, without saving anything."""
 from flights.models import Flight
-from flights.record_validation import validate_flight
+from flights.record_validation import flight_approach_errors, validate_flight
 
 
 def flight_errors(values, aircraft=None, tailnumber=None):
@@ -11,9 +11,9 @@ def flight_errors(values, aircraft=None, tailnumber=None):
     for name in ('device_type', 'device_id', 'atd_type'):
         data.setdefault(name, '')
     errors = validate_flight(data, instance)
-    from flights.approach_instrument import approach_instrument_errors, instrument_approach_count
-    count = instrument_approach_count(values['approach_details']) if 'approach_details' in values else values.get('approaches')
-    errors.update(approach_instrument_errors(count, values.get('instrument'), values.get('simulated_instrument')))
+    errors.update(flight_approach_errors(values,
+        approaches=values.get('approach_details'), count=values.get('approaches'),
+        check_airports=False))  # The CSV parser reports location errors with row context.
     # The file's names are validated before this point. Resolve their identities
     # and category-dependent requirements after completing Aircraft/Tailnumbers.
     if values.get('registration') and tailnumber is None:

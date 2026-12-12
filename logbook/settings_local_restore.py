@@ -71,6 +71,7 @@ CELERY_TASK_QUEUES = (
     Queue(CELERY_ENDORSEMENT_QUEUE, routing_key=CELERY_ENDORSEMENT_QUEUE),
 )
 CELERY_TASK_ROUTES = {
+    'signature.tasks.deliver_invitation': {'queue': CELERY_ENDORSEMENT_QUEUE},
     'signature.tasks.deliver_endorsement': {'queue': CELERY_ENDORSEMENT_QUEUE},
     'signature.tasks.deliver_training_notice': {'queue': CELERY_ENDORSEMENT_QUEUE},
     'signature.tasks.reconcile_training_account': {'queue': CELERY_ENDORSEMENT_QUEUE},

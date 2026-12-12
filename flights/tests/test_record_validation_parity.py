@@ -119,6 +119,53 @@ class RecordValidationParityTests(APITestCase):
         self.assertEqual(self.flight.landings_day, 1)
         self.assertFalse(self.flight.cross_country)
 
+    def test_web_api_and_csv_share_flight_rules(self):
+        from csv_app.tests.test_atomic_import import content, row
+        from csv_app.validation import CSVValidationError, parse_csv
+        from flights.duration import DURATION_LIMIT_MESSAGE
+
+        # The file adapter parses role hours and strings; the other adapters
+        # parse booleans/fields. All three must enforce the same domain rules.
+        cases = (
+            ({'duration': '60.1'}, {'4': '60.1'}, 'duration', DURATION_LIMIT_MESSAGE),
+            ({'night': '1.1'}, {'8': '1.1'}, 'night', 'Night cannot exceed Duration.'),
+            ({'instrument': '1.1'}, {'9': '1.1'}, 'instrument', 'Cannot exceed duration.'),
+            ({'simulated_instrument': '1.1'}, {'13': '1.1'}, 'simulated_instrument', 'Cannot exceed duration.'),
+            ({'instrument': '.6', 'simulated_instrument': '.5'}, {'9': '.6', '13': '.5'},
+             'instrument', 'Combined instrument time cannot exceed Duration.'),
+            ({'pilot_in_command': False}, {'5': '0'}, 'pilot_in_command',
+             'Select PIC, SIC, Solo, Dual Received, or CFI.'),
+            ({'solo': True}, {'16': '1'}, 'landings_day', 'Enter Day or Night landings for Solo.'),
+        )
+        base_csv = {'0': '2026-01-01', '2': 'LEGACY123', '3': 'KJFK', '4': '1.0',
+                    '5': '1', '7': '0', '8': '0', '9': '0', '10': '0', '11': '0'}
+        for values, cells, field, message in cases:
+            with self.subTest(field=field, values=values):
+                form = FlightForm(user=self.user, data={**self.web_flight_data,
+                    'pilot_in_command': True, **values})
+                self.assertIn(message, form.errors[field])
+                response = self.client.post('/api/flights/', {**self.api_flight_data,
+                    'pilot_in_command': True, **values}, format='json')
+                self.assertEqual(response.status_code, 400, response.data)
+                self.assertIn(message, response.data[field])
+                with self.assertRaises(CSVValidationError) as error:
+                    parse_csv(content([row(**{**base_csv, **cells})]))
+                self.assertIn(message, str(error.exception))
+                self.assertIn('Row 2:', str(error.exception))
+
+        for roles, cells in (({'instructor': True}, {'14': '1'}),
+                             ({'pilot_in_command': True, 'second_in_command': True},
+                              {'5': '1', '6': '1'})):
+            with self.subTest(roles=roles):
+                form = FlightForm(user=self.user, data={**self.web_flight_data, **roles})
+                self.assertTrue(form.is_valid(), form.errors)
+                response = self.client.post('/api/flights/',
+                    {**self.api_flight_data, **roles}, format='json')
+                self.assertEqual(response.status_code, 201, response.data)
+                parsed, _ = parse_csv(content([row(**{**base_csv, '5': '0', **cells})]))
+                for role in roles:
+                    self.assertTrue(parsed[0][role])
+
     def test_new_aircraft_requires_classification_engine_and_weight(self):
         response = self.client.post('/api/aircraft/', {'aircraft_type': 'H125'}, format='json')
         self.assertEqual(response.status_code, 400, response.data)

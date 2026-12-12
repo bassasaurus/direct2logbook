@@ -14,12 +14,10 @@ def render_sample(first_name, last_name, capture=None, signature=None):
     user = SimpleNamespace(pk=123, first_name=first_name, last_name=last_name)
     with ExitStack() as stack:
         for model in ('AllTotal', 'AircraftTotal', 'Regs', 'Power', 'Weight', 'AircraftAttributeTotal'):
-            stack.enter_context(patch('pdf_output.pdf_generate_task.' + model + '.objects.filter', return_value=[]))
-        signatures = stack.enter_context(patch('pdf_output.pdf_generate_task.Profile.objects.filter'))
-        signatures.return_value.exists.return_value = signature is not None
-        stack.enter_context(patch('pdf_output.pdf_generate_task.Profile.objects.get',
-                                  return_value=SimpleNamespace(signature=signature, rendered_signature=signature)))
-        flights = stack.enter_context(patch('pdf_output.pdf_generate_task.Flight.objects.filter'))
+            stack.enter_context(patch('pdf_output.export_data.' + model + '.objects.filter', return_value=[]))
+        signatures = stack.enter_context(patch('pdf_output.export_data.Profile.objects.filter'))
+        signatures.return_value.first.return_value = (SimpleNamespace(signature=signature, rendered_signature=signature)
+            if signature is not None else None)
         rows = []
         for day in range(1, 4):
             rows.append(SimpleNamespace(date=datetime.date(2026, 10, day), aircraft_type='C172',
@@ -27,9 +25,9 @@ def render_sample(first_name, last_name, capture=None, signature=None):
                 night=0, instrument=0, landings_day=1, landings_night=0,
                 simulated_instrument=0, simulator=0, pilot_in_command=True,
                 approach_set=SimpleNamespace(all=lambda: []), holding_set=SimpleNamespace(all=lambda: [])))
-        flights.return_value.order_by.return_value = rows
+        stack.enter_context(patch('pdf_output.export_data.select_flights', return_value=rows))
         if capture is not None:
-            stack.enter_context(patch('pdf_output.pdf_generate_task.Paragraph', side_effect=capture))
+            stack.enter_context(patch('pdf_output.rendering.Paragraph', side_effect=capture))
         return _build_pdf(user)
 
 
@@ -130,7 +128,7 @@ class PDFRenderingSecurityTests(SimpleTestCase):
         image = BytesIO()
         Image.new('RGB', (10, 10), color='white').save(image, format='PNG')
         data = image.getvalue()
-        with patch('pdf_output.pdf_generate_task._derive_storage_key_from_signature', return_value='test-signature.png'),              patch('pdf_output.pdf_generate_task.default_storage.open', side_effect=lambda *args, **kwargs: BytesIO(data)):
+        with patch('pdf_output.export_data.signature_storage_key', return_value='test-signature.png'),              patch('pdf_output.export_data.default_storage.open', side_effect=lambda *args, **kwargs: BytesIO(data)):
             result = render_sample('Alex', 'Pilot', signature='test-signature.png')
         with pdfplumber.open(BytesIO(result)) as document:
             text = '\n'.join(page.extract_text() or '' for page in document.pages)

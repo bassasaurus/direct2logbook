@@ -221,7 +221,7 @@ class AirportResolutionTests(TestCase):
         self.assertEqual(flight.route_data[0].pk, self.lbx_us.pk)
         self.assertTrue(resolve_route('ZZZ')[0]['needs_confirmation'])
 
-    @patch('flights.views.get_map_data')
+    @patch('flights.views.records.get_map_data')
     def test_confirmation_is_shown_on_detail_and_edit_page(self, get_map):
         flight = self.flight('ZZZ')
         for route in ('flight_detail', 'flight_update'):

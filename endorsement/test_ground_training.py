@@ -13,7 +13,7 @@ from django.utils import timezone
 from .test_async_custody import SigningFixtures
 from .endorsements import EndorsementForm
 from .models import Endorsement, EndorsementInvitation, GroundTrainingRecord
-from .invitations import send_invitation
+from .test_delivery_support import send_invitation
 
 
 class GroundTrainingTests(SigningFixtures):

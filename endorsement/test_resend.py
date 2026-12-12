@@ -8,7 +8,7 @@ from django.urls import reverse
 from cryptography.fernet import Fernet
 from . import test_endorsements as fixtures
 from .endorsements import EndorsementForm
-from .invitations import send_invitation,resend_invitation
+from .test_delivery_support import send_invitation, resend_invitation
 from .models import EndorsementInvitation
 
 @override_settings(SECURE_SSL_REDIRECT=False,EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
@@ -42,7 +42,10 @@ class InvitationResendTests(TestCase):
     def test_delivery_failure_does_not_invalidate_the_previous_link(self):
         row=self.invite();self.eligible(row);old=row.token_digest
         with patch('endorsement.invitations.send_mail',side_effect=RuntimeError('offline')):
-            with self.assertRaises(RuntimeError):resend_invitation(self.user,row,lambda path:path)
+            resend_invitation(self.user,row,lambda path:path)
+        pending=row.email_deliveries.get(sent_at__isnull=True)
+        self.assertTrue(pending.failed)
+        self.assertIsNone(pending.sent_at)
         row.refresh_from_db();self.assertEqual(row.token_digest,old);self.assertEqual(row.send_count,1)
     def test_web_and_mobile_resend_are_owned_post_actions(self):
         row=self.invite();self.eligible(row)

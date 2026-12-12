@@ -277,12 +277,13 @@ class RouteApproachFormSet(BaseInlineFormSet):
         super().clean()
         if any(self.errors):
             return
-        from flights.approach_instrument import approach_instrument_errors, instrument_approach_count
-        count = instrument_approach_count(form.cleaned_data for form in self.forms
-                    if not form.cleaned_data.get('DELETE'))
-        errors = approach_instrument_errors(count,
-            self.data.get('instrument', self.instance.instrument),
-            self.data.get('simulated_instrument', self.instance.simulated_instrument))
+        from flights.record_validation import flight_approach_errors
+        # Choice fields validate route membership; keep the formset's existing
+        # non-field error for the instrument-time requirement.
+        errors = flight_approach_errors(self.data, self.instance,
+            approaches=(form.cleaned_data for form in self.forms
+                        if not form.cleaned_data.get('DELETE')),
+            check_airports=False)
         if errors:
             raise forms.ValidationError(errors['instrument'])
 

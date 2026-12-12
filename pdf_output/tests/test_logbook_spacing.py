@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from pdf_output import pdf_generate_task as module
+from pdf_output import rendering as renderer
 from pdf_output.tests.test_pdf_rendering_security import render_sample
 
 
@@ -16,7 +17,7 @@ def long_route_sample(captured=None):
         approach_set=SimpleNamespace(all=lambda: []), holding_set=SimpleNamespace(all=lambda: []))
         for _ in range(20)]
     build_pdf = module._build_pdf
-    wrapper = module.PageWidthTable
+    wrapper = renderer.PageWidthTable
 
     def capture(table):
         if captured is not None:
@@ -24,9 +25,8 @@ def long_route_sample(captured=None):
         return wrapper(table)
 
     def build(user):
-        with patch.object(module.Flight.objects, 'filter') as flights, \
-             patch.object(module, 'PageWidthTable', side_effect=capture):
-            flights.return_value.order_by.return_value = rows
+        with patch('pdf_output.export_data.select_flights', return_value=rows), \
+             patch.object(renderer, 'PageWidthTable', side_effect=capture):
             return build_pdf(user)
 
     with patch('pdf_output.tests.test_pdf_rendering_security._build_pdf', side_effect=build):

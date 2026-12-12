@@ -28,13 +28,18 @@ class MobileEndorsementRetryTests(SigningFixtures):
         return {'strokes':[[[.1,.2],[.7,.5]]],'stroke_aspect_ratio':3,'consent':True,
             'signed_at':timezone.now().isoformat(),'signing_timezone':'America/Chicago'}
 
-    def test_failed_email_rolls_back_then_same_submission_sends_only_once(self):
+    def test_failed_email_is_retryable_and_same_submission_sends_only_once(self):
         body=self.draft()
         with patch('endorsement.invitations.send_mail',side_effect=OSError('TEST ONLY: transport unavailable')):
             failed=self.api.post(self.url,body,format='json')
-        self.assertEqual(failed.status_code,503)
-        self.assertFalse(EndorsementInvitation.objects.exists())
+        self.assertEqual(failed.status_code,200,failed.data)
+        row=EndorsementInvitation.objects.get()
+        delivery=row.email_deliveries.get()
+        self.assertTrue(delivery.failed)
+        self.assertIsNone(row.last_sent_at)
         self.assertFalse(Endorsement.objects.exists())
+        from endorsement.tasks import deliver_invitation
+        deliver_invitation(delivery.pk)
         first=self.api.post(self.url,body,format='json')
         self.assertEqual(first.status_code,200,first.data)
         row=EndorsementInvitation.objects.get();identity=row.pk,row.token_digest,row.encrypted_data

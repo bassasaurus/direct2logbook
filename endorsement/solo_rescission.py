@@ -5,7 +5,7 @@ from django import forms
 from django.conf import settings
 from django.core import signing
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
+from .delivery import send_training_mail as send_mail
 from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone

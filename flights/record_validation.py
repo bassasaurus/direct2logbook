@@ -1,4 +1,4 @@
-"""Validation shared by web forms and API writes for logbook records."""
+"""Domain validation shared by web forms, API writes, and CSV imports."""
 import re
 from decimal import Decimal, InvalidOperation
 from flights.aircraft_classification import CLASSES_BY_CATEGORY, class_required
@@ -35,25 +35,13 @@ def flight_rule_errors(data, instance=None):
     return {}
 
 
-def validate_flight(data, instance):
-    errors = flight_rule_errors(data, instance)
-    from .local_dates import validate_flight_date
-    from django.core.exceptions import ValidationError
-    try:
-        validate_flight_date(data.get('date', getattr(instance, 'date', None)))
-    except ValidationError as error:
-        errors['date'] = error.messages[0]
-    landing = effective_values(data, instance, ('night_full_stop_count', 'landings_night', 'night'))
-    count = landing['night_full_stop_count']
-    if data.get('night_landings_full_stop') and 'night_full_stop_count' not in data:
-        errors['night_full_stop_count'] = 'Enter the number of night full stops.'
-    if count is not None:
-        if count < 0 or int(count) != count:
-            errors['night_full_stop_count'] = 'Use a whole number of zero or more.'
-        elif count > (landing['landings_night'] or 0):
-            errors['night_full_stop_count'] = 'Full stops cannot exceed Night landings.'
-        if count > 0 and not (landing['night'] or 0) > 0:
-            errors['night'] = 'Night time required for Full Stops.'
+def flight_time_errors(data, instance=None):
+    """Check effective hours, preserving explicit clears and partial updates.
+
+    Adapters own numeric parsing and field errors. These rules compare parsed
+    values only; malformed values remain the responsibility of those fields.
+    """
+    errors = {}
     hours = effective_values(data, instance, ('night', 'duration'))
     if hours['duration'] in (None, ''):
         errors['duration'] = 'Required'
@@ -86,6 +74,51 @@ def validate_flight(data, instance):
                 errors['instrument'] = errors['simulated_instrument'] = 'Combined instrument time cannot exceed Duration.'
         except (InvalidOperation, TypeError, ValueError):
             pass
+    return errors
+
+
+def flight_approach_errors(data, instance=None, *, approaches=None, count=None,
+                           check_airports=True):
+    """Validate the approaches that will remain after this write.
+
+    Callers resolve PATCH merges, replacements, and deleted form rows first.
+    CSVs without identified approaches may supply only their recorded count.
+    This function does not query related rows or change the submitted data.
+    """
+    from flights.approach_instrument import approach_instrument_errors, instrument_approach_count
+    from flights.approach_locations import approach_airport_errors
+    if approaches is not None:
+        approaches = tuple(approaches)
+        if check_airports:
+            route = data.get('route', getattr(instance, 'route', ''))
+            errors = approach_airport_errors(approaches, route)
+            if errors:
+                return errors
+        count = instrument_approach_count(approaches)
+    hours = effective_values(data, instance, ('instrument', 'simulated_instrument'))
+    return approach_instrument_errors(count, hours['instrument'], hours['simulated_instrument'])
+
+
+def validate_flight(data, instance):
+    errors = flight_rule_errors(data, instance)
+    from .local_dates import validate_flight_date
+    from django.core.exceptions import ValidationError
+    try:
+        validate_flight_date(data.get('date', getattr(instance, 'date', None)))
+    except ValidationError as error:
+        errors['date'] = error.messages[0]
+    landing = effective_values(data, instance, ('night_full_stop_count', 'landings_night', 'night'))
+    count = landing['night_full_stop_count']
+    if data.get('night_landings_full_stop') and 'night_full_stop_count' not in data:
+        errors['night_full_stop_count'] = 'Enter the number of night full stops.'
+    if count is not None:
+        if count < 0 or int(count) != count:
+            errors['night_full_stop_count'] = 'Use a whole number of zero or more.'
+        elif count > (landing['landings_night'] or 0):
+            errors['night_full_stop_count'] = 'Full stops cannot exceed Night landings.'
+        if count > 0 and not (landing['night'] or 0) > 0:
+            errors['night'] = 'Night time required for Full Stops.'
+    errors.update(flight_time_errors(data, instance))
     from flights.launch_methods import validate_launch_method
     errors.update(validate_launch_method(data, instance))
     links = effective_values(data, instance, ('aircraft_type', 'registration'))

@@ -5,7 +5,7 @@ import secrets
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
+from .delivery import send_training_mail as send_mail
 from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -80,8 +80,7 @@ def send_invitation(user, form, build_url, *, signing_method='email'):
         row = EndorsementInvitation.objects.create(user=user, flight=form.selected_flight, **participants_for(user,form.cleaned_data),
             issuing_instructor=bool(form.cleaned_data.get('issuing_instructor')), submission_id=form.cleaned_data['submission_id'],
             token_digest=token_digest(token), encrypted_data=encrypt_payload({'invitation': data}, user.pk),
-            expires_at=now+timedelta(hours=24), last_sent_at=now if signing_method == 'email' else None,
-            send_count=1 if signing_method == 'email' else 0)
+            expires_at=now+timedelta(hours=24), last_sent_at=None, send_count=0)
         if getattr(form, 'original', None) and form.original.kind not in ('LES', 'GND'):
             from .custody import invalidate_signed_record
             invalidate_signed_record(user, form.original, form.cleaned_data['correction_reason'])
@@ -98,7 +97,7 @@ def send_invitation(user, form, build_url, *, signing_method='email'):
         from .notifications import queue_notice
         queue_notice(invitation=row)
         if signing_method == 'email':
-            email_invitation(data, token, build_url, flight=form.selected_flight)
+            schedule_invitation_email(row, data, token, build_url, flight=form.selected_flight)
         return row
 
 
@@ -146,7 +145,7 @@ def flight_snapshot(flight):
     return snapshot
 
 
-def email_invitation(data, token, build_url, *, resent=False, flight=None):
+def invitation_email(data, token, build_url, *, resent=False, flight=None):
     path = reverse('endorsement_sign_invitation', args=[token])
     public_base = getattr(settings, 'ENDORSEMENT_PUBLIC_BASE_URL', '').rstrip('/')
     url = public_base + path if public_base else build_url(path)
@@ -176,10 +175,22 @@ def email_invitation(data, token, build_url, *, resent=False, flight=None):
             'Review the details before signing. If anything needs correcting, request changes from the pilot.\n\n'
             'These private links expire in 24 hours. No account is required. Do not forward them.\n\n'
             f'Sign Now: {url}\nRequest Changes: {correction_url}')
-    sent = send_mail(record_title(data, 'Awaiting Signature (Resent)' if resent else 'Awaiting Signature', flight_number=flight.logbook_number if flight else None),
-        plain, settings.DEFAULT_FROM_EMAIL, [data['instructor_email']], fail_silently=False,html_message=html)
-    if sent != 1:
-        raise ValidationError('Invitation could not be emailed. Please try again.')
+    return dict(subject=record_title(data, 'Awaiting Signature (Resent)' if resent else 'Awaiting Signature',
+                    flight_number=flight.logbook_number if flight else None),
+                message=plain, from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[data['instructor_email']], fail_silently=False, html_message=html)
+
+
+def schedule_invitation_email(invitation, data, token, build_url, *, resent=False, flight=None):
+    from .models import EndorsementInvitationDelivery
+    from .tasks import queue_invitation_delivery
+    delivery = EndorsementInvitationDelivery.objects.create(invitation=invitation,
+        token_digest=token_digest(token), resent=resent,
+        expires_at=timezone.now() + timedelta(hours=24),
+        encrypted_data=encrypt_payload({'email': invitation_email(data, token, build_url,
+            resent=resent, flight=flight)}, invitation.user_id))
+    transaction.on_commit(lambda: queue_invitation_delivery(delivery.pk))
+    return delivery
 
 
 @transaction.atomic
@@ -198,14 +209,20 @@ def resend_invitation(user, invitation, build_url):
     review=invitation_form(row,details_only=True)
     if not review.is_valid():
         raise ValidationError('Endorsement details changed. Create a new invitation.')
+    pending = row.email_deliveries.filter(sent_at__isnull=True, cancelled_at__isnull=True).first()
+    if pending and pending.expires_at <= now:
+        pending.cancelled_at = now
+        pending.encrypted_data = ''
+        pending.save(update_fields=['cancelled_at', 'encrypted_data'])
+        pending = None
+    if pending:
+        from .tasks import queue_invitation_delivery
+        transaction.on_commit(lambda: queue_invitation_delivery(pending.pk))
+        return row  # Retry the same email without rotating its token or duplicating intent.
     data=decrypt_payload(row.encrypted_data,user.pk)['invitation']
     token=secrets.token_urlsafe(32)
-    email_invitation(data,token,build_url,resent=True,flight=review.selected_flight)
-    row.token_digest=token_digest(token)
-    row.last_sent_at=now
-    row.send_count+=1
-    row.expires_at=now+timedelta(hours=24)
-    row.save(update_fields=['token_digest','last_sent_at','send_count','expires_at'])
+    # Keep the previous token and expiry until the replacement email is accepted.
+    schedule_invitation_email(row, data, token, build_url, resent=True, flight=review.selected_flight)
     return row
 
 

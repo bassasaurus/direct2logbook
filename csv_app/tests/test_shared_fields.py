@@ -102,6 +102,21 @@ class SharedCSVFieldImportTests(TestCase):
         self.request=SimpleNamespace(user=self.user)
         self.client.force_login(self.user)
 
+    def test_review_rechecks_device_category_after_aircraft_resolution(self):
+        from flights.models import Aircraft
+        rotorcraft = Aircraft.objects.create(user=self.user, aircraft_type='H125',
+            aircraft_category='R', aircraft_class='H', turbine=True, small=True)
+        values = device_row(**{'1': 'H125', '5': '0', '15': '1.5', '13': '.5'})
+        values[22] = '1'  # Rating credit requires an airplane device.
+        staged = stage_rows(content([values]))
+        errors = validate_rows(self.user, staged)
+        self.assertIn('Airplane device required.', str(errors[2]))
+        self.assertFalse(Flight.objects.filter(user=self.user).exists())
+        rotorcraft.aircraft_category = 'A'
+        rotorcraft.aircraft_class = 'SEL'
+        rotorcraft.save()
+        self.assertEqual(validate_rows(self.user, staged), {})
+
     def test_exact_night_full_stop_count_survives_import_export_and_currency(self):
         from home.passenger_currency import passenger_currency
         values = typed_row(**{'8':'.5','12':'3'}) + ['1']
@@ -159,15 +174,15 @@ class SharedCSVFieldImportTests(TestCase):
         self.assertEqual(Flight.objects.filter(user=self.user).count(),1)
 
     def test_failure_writing_second_approach_rolls_back_flight_and_holding(self):
-        create=Approach.objects.create
+        save=Approach.save
         calls=0
-        def fail(**kwargs):
+        def fail(approach, *args, **kwargs):
             nonlocal calls
             calls+=1
             if calls==2:
                 raise RuntimeError('write failed')
-            return create(**kwargs)
-        with patch('csv_app.csv_import.Approach.objects.create',side_effect=fail):
+            return save(approach, *args, **kwargs)
+        with patch.object(Approach, 'save', autospec=True, side_effect=fail):
             with self.assertRaisesRegex(RuntimeError,'write failed'):
                 csv_import.run(self.request,content([typed_row()]))
         self.assertFalse(Flight.objects.filter(user=self.user).exists())

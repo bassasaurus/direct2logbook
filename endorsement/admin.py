@@ -5,7 +5,7 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.html import format_html
 from operations.admin_utils import ReadOnlyRecordAdmin
-from .models import EndorsementLifecycle, EndorsementRescissionChallenge, EndorsementCorrectionRequest, EndorsementInvalidationDelivery, Endorsement, EndorsementInvalidation, EndorsementDelivery, InstructorEmailChallenge, EndorsementInvitation, EndorsementTestingSettings
+from .models import EndorsementInvitationDelivery, EndorsementLifecycle, EndorsementRescissionChallenge, EndorsementCorrectionRequest, EndorsementInvalidationDelivery, Endorsement, EndorsementInvalidation, EndorsementDelivery, InstructorEmailChallenge, EndorsementInvitation, EndorsementTestingSettings
 
 
 class TestingTrainingDeletionAdmin(ReadOnlyRecordAdmin):
@@ -28,7 +28,7 @@ class TestingTrainingDeletionAdmin(ReadOnlyRecordAdmin):
             # Delete the endorsement's dependent test records in the same
             # confirmed operation; their individual Admin views stay read-only.
             permissions.difference_update(model._meta.verbose_name for model in
-                                          (GroundTrainingRecord, TrainingPushEvent, TrainingPushDelivery, TrainingNotification, EndorsementDelivery, EndorsementInvalidation, EndorsementInvalidationDelivery, EndorsementCorrectionRequest, EndorsementLifecycle, EndorsementRescissionChallenge, InstructorTestResult, InstructorTestResultEvent))
+                                          (EndorsementInvitationDelivery, GroundTrainingRecord, TrainingPushEvent, TrainingPushDelivery, TrainingNotification, EndorsementDelivery, EndorsementInvalidation, EndorsementInvalidationDelivery, EndorsementCorrectionRequest, EndorsementLifecycle, EndorsementRescissionChallenge, InstructorTestResult, InstructorTestResultEvent))
         return deleted, counts, permissions, protected
 
 
@@ -195,3 +195,9 @@ from .models import TrainingParticipantReconciliation
 class TrainingParticipantReconciliationAdmin(ReadOnlyRecordAdmin):
     list_display=('user','requested_at','completed_at','last_attempt','attempts')
     search_fields=('user__username','user__email')
+
+
+@admin.register(EndorsementInvitationDelivery)
+class EndorsementInvitationDeliveryAdmin(ReadOnlyRecordAdmin):
+    list_display = ('id', 'invitation', 'created_at', 'sent_at', 'cancelled_at', 'attempts', 'failed')
+    list_filter = ('failed', 'resent')

@@ -311,6 +311,11 @@ class Aircraft(models.Model):
                                    name='aircraft_type_nonempty'),
         ]
 
+    def save(self, *args, **kwargs):
+        using = kwargs.get('using') or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=using):
+            return super().save(*args, **kwargs)
+
     def __str__(self):
         aircraft_type = str(self.aircraft_type)
         return aircraft_type
@@ -763,5 +768,6 @@ class Imported(models.Model):
         validate_balance(self)
 
     def save(self, *args, **kwargs):
-
-        super().save(*args, **kwargs)
+        using = kwargs.get('using') or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=using):
+            return super().save(*args, **kwargs)

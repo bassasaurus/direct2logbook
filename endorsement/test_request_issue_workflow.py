@@ -3,7 +3,8 @@ from django.test import Client
 from django.core.exceptions import ValidationError
 from . import test_training_release_checks as release_checks
 from .endorsements import EndorsementForm
-from .invitations import send_invitation, invitation_form
+from .invitations import invitation_form
+from .test_delivery_support import send_invitation
 from .instructor_details import complete_details, pending, SIGNER_FIELDS
 from .models import Endorsement
 

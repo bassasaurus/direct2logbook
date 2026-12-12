@@ -174,6 +174,29 @@ class EndorsementInvitation(models.Model):
         return training_record_title(self.flight.logbook_number if self.flight_id else None) if draft['kind'] == 'LES' else short_label(draft['kind'])
 
 
+class EndorsementInvitationDelivery(models.Model):
+    """Encrypted signing email, committed with its request and retried independently."""
+    invitation = models.ForeignKey(EndorsementInvitation, on_delete=models.CASCADE, related_name='email_deliveries')
+    token_digest = models.CharField(max_length=64, editable=False)
+    encrypted_data = models.TextField(editable=False)
+    resent = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    sent_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    last_attempt = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    failed = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['invitation', 'token_digest'], name='invitation_delivery_token_unique'),
+            models.UniqueConstraint(fields=['invitation'],
+                condition=models.Q(sent_at__isnull=True, cancelled_at__isnull=True),
+                name='invitation_one_pending_delivery'),
+        ]
+
+
 class EndorsementTestingSettings(models.Model):
     """One per database; production testing does not need an environment restart."""
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)

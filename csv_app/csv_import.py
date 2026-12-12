@@ -1,4 +1,4 @@
-from flights.models import Flight, Aircraft, TailNumber, MapData, Approach, Holding
+from flights.models import Aircraft, TailNumber
 import re
 from logbook.celery import app
 from django.db import transaction
@@ -95,16 +95,13 @@ def _save_flights(user, rows):
             raise CSVValidationError(f'Row {index}: {"; ".join(errors.values())}')
         values.pop('approaches')
         details = values.pop('approach_details')
-        flight = Flight(user=user, aircraft_type=aircraft, registration=registration, **values)
+        from flights.saving import create_flight
         try:
-            flight.full_clean(exclude=['route_data', 'app_markers', 'app_polylines'])
+            create_flight(user=user, values={**values, 'aircraft_type': aircraft, 'registration': registration},
+                approaches=details, validate_model=True)
         except ValidationError as exc:
             raise CSVValidationError(f'Row {index}: {"; ".join(exc.messages)}') from exc
-        flight.save()  # Keep row validation/maps; summaries rebuild once at batch end.
-        for detail in details:
-            Approach.objects.create(flight_object=flight, **detail)
-        if flight.hold:
-            Holding.objects.create(flight_object=flight, hold=True)
+
 
 
 @transaction.atomic
