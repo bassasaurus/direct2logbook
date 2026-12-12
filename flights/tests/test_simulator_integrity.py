@@ -98,7 +98,7 @@ class SimulatorIntegrityTests(APITestCase):
         legacy.refresh_from_db()
         self.assertEqual(legacy.device_id,'CLASSIFIED')
 
-    @patch('csv_app.csv_import.email_confirmation')
+    @patch('csv_app.orchestration.notifications.email_confirmation')
     def test_csv_saves_classification_and_rejects_missing_subtype_without_partial_flights(self,_email):
         values=device_row()
         values[19]='ATD';values[20]='A42';values[21]='AATD'

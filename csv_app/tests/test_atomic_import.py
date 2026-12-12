@@ -142,14 +142,14 @@ class CSVAtomicImportTests(TestCase):
         self.assertEqual(list(Flight.objects.values_list('pk', flat=True)), [original_id])
         self.assertEqual(AllTotal.objects.get(user=self.user, total='All').total_time, Decimal('1.5'))
 
-    @patch('csv_app.csv_import.email_confirmation')
+    @patch('csv_app.orchestration.notifications.email_confirmation')
     def test_email_runs_only_after_commit(self, notify):
         with self.captureOnCommitCallbacks(execute=True):
             self.import_file()
             notify.assert_not_called()
         notify.assert_called_once_with(self.request)
 
-    @patch('csv_app.csv_import.email_confirmation', side_effect=TimeoutError('mail'))
+    @patch('csv_app.orchestration.notifications.email_confirmation', side_effect=TimeoutError('mail'))
     def test_email_failure_does_not_undo_or_fail_completed_import(self, notify):
         with self.assertLogs('django.csv_app', level='ERROR'):
             with self.captureOnCommitCallbacks(execute=True):

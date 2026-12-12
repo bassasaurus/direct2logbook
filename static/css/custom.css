@@ -1131,7 +1131,8 @@ table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a,
 #mapid.flight-detail-map { height: 250px; border-radius: inherit; }
 @media (min-width: 992px) {
   .flight-detail-layout:has(.flight-detail-map-card) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
-  #mapid.flight-detail-map { height: 300px; }
+  .flight-detail-map-card { align-self: stretch; min-height: 300px; }
+  #mapid.flight-detail-map { flex: 1 1 auto; height: auto; min-height: 300px; }
 }
 
 .flight-detail-page .card-body { padding: .75rem; }

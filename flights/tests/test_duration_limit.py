@@ -66,7 +66,7 @@ class DurationLimitTests(APITestCase):
                 device_type='FFS', device_id='TEST-60'), format='json')
             self.assertEqual(response.status_code, expected, response.data)
 
-    @patch('csv_app.csv_import.email_confirmation')
+    @patch('csv_app.orchestration.notifications.email_confirmation')
     def test_csv_sixty_imports_and_updates_totals_but_larger_duration_saves_nothing(self, _email):
         accepted = content([row(**{'4': '60.0', '5': '60.0', '7': '60.0'})])
         self.assertEqual(parse_csv(accepted)[0][0]['duration'], Decimal('60.0'))
@@ -122,7 +122,7 @@ class DurationLimitTests(APITestCase):
             self.assertIn('duration', response.data)
         self.assertFalse(Flight.objects.filter(user=self.user).exists())
 
-    @patch('csv_app.csv_import.email_confirmation')
+    @patch('csv_app.orchestration.notifications.email_confirmation')
     def test_csv_zero_missing_and_negative_duration_are_not_saved(self, _email):
         for duration in ('', '0', '-0.1'):
             with self.subTest(duration=duration), self.assertRaises(CSVValidationError):

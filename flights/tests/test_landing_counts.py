@@ -55,7 +55,7 @@ class LandingCountTests(APITestCase):
             self.assertEqual(response.status_code,201,response.data)
             self.assertEqual(Flight.objects.get(pk=response.data['id']).night_full_stop_count,stored)
 
-    @patch('csv_app.csv_import.email_confirmation')
+    @patch('csv_app.orchestration.notifications.email_confirmation')
     def test_four_night_landings_with_three_full_stops_import_and_count_exactly(self,_email):
         extra=['']*len(OPTIONAL_HEADERS)
         extra[OPTIONAL_HEADERS.index('night full stops')]='3'
@@ -70,7 +70,7 @@ class LandingCountTests(APITestCase):
         self.assertTrue(status['night']['current'])
         self.assertEqual(len(status['night']['last_dates']),3)
 
-    @patch('csv_app.csv_import.email_confirmation')
+    @patch('csv_app.orchestration.notifications.email_confirmation')
     def test_csv_counts_above_twenty_save_and_fractional_counts_do_not(self,_email):
         self.assertEqual(csv_import.run(SimpleNamespace(user=self.user),content([row(**{'11':'21','12':'25'})])),1)
         for count in ('-1','1.5','2147483648'):

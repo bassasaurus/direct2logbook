@@ -41,7 +41,7 @@ class PreviewPaginationTests(TestCase):
         last=self.client.get(url,{'page':3})
         self.assertEqual(len(last.context['file']),21)
         self.assertContains(last,'Entry 0121')
-        with patch('csv_app.csv_import.email_confirmation'):
+        with patch('csv_app.orchestration.notifications.email_confirmation'):
             confirm_csv_import(SimpleNamespace(user=self.user),self.batch.pk)
         self.assertEqual(Flight.objects.filter(user=self.user).count(),121)
         self.assertEqual(AllTotal.objects.get(user=self.user,total='All').total_time,Decimal('181.5'))

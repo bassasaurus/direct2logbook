@@ -26,7 +26,7 @@ class GliderLaunchCSVTests(TestCase):
         return content([row(**{'1': 'GL1'}) + [method]], HEADERS + ['launch method'])
 
     def import_file(self, text):
-        with patch('csv_app.csv_import._notify_import_complete'):
+        with patch('csv_app.orchestration.execution._notify_import_complete'):
             return csv_import(SimpleNamespace(user=self.user), text)
 
     def test_all_methods_round_trip_through_export_and_atomic_import(self):

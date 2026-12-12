@@ -25,7 +25,7 @@ class CSVConfirmationTests(TestCase):
         self.request = SimpleNamespace(user=self.user)
 
     def test_repeat_confirmation_returns_receipt_without_more_flights_or_emails(self):
-        with patch('csv_app.csv_import.email_confirmation') as notify:
+        with patch('csv_app.orchestration.notifications.email_confirmation') as notify:
             with self.captureOnCommitCallbacks(execute=True):
                 result, first_duplicate = confirm_csv_import(self.request, self.batch.pk)
                 result, second_duplicate = confirm_csv_import(self.request, self.batch.pk)
@@ -72,7 +72,7 @@ class CSVConcurrentConfirmationTests(TransactionTestCase):
                 return result.row_count, duplicate
             finally:
                 connection.close()
-        with patch('csv_app.csv_import.email_confirmation') as notify:
+        with patch('csv_app.orchestration.notifications.email_confirmation') as notify:
             with ThreadPoolExecutor(max_workers=2) as executor:
                 futures = [executor.submit(confirm) for _ in range(2)]
                 results = [future.result(timeout=30) for future in futures]

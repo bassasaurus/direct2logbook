@@ -38,7 +38,7 @@ class CSVImportRecoveryTests(TransactionTestCase):
             row(**{'0': '2026-10-20', '2': self.tail.registration, '3': 'KIAH-KCLL'}),
             row(**{'0': '2026-10-21', '2': self.tail.registration, '3': 'KCLL-KIAH', '4': '1.2', '5': '1.2', '7': '1.2'}),
         ])
-        notify = patch('csv_app.csv_import.email_confirmation')
+        notify = patch('csv_app.orchestration.notifications.email_confirmation')
         self.notify = notify.start()
         self.addCleanup(notify.stop)
         self.baseline_catalog = (set(Aircraft.objects.values_list('pk', flat=True)),

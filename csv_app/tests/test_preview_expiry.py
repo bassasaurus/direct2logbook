@@ -70,7 +70,7 @@ class CSVPreviewExpiryTests(TestCase):
         self.assertEqual(self.client.post(reverse('csv_upload'), {'batch_id': batch.pk}).status_code, 410)
         self.assertFalse(Flight.objects.exists())
 
-    @patch('csv_app.csv_import.csv_import')
+    @patch('csv_app.orchestration.execution.csv_import')
     def test_old_completed_receipt_still_blocks_reimport(self, importer):
         batch = self.batch(age=100, completed=True)
         self.cleanup()
