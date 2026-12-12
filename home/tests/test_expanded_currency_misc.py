@@ -112,6 +112,7 @@ class CategoryEntrySummaryTests(TestCase):
         from django.utils import timezone
         from flights.models import MapData, AllTotal, AircraftTotal
         from pdf_output import pdf_generate_task as pdf_module
+        from pdf_output import rendering as pdf_rendering
         user = with_part_91_default(get_user_model().objects.create_user('category-entry-summaries'))
         user.profile.free_access = True
         user.profile.save(update_fields=['free_access'])
@@ -172,7 +173,7 @@ class CategoryEntrySummaryTests(TestCase):
         self.assertEqual({row['instrument_category'] for row in page.context['instrument_categories']}, {'A','R','PL','AS'})
         self.assertEqual(next(row for row in page.context['iacra_launches'] if row['code']=='GL')['aerotow'], 1)
         # Build the real PDF and inspect its source table cells, without sending email.
-        with patch.object(pdf_module, 'PageWidthTable', wraps=pdf_module.PageWidthTable) as tables:
+        with patch.object(pdf_rendering, 'PageWidthTable', wraps=pdf_rendering.PageWidthTable) as tables:
             result = pdf_module._build_pdf(user)
         self.assertTrue(result.startswith(b'%PDF-'))
         cells = [str(cell) for call in tables.call_args_list for row in call.args[0]._cellvalues for cell in row]

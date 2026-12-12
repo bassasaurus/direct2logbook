@@ -51,7 +51,7 @@ RELATED = {
     'logbook': SHARED_CHECKS,
     'operations': set(),
     'payments': {'profile.tests.test_billing_views', 'accounts.tests.test_user_deletion'},
-    'pdf_output': {'home.tests.test_pilot_time'},
+    'pdf_output': {'home.tests.test_pilot_time', 'home.tests.test_reference_logbook', 'home.tests.test_expanded_currency_misc'},
     'profile': {'home.tests.test_reminders', 'api.tests.test_mobile_profile',
                 'api.tests.test_mobile_signature', 'endorsement.tests',
                 'pdf_output.tests.test_pdf_rendering_security'},
