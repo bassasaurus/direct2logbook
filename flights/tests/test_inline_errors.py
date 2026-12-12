@@ -85,7 +85,7 @@ class InlineErrorTests(TestCase):
         response = self.client.get(reverse('flight_list') + '?errors=1')
         self.assertContains(response, 'No flights need attention.')
 
-    @patch('flights.views.get_map_data')
+    @patch('flights.views.records.get_map_data')
     def test_flight_errors_are_above_content_and_escaped_without_modal(self, map_data):
         flight = self.flight(map_error='<script>unsafe</script>')
         response = self.client.get(reverse('flight_detail', args=[flight.pk]))
@@ -95,7 +95,7 @@ class InlineErrorTests(TestCase):
         self.assertNotContains(response, 'id="errors"')
         self.assertLess(response.content.index(b'aria-label="Flight errors"'), response.content.index(b'Previous</a>'))
 
-    @patch('flights.views.get_map_data')
+    @patch('flights.views.aircraft.get_map_data')
     def test_aircraft_and_tail_details_do_not_display_audit_warnings(self, map_data):
         aircraft_url = reverse('aircraft_detail', args=[self.aircraft.pk])
         tail_url = reverse('tailnumber_detail', args=[self.tail.pk])
@@ -161,8 +161,9 @@ class InlineErrorTests(TestCase):
         self.assertEqual(flight.route, 'KAAA-KBBB')
         self.assertEqual(flight.map_error, '')
 
-    @patch('flights.views.get_map_data')
-    def test_existing_detail_update_links_change_color_without_duplicate_buttons(self, map_data):
+    @patch('flights.views.aircraft.get_map_data')
+    @patch('flights.views.records.get_map_data')
+    def test_existing_detail_update_links_change_color_without_duplicate_buttons(self, map_data, aircraft_map_data):
         flight = self.flight()
         pages = [
             ('flight_detail', 'flight_update', flight.pk),
@@ -204,7 +205,7 @@ class InlineErrorTests(TestCase):
         self.assertContains(response, '>All Remarks</a>')
         self.assertContains(response, 'href="' + reverse('remarks') + '"')
 
-    @patch('flights.views.get_map_data')
+    @patch('flights.views.aircraft.get_map_data')
     def test_aircraft_summary_shows_only_selected_attributes(self, map_data):
         response = self.client.get(reverse('aircraft_detail', args=[self.aircraft.pk]))
         self.assertContains(response, '<li>ASEL</li>')

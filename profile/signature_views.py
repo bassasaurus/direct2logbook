@@ -4,7 +4,7 @@ from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, DeleteView, UpdateView
 from django.shortcuts import get_object_or_404
 from .signature_forms import SignatureForm
-from flights.views import LoginRequiredMixin
+from accounts.views import LoginRequiredMixin
 from profile.models import Profile
 from django.http import HttpResponseRedirect
 

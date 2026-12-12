@@ -173,10 +173,10 @@ def parse_csv(content):
                 from .approaches import approach_details, format_approaches
                 details = approach_details(extra.get('approach types', ''),
                     values['approaches'] if raw[10] else None)
-                from flights.approach_locations import route_airports
-                allowed_airports = route_airports(values['route'])
-                if any(item.get('airport') and item['airport'] not in allowed_airports for item in details):
-                    raise CSVValidationError('Approach airport: Choose an airport from the route.')
+                from flights.approach_locations import approach_airport_errors
+                location_errors = approach_airport_errors(details, values['route'])
+                if location_errors:
+                    raise CSVValidationError('Approach airport: ' + location_errors['approaches'])
                 values['approach_details'] = details
                 values['approaches'] = sum(item['number'] for item in details)
                 extra['approach types'] = format_approaches(details)

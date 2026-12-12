@@ -8,6 +8,7 @@ from django.test import SimpleTestCase
 from flights.approach_choices import ALL_APPROACH_CHOICES
 
 from pdf_output import pdf_generate_task as module
+from pdf_output import rendering as renderer
 from pdf_output.tests.test_pdf_rendering_security import render_sample
 
 
@@ -26,7 +27,7 @@ def approach_sample(row_count=40, approaches=MULTIPLE_APPROACHES, captured=None,
             landings_day=1, landings_night=0, simulated_instrument=0, simulator=False,
             pilot_in_command=True, approach_set=SimpleNamespace(all=lambda entries=entries: entries),
             holding_set=SimpleNamespace(all=lambda: [])))
-    build_pdf, table_wrapper, draw_table = module._build_pdf, module.PageWidthTable, module.Table.drawOn
+    build_pdf, table_wrapper, draw_table = module._build_pdf, renderer.PageWidthTable, renderer.Table.drawOn
 
     def capture(table):
         if captured is not None:
@@ -39,10 +40,9 @@ def approach_sample(row_count=40, approaches=MULTIPLE_APPROACHES, captured=None,
         return draw_table(table, canvas, *args, **kwargs)
 
     def build(user):
-        with patch.object(module.Flight.objects, 'filter') as flights, \
-             patch.object(module, 'PageWidthTable', side_effect=capture), \
-             patch.object(module.Table, 'drawOn', autospec=True, side_effect=draw):
-            flights.return_value.order_by.return_value = rows
+        with patch('pdf_output.export_data.select_flights', return_value=rows), \
+             patch.object(renderer, 'PageWidthTable', side_effect=capture), \
+             patch.object(renderer.Table, 'drawOn', autospec=True, side_effect=draw):
             return build_pdf(user)
 
     with patch('pdf_output.tests.test_pdf_rendering_security._build_pdf', side_effect=build):

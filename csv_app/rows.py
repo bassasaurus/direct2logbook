@@ -149,10 +149,6 @@ def validate_rows(user, data, order='auto'):
             except ValidationError as exc:
                 for field, messages in exc.message_dict.items():
                     fields[MODEL_FIELDS.get(field, field.replace('_', ' '))] = '; '.join(messages)
-            if values.get('device_type') or values.get('device_id') or values.get('instrument_credit_eligible'):
-                from flights.simulator_validation import validate_simulator_entry
-                for field, message in validate_simulator_entry(values, aircraft_category=a.aircraft_category).items():
-                    fields[MODEL_FIELDS.get(field, field.replace('_', ' '))] = message
     errors = {line: fields for line, fields in errors.items() if fields}
     # File-wide mixed numeric dates must also be corrected; do not silently guess.
     if not errors and typed:

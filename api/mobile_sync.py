@@ -13,7 +13,8 @@ from api.models import MobileSyncReceipt
 from api.sync_receipts import replay_receipt
 from api.revisions import flight_revision
 from api.serializers import FlightSerializer
-from flights.models import Approach, Flight
+from flights.models import Flight
+from flights.saving import delete_flight
 
 
 class OperationSerializer(serializers.Serializer):
@@ -71,7 +72,7 @@ class MobileFlightSyncView(APIView):
 
         if values['action'] == 'delete':
             flight_id = flight.pk
-            flight.delete()
+            delete_flight(user=request.user, flight_id=flight.pk)
             result = {'operation_id': str(values['operation_id']), 'deleted_id': flight_id}
         else:
             data = dict(values['data'])
@@ -91,8 +92,6 @@ class MobileFlightSyncView(APIView):
                                            values.get('duplicate_review_token'), request)
                 if review is not None:
                     return review
-            if flight is not None:
-                Approach.objects.filter(flight_object=flight).delete()
             flight = serializer.save(user=request.user)
             result = {'operation_id': str(values['operation_id']),
                       'flight': FlightSerializer(flight, context={'request': request}).data}

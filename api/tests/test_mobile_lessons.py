@@ -209,17 +209,35 @@ class MobileLessonTests(SigningFixtures):
         self.assertEqual(self.send(values).data, first.data)
         self.assertEqual(EndorsementInvitation.objects.count(), 1)
 
-    def test_failed_lesson_email_rolls_back_dual_conversion(self):
+    def test_failed_lesson_outbox_rolls_back_dual_conversion(self):
+        from unittest.mock import patch
+        self.flight.dual = False
+        self.flight.save(update_fields=['dual'])
+        values = self.fields()
+        with patch('endorsement.invitations.schedule_invitation_email', side_effect=OSError('TEST ONLY offline')):
+            response = self.send(values)
+        self.assertEqual(response.status_code, 503)
+        self.flight.refresh_from_db()
+        self.assertFalse(self.flight.dual)
+        self.assertFalse(EndorsementInvitation.objects.exists())
+
+    def test_lesson_transport_outage_keeps_dual_and_one_retryable_request(self):
         from unittest.mock import patch
         self.flight.dual = False
         self.flight.save(update_fields=['dual'])
         values = self.fields()
         with patch('endorsement.invitations.send_mail', side_effect=OSError('TEST ONLY offline')):
             response = self.send(values)
-        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.status_code, 200, response.data)
         self.flight.refresh_from_db()
-        self.assertFalse(self.flight.dual)
-        self.assertFalse(EndorsementInvitation.objects.exists())
+        self.assertTrue(self.flight.dual)
+        invitation = EndorsementInvitation.objects.get()
+        delivery = invitation.email_deliveries.get()
+        self.assertTrue(delivery.failed)
+        self.assertIsNone(delivery.sent_at)
+        self.assertEqual(self.send(values).data, response.data)
+        self.assertEqual(EndorsementInvitation.objects.count(), 1)
+        self.assertEqual(invitation.email_deliveries.count(), 1)
 
     def issuing_fields(self):
         profile=self.user.profile

@@ -363,7 +363,7 @@ class LessonCustodyTests(SigningFixtures):
 
     def test_lesson_invitation_and_resend_identify_public_flight_index_and_date(self):
         from logbook.date_formats import display_date
-        from .invitations import resend_invitation
+        from .test_delivery_support import resend_invitation
         invitation, _, _ = self.invite(kind='LES', detail_1='Lesson email wording', issuer_role='flight_instructor')
         expected = f'Pat Pilot has requested your signature for Training Record — Flight {self.flight.logbook_number} on {display_date(self.day)}.'
         for text in (mail.outbox[-1].body, mail.outbox[-1].alternatives[0].content):

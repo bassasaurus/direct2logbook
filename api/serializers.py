@@ -293,8 +293,6 @@ class FlightSerializer(FriendlyValidationSerializer):
             attrs['registration'] = None
         from flights.operating_rules import prepare_flight_rule
         prepare_flight_rule(attrs, self.instance, owner)
-        from flights.approach_locations import route_airports
-        allowed_airports = route_airports(attrs.get('route', getattr(self.instance, 'route', '')))
         # Mobile sends a complete replacement; legacy PATCH merges nested rows.
         # Validate the approaches that will remain after saving, not removed rows.
         effective = {row.pk: {'airport': row.airport, 'number': row.number, 'approach_type': row.approach_type} for row in
@@ -302,15 +300,10 @@ class FlightSerializer(FriendlyValidationSerializer):
         for index, row in enumerate(getattr(self, '_validated_approaches', [])):
             key = row.get('id', f'new-{index}')
             effective[key] = {**effective.get(key, {}), **row}
-        if any(row.get('airport') and row['airport'] not in allowed_airports for row in effective.values()):
-            raise serializers.ValidationError({'approaches': 'Choose an airport from the route.'})
-        from flights.approach_instrument import approach_instrument_errors, instrument_approach_count
-        count = instrument_approach_count(effective.values())
-        instrument_errors = approach_instrument_errors(count,
-            attrs.get('instrument', getattr(self.instance, 'instrument', None)),
-            attrs.get('simulated_instrument', getattr(self.instance, 'simulated_instrument', None)))
-        if instrument_errors:
-            raise serializers.ValidationError(instrument_errors)
+        from flights.record_validation import flight_approach_errors
+        approach_errors = flight_approach_errors(attrs, self.instance, approaches=effective.values())
+        if approach_errors:
+            raise serializers.ValidationError(approach_errors)
         errors = validate_flight(attrs, self.instance)
         if errors:
             raise serializers.ValidationError(errors)
@@ -322,50 +315,24 @@ class FlightSerializer(FriendlyValidationSerializer):
             attrs['route_airport_choices'] = validate_route_choices(route, choices, strict)
         return attrs
 
-    @transaction.atomic
     def create(self, validated_data):
-        flight = Flight.objects.create(**validated_data)
-        for approach in self._validated_approaches:
-            Approach.objects.create(flight_object=flight, **approach)
-        from flights.holding import mirror_holding
-        mirror_holding(flight)
-        return flight
+        from flights.saving import create_flight
+        owner = validated_data.pop('user', serializer_owner(self))
+        return create_flight(user=owner, values=validated_data, approaches=self._validated_approaches)
 
-    @transaction.atomic
     def update(self, instance, validated_data):
-        User.objects.select_for_update().get(pk=instance.user_id)
-        instance = Flight.objects.select_for_update().get(pk=instance.pk)
-        if instance.has_signed_lesson:
-            from flights.lesson_lock import LOCK_MESSAGE
-            raise serializers.ValidationError({'non_field_errors': [LOCK_MESSAGE]})
-        # Recheck ownership under a lock before changing any flight data.
-        updates = []
-        for approach in self._validated_approaches:
-            values = dict(approach)
-            approach_id = values.pop('id', None)
-            existing = None
-            if approach_id is not None:
-                existing = Approach.objects.select_for_update().filter(
-                    pk=approach_id, flight_object=instance,
-                ).first()
-                if existing is None:
-                    raise serializers.ValidationError({
-                        'approaches': 'Approach does not belong to this flight.'
-                    })
-            updates.append((existing, values))
-
-        instance = super().update(instance, validated_data)
-        for existing, values in updates:
-            if existing is None:
-                Approach.objects.create(flight_object=instance, **values)
-            else:
-                for name, value in values.items():
-                    setattr(existing, name, value)
-                existing.save()
-        if 'hold' in validated_data:
-            from flights.holding import mirror_holding
-            mirror_holding(instance)
-        return instance
+        from django.core.exceptions import ValidationError
+        from flights.saving import update_flight
+        owner = serializer_owner(self)
+        validated_data.pop('user', None)
+        try:
+            return update_flight(user=owner, flight_id=instance.pk, values=validated_data,
+                approaches=self._validated_approaches,
+                replace_approaches=self.context.get('replace_approaches', False))
+        except ValidationError as error:
+            raise serializers.ValidationError(
+                error.message_dict if hasattr(error, 'message_dict') else {'non_field_errors': error.messages}
+            ) from error
 
 
 class TailNumberSerializer(FriendlyValidationSerializer):

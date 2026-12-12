@@ -9,7 +9,8 @@ from allauth.account.models import EmailAddress
 from .test_async_custody import SigningFixtures
 from .models import Endorsement, EndorsementInvitation
 from .endorsements import EndorsementForm, sign_endorsement
-from .invitations import send_invitation, invitation_form
+from .invitations import invitation_form
+from .test_delivery_support import send_invitation
 
 
 class SharedTrainingTests(SigningFixtures):

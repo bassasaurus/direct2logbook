@@ -122,7 +122,7 @@ class MobileEndorsementFormTests(SigningFixtures):
         old.refresh_from_db();correction.refresh_from_db()
         self.assertTrue(old.revoked_at);self.assertTrue(correction.resolved_at)
         self.assertEqual(old.encrypted_data,old_data)
-        from endorsement.invitations import resend_invitation
+        from endorsement.test_delivery_support import resend_invitation
         from django.core.exceptions import ValidationError
         with self.assertRaises(ValidationError): resend_invitation(self.user,old,lambda path:'http://testserver'+path)
         rows = self.api.get('/api/mobile/endorsements/').data['invitations']

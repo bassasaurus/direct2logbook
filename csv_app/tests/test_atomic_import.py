@@ -114,16 +114,16 @@ class CSVAtomicImportTests(TestCase):
         self.assertFalse(Approach.objects.exists())
 
     def test_later_write_failure_rolls_back_normal_signal_updates(self):
-        original = Approach.objects.create
+        original = Approach.save
         calls = 0
-        def create(**kwargs):
+        def save(approach, *args, **kwargs):
             nonlocal calls
             calls += 1
             if calls == 2:
                 raise RuntimeError('second approach failed')
-            return original(**kwargs)
+            return original(approach, *args, **kwargs)
         with self.captureOnCommitCallbacks(execute=True) as notifications:
-            with patch('csv_app.csv_import.Approach.objects.create', side_effect=create):
+            with patch.object(Approach, 'save', autospec=True, side_effect=save):
                 with self.assertRaises(RuntimeError):
                     self.import_file(content([row(), row(**{'2': 'N54321'})]))
         self.assertEqual(notifications, [])

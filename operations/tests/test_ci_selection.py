@@ -46,6 +46,8 @@ class CISelectionTests(SimpleTestCase):
             self.assertIn(required, labels)
         labels = select_tests(['endorsement/invitations.py'])['labels']
         self.assertIn('endorsement.test_resend', labels)
+        self.assertIn('endorsement.test_invitation_delivery', labels)
+        self.assertIn('endorsement.test_delivery_policy', labels)
         self.assertIn('api.tests.test_mobile_endorsement_retries', labels)
         self.assertIn('api.tests.test_mobile_lessons', labels)
 
@@ -105,7 +107,8 @@ class CISelectionTests(SimpleTestCase):
         self.assertNotIn('csv_app.tests.test_capacity', labels)
 
     def test_flight_views_and_forms_select_their_behavior_without_migration_audits(self):
-        for path in ('flights/views.py', 'flights/forms.py'):
+        for path in ('flights/views.py', 'flights/forms.py', 'flights/views/records.py',
+                     'flights/views/common.py', 'flights/views/previous_totals.py'):
             with self.subTest(path=path):
                 labels = select_tests([path])['labels']
                 self.assertIn('flights.tests.test_form_ownership', labels)

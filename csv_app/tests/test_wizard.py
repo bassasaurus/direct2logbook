@@ -63,6 +63,9 @@ class ImportWizardTests(TestCase):
         self.assertContains(response, 'aria-label="Import progress"')
         self.assertContains(response, reverse('csv_template'))
         self.assertContains(response, 'Column guide')
+        self.assertInHTML('<summary class="card-body py-3">Column guide '
+            f'<a class="float-end ms-3" href="{reverse("csv_template")}">Download template</a></summary>',
+            response.content.decode())
         self.assertContains(response, 'Up to 20 MB · Up to 10,000 flights')
         self.assertContains(response, 'data-max-bytes="20971520"')
         self.assertContains(response, 'data-file-drop')

@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from endorsement.encryption import encrypt_payload
 from endorsement.endorsements import digest
-from endorsement.models import Endorsement, EndorsementDelivery, EndorsementInvalidation, EndorsementInvitation, EndorsementTestingSettings, InstructorTestResult, InstructorTestResultEvent, GroundTrainingRecord, TrainingNotification
+from endorsement.models import EndorsementInvitationDelivery, Endorsement, EndorsementDelivery, EndorsementInvalidation, EndorsementInvitation, EndorsementTestingSettings, InstructorTestResult, InstructorTestResultEvent, GroundTrainingRecord, TrainingNotification
 from endorsement.tasks import deliver_endorsement
 
 
@@ -145,12 +145,27 @@ class EndorsementAdminDeletionTests(TestCase):
             with self.subTest(kind=kind):
                 invitation=self.invitation(kind)
                 notice=TrainingNotification.objects.create(invitation=invitation,event='initiated')
+                delivery=EndorsementInvitationDelivery.objects.create(invitation=invitation,
+                    token_digest='b'*64,encrypted_data='private encrypted email',expires_at=timezone.now())
                 url=reverse('admin:signature_endorsementinvitation_delete',args=[invitation.pk])
                 self.assertContains(self.client.get(url),'Are you sure')
                 self.assertEqual(self.client.post(url,{'post':'yes'}).status_code,302)
                 self.assertFalse(EndorsementInvitation.objects.filter(pk=invitation.pk).exists())
                 self.assertFalse(TrainingNotification.objects.filter(pk=notice.pk).exists())
+                self.assertFalse(EndorsementInvitationDelivery.objects.filter(pk=delivery.pk).exists())
         self.assertTrue(Endorsement.objects.filter(pk=keep.pk).exists())
+
+    def test_invitation_delivery_admin_is_read_only_and_hides_private_email(self):
+        delivery=EndorsementInvitationDelivery.objects.create(invitation=self.invitation(),
+            token_digest='b'*64,encrypted_data='private encrypted email',expires_at=timezone.now())
+        change=reverse('admin:signature_endorsementinvitationdelivery_change',args=[delivery.pk])
+        response=self.client.get(change)
+        self.assertEqual(response.status_code,200)
+        self.assertNotContains(response,'private encrypted email')
+        self.assertNotContains(response,'b'*64)
+        self.assertEqual(self.client.post(change,{'failed':False}).status_code,403)
+        self.assertEqual(self.client.post(reverse('admin:signature_endorsementinvitationdelivery_delete',
+            args=[delivery.pk]),{'post':'yes'}).status_code,403)
 
     def test_deleting_a_consumed_invitation_keeps_its_signed_record(self):
         record=self.endorsement();invitation=self.invitation()

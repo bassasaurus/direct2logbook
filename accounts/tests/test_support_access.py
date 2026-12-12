@@ -107,7 +107,7 @@ class SupportAccessTests(TestCase):
             '/admin/', '/media/private-signature.png', '/not-a-reviewed-page/',
         ]
         before = SupportAccessSession.objects.count()
-        with patch('endorsement.endorsement_views._signing_response') as signer:
+        with patch('endorsement.views.signing._signing_response') as signer:
             for path in paths:
                 for method in ('get', 'post', 'put', 'patch', 'delete'):
                     with self.subTest(path=path, method=method):

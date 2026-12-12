@@ -1,7 +1,7 @@
 from flights.models import (
     Flight, TailNumber, Aircraft, AllTotal, Imported, AircraftTotal,
     Regs, Weight, AircraftAttributeTotal, Power)
-from flights.views import LoginRequiredMixin
+from accounts.views import LoginRequiredMixin
 from profile.views import ProfileNotActiveMixin
 from django.views.generic import TemplateView
 import datetime

@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .endorsements import EndorsementForm
-from .invitations import send_invitation
+from .test_delivery_support import send_invitation
 from .models import Endorsement, EndorsementInvitation, TrainingNotification
 from .test_async_custody import SigningFixtures
 from . import test_shared_training as shared

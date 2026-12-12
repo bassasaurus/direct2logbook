@@ -52,7 +52,7 @@ class SigningMutationRaceTests(TransactionTestCase):
         finally:
             connection.close()
 
-    def signed_first(self, child=False, delete=False):
+    def signed_first(self, child=False, delete=False, service=False):
         if child:
             approach=Approach.objects.create(flight_object=self.flight,approach_type='ILS',number=1)
         pk,data=self.prepare();held,release=Event(),Event();writer_pid=Queue()
@@ -73,9 +73,14 @@ class SigningMutationRaceTests(TransactionTestCase):
                 cursor.execute('SELECT pg_backend_pid()');writer_pid.put(cursor.fetchone()[0])
             try:
                 with transaction.atomic():
-                    if delete: Flight.objects.filter(pk=self.flight.pk).delete()
+                    if service:
+                        from flights.saving import update_flight
+                        update_flight(user=self.user, flight_id=self.flight.pk, values={'duration': '2.0'})
+                    elif delete: Flight.objects.filter(pk=self.flight.pk).delete()
                     elif child: Approach.objects.filter(pk=approach.pk).update(number=2)
                     else: Flight.objects.filter(pk=self.flight.pk).update(duration='2.0')
+            except ValidationError:
+                return 'flight_signed_lesson_locked'
             except IntegrityError as error:
                 return error.__cause__.diag.constraint_name
             return 'deleted' if delete else 'write unexpectedly succeeded'
@@ -111,11 +116,17 @@ class SigningMutationRaceTests(TransactionTestCase):
     def test_signing_wins_and_allowed_deletion_retains_signed_snapshot_and_index(self):
         self.signed_first(delete=True)
 
+    def test_shared_writer_waits_for_signature_and_rechecks_lesson_lock(self):
+        self.signed_first(service=True)
+
     def mutation_first(self, delete=False):
         pk,data=self.prepare();held,release=Event(),Event();signer_pid=Queue()
 
         def mutate():
             with transaction.atomic():
+                # Match application writers: account first, then flight. A
+                # parent-first lock would invert signing's order and deadlock.
+                get_user_model().objects.select_for_update().get(pk=self.user.pk)
                 row=Flight.objects.select_for_update().get(pk=self.flight.pk)
                 held.set()
                 if not release.wait(12): raise RuntimeError('Race test release timed out')

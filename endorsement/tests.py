@@ -121,7 +121,7 @@ class EncryptedSignatureTests(TestCase):
     def test_pdf_receives_decrypted_image(self):
         from pdf_output.tests.test_pdf_rendering_security import render_sample
         sig = self.signature()
-        with patch('pdf_output.pdf_generate_task.ImageReader') as reader:
+        with patch('pdf_output.rendering.ImageReader') as reader:
             # Use a real ImageReader while recording calls from the actual renderer.
             from reportlab.lib.utils import ImageReader
             reader.side_effect = ImageReader

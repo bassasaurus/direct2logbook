@@ -14,7 +14,7 @@ from csv_app.tests.airport_fixtures import seed_airports
 from csv_app.tests.record_fixtures import seed_records
 from csv_app.tests.test_atomic_import import content, row
 from flights.models import Aircraft, Flight, AircraftTotal, TailNumber, AllTotal
-from flights.summary_batch import batch_flight_summaries, defer_flight_summary
+from flights.summary_batch import SUMMARY_SECTIONS, batch_flight_summaries, defer_flight_summary
 
 
 class CSVSummaryBatchTests(TestCase):
@@ -56,7 +56,7 @@ class CSVSummaryBatchTests(TestCase):
         def summary_writes(count):
             with CaptureQueriesContext(connection) as queries:
                 csv_import.run(self.request, content([row()] * count))
-            tables = ('total','stat','regs','power','weight','endorsement')
+            tables = ('alltotal','aircrafttotal','regs','power','weight','aircraftattributetotal')
             return sum(any(query['sql'].startswith(f'{operation} "flights_{table}"')
                            for operation in ('UPDATE','INSERT INTO','DELETE FROM') for table in tables)
                        for query in queries.captured_queries)
@@ -90,5 +90,6 @@ class CSVSummaryBatchTests(TestCase):
                 self.assertFalse(defer_flight_summary(Flight(user=other,aircraft_type=self.aircraft)))
                 with ThreadPoolExecutor(max_workers=1) as pool:
                     self.assertFalse(pool.submit(defer_flight_summary,flight).result(timeout=5))
-            rebuild.assert_called_once_with(self.user, {self.aircraft.pk})
+            rebuild.assert_called_once_with(self.user, {self.aircraft.pk},
+                sections=set(SUMMARY_SECTIONS), categories={'All', 'ASEL'})
         self.assertFalse(defer_flight_summary(flight))

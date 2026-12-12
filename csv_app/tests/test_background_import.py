@@ -136,15 +136,15 @@ class CSVBackgroundImportTests(TestCase):
         self.batch.row_count = 2
         self.batch.save()
         self.submit()
-        original = Approach.objects.create
+        original = Approach.save
         count = 0
-        def create(**kwargs):
+        def save(approach, *args, **kwargs):
             nonlocal count
             count += 1
             if count == 2:
                 raise RuntimeError('internal database detail')
-            return original(**kwargs)
-        with patch('csv_app.csv_import.Approach.objects.create', side_effect=create):
+            return original(approach, *args, **kwargs)
+        with patch.object(Approach, 'save', autospec=True, side_effect=save):
             with self.assertLogs('django.csv_app', level='ERROR'):
                 with self.assertRaises(RuntimeError):
                     self.run_worker()
@@ -171,18 +171,21 @@ class CSVBackgroundImportTests(TestCase):
         self.assertEqual(import_csv_batch.time_limit, 960)
 
     def test_map_signal_stays_connected_after_soft_timeout(self):
-        from django.db.models.signals import post_save
-        from flights.signal_make_json_field import make_json_field
-        from types import SimpleNamespace
-        instance = SimpleNamespace(route='KAAA-KBBB', pk=1, user_id=self.user.pk)
-        with patch('flights.signal_make_json_field.Flight.objects.filter') as filtered:
-            filtered.return_value.update.side_effect = SoftTimeLimitExceeded()
-            try:
-                with self.assertRaises(SoftTimeLimitExceeded):
-                    make_json_field(Flight, instance, created=True)
-                self.assertTrue(post_save.disconnect(make_json_field, sender=Flight, dispatch_uid='app_data_update'))
-            finally:
-                post_save.connect(make_json_field, sender=Flight, dispatch_uid='app_data_update')
+        from flights.change_coordinator import refresh_route
+        from csv_app.tests.record_fixtures import seed_records
+        from csv_app.tests.airport_fixtures import seed_airports
+        seed_airports()
+        aircraft, tail = seed_records(self.user)
+        values = dict(user=self.user, aircraft_type=aircraft, registration=tail,
+            date='2026-01-01', route='IAH-MCO', duration='1.0', pilot_in_command=True)
+        with patch('flights.change_coordinator.refresh_route', side_effect=SoftTimeLimitExceeded()):
+            with self.assertRaises(SoftTimeLimitExceeded):
+                Flight.objects.create(**values)
+        self.assertFalse(Flight.objects.filter(user=self.user).exists())
+        with patch('flights.change_coordinator.refresh_route', wraps=refresh_route) as refresh:
+            flight = Flight.objects.create(**values)
+        refresh.assert_called_once()
+        self.assertTrue(flight.app_markers)
 
     def test_stalled_job_is_closed_and_late_worker_ignored(self):
         self.submit()

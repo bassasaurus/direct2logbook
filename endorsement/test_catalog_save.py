@@ -35,7 +35,7 @@ class CatalogSaveTests(TestCase):
         self.client.force_login(self.user)
         if historical:
             # Recreate an invitation issued before the form was archived.
-            from .invitations import send_invitation
+            from .test_delivery_support import send_invitation
             send_invitation(self.user,form,lambda path:'http://testserver'+path)
             invitation=EndorsementInvitation.objects.get(user=self.user)
         else:

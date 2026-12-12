@@ -20,7 +20,8 @@ from django.utils import timezone
 from .models import Endorsement, EndorsementInvitation, InstructorEmailChallenge
 from .encryption import encrypt_payload, decrypt_payload
 from .endorsements import EndorsementForm, CONSENT, CONSENT_VERSION, sign_endorsement, capture_request_digest
-from .invitations import flight_snapshot, invitation_form, send_invitation, token_digest
+from .invitations import flight_snapshot, invitation_form, token_digest
+from .test_delivery_support import send_invitation
 from .verification import details_digest, send_challenge
 from . import test_endorsements as fixtures
 
@@ -204,14 +205,20 @@ class SigningSecurityTests(TestCase):
         self.client.post(reverse('endorsement_invitation_cancel',args=[invite.pk]))
         invite.refresh_from_db();self.assertIsNone(invite.revoked_at)
 
-    def test_failed_mail_does_not_leave_a_false_sent_invitation_or_code(self):
+    def test_failed_mail_retains_unsent_request_and_never_a_false_sent_code(self):
         self.client.force_login(self.user)
         data=self.payload();data.update(flight_index='',completed_date=self.day.isoformat(),platform='aircraft',category='A')
         with patch('endorsement.invitations.send_mail',side_effect=RuntimeError('mail unavailable')):
             response=self.client.post(reverse('endorsement_new'),data)
-        self.assertContains(response,'Invitation could not be emailed')
-        self.assertFalse(EndorsementInvitation.objects.exists())
-        invite,path,_=self.invite()
+        self.assertEqual(response.status_code,302)
+        invite=EndorsementInvitation.objects.get()
+        pending=invite.email_deliveries.get()
+        self.assertTrue(pending.failed)
+        self.assertIsNone(invite.last_sent_at)
+        self.assertEqual(invite.send_count,0)
+        from .tasks import deliver_invitation
+        deliver_invitation(pending.pk)
+        path=re.search(r'http[^\s]+/training/sign/[^\s]+/',mail.outbox[-1].body).group().removeprefix('http://testserver')
         with patch('endorsement.verification.send_mail',return_value=0):
             with self.assertRaisesMessage(ValidationError,'Code could not be emailed'):self.code(path)
         self.assertFalse(InstructorEmailChallenge.objects.exists())

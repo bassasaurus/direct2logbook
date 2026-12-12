@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .endorsements import EndorsementForm
-from .invitations import send_invitation
+from .test_delivery_support import send_invitation
 from .models import Endorsement, EndorsementInvitation, EndorsementInvalidation, EndorsementInvalidationDelivery
 from .tasks import deliver_lesson_invalidation_warnings
 from .test_async_custody import SigningFixtures
@@ -120,11 +120,11 @@ class ReplacementWorkflowTests(SigningFixtures):
         self.assertTrue(all('Wrong instructor certificate' in message.body for message in mail.outbox))
         self.assertTrue(all('a new instructor signature' in message.body for message in mail.outbox))
 
-    def test_api_invitation_cannot_leave_original_valid_and_mail_failure_rolls_back(self):
+    def test_api_invitation_cannot_leave_original_valid_and_outbox_failure_rolls_back(self):
         original = self.original()
         form = EndorsementForm(self.replacement_data(original), flight=self.flight, user=self.user, details_only=True)
         self.assertTrue(form.is_valid(), form.errors)
-        with patch('endorsement.invitations.email_invitation', side_effect=RuntimeError('Email unavailable')):
+        with patch('endorsement.invitations.schedule_invitation_email', side_effect=RuntimeError('Email unavailable')):
             with self.assertRaises(RuntimeError):
                 send_invitation(self.user, form, lambda path: 'http://testserver' + path)
         self.assertFalse(EndorsementInvalidation.objects.exists())

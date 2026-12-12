@@ -7,6 +7,14 @@ def route_airports(route):
     return list(dict.fromkeys(re.findall(r'[A-Z0-9]+', str(route or '').upper())))
 
 
+def approach_airport_errors(rows, route):
+    """Check recorded approach locations against the flight's route codes."""
+    allowed = route_airports(route)
+    if any(row.get('airport') and row['airport'] not in allowed for row in rows):
+        return {'approaches': 'Choose an airport from the route.'}
+    return {}
+
+
 def normalize_runway(value):
     text = str(value or '').strip().upper()
     if not text:

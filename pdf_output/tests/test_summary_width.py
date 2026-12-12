@@ -29,12 +29,13 @@ def populated_sample():
             return fixture
 
     from pdf_output import pdf_generate_task as module
+    from pdf_output import export_data
     # render_sample installs empty query mocks; replace those only when building.
     original_build = module._build_pdf
 
     def build(user):
-        with patch.object(module.AllTotal.objects, 'filter', return_value=SummaryRows([fixture])), \
-             patch.object(module.AircraftTotal.objects, 'filter', return_value=[fixture]):
+        with patch.object(export_data.AllTotal.objects, 'filter', return_value=SummaryRows([fixture])), \
+             patch.object(export_data.AircraftTotal.objects, 'filter', return_value=[fixture]):
             return original_build(user)
 
     with patch('pdf_output.tests.test_pdf_rendering_security._build_pdf', side_effect=build):

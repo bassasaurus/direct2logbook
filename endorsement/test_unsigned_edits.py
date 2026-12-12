@@ -48,10 +48,10 @@ class UnsignedEditTests(SigningFixtures):
         self.assertEqual(EndorsementInvitation.objects.count(), 2)
         self.assertEqual(len(mail.outbox), count)
 
-    def test_mail_failure_keeps_previous_link_live_and_values_on_form(self):
+    def test_outbox_failure_keeps_previous_link_live_and_values_on_form(self):
         invitation, path = self.pending()
         url, data = self.edited_form(invitation)
-        with patch('endorsement.invitations.email_invitation', side_effect=RuntimeError('test failure')):
+        with patch('endorsement.invitations.schedule_invitation_email', side_effect=RuntimeError('test failure')):
             response = self.client.post(url, data)
         self.assertContains(response, 'Invitation could not be emailed')
         self.assertContains(response, '9876543CFI')

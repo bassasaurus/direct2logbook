@@ -15,7 +15,6 @@
 <div class="csv-wizard">
 <div class="d-flex align-items-baseline justify-content-between gap-3 mb-3">
   <h4 class="mb-0">Import logbook</h4>
-  <a href="{% url 'csv_template' %}">Download template</a>
 </div>
 <nav aria-label="Import progress" class="mb-3">
   <ol class="csv-steps">
@@ -219,7 +218,7 @@
     <div class="col-md-4"><strong>Review, then confirm</strong><p class="mb-0 mt-1">You’ll see a preview first. Files already submitted are recognized, even if renamed.</p></div>
   </div>
 </div></section>
-<details class="card"><summary class="card-body py-3">Column guide</summary><div class="card-body pt-0">
+<details class="card"><summary class="card-body py-3">Column guide <a class="float-end ms-3" href="{% url 'csv_template' %}">Download template</a></summary><div class="card-body pt-0">
 {% endif %}
 
 <div class="table-responsive csv-table-container" role="region" aria-label="CSV preview and format guide" tabindex="0">

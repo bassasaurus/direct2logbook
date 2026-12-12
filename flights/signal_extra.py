@@ -1,18 +1,10 @@
 from flights.queryset_helpers import is_user_deletion
 from flights.models import Flight, TailNumber, Aircraft, Imported, AircraftAttributeTotal, Regs, Power, Weight
-from django.db.models.signals import post_save, post_delete
 from django.db import transaction
 from django.db.models import Q, Sum
-from django.dispatch import receiver
 from flights.summary_batch import defer_flight_summary
 
 
-@receiver(post_save, sender=Flight)
-@receiver(post_delete, sender=Flight)
-@receiver(post_save, sender=Aircraft)
-@receiver(post_delete, sender=Aircraft)
-@receiver(post_save, sender=Imported)
-@receiver(post_delete, sender=Imported)
 def weight_update(sender, instance, dispatch_uid="weight_update", **kwargs):
     if is_user_deletion(kwargs.get('origin')):
         return
@@ -31,12 +23,6 @@ def weight_update(sender, instance, dispatch_uid="weight_update", **kwargs):
             Weight.objects.filter(user=instance.user, weight=label).delete()
 
 
-@receiver(post_save, sender=Imported)
-@receiver(post_delete, sender=Imported)
-@receiver(post_save, sender=Flight)
-@receiver(post_delete, sender=Flight)
-@receiver(post_save, sender=Aircraft)
-@receiver(post_delete, sender=Aircraft)
 def regs_update(sender, instance, dispatch_uid="regs_update", **kwargs):
     if is_user_deletion(kwargs.get('origin')):
         return
@@ -75,14 +61,6 @@ def refresh_operating_rule_summaries(user_id, *, using='default'):
         summaries.bulk_update(rows, roles)
 
 
-@receiver(post_save, sender=TailNumber)
-@receiver(post_delete, sender=TailNumber)
-@receiver(post_save, sender=Flight)
-@receiver(post_delete, sender=Flight)
-@receiver(post_save, sender=Aircraft)
-@receiver(post_delete, sender=Aircraft)
-@receiver(post_save, sender=Imported)
-@receiver(post_delete, sender=Imported)
 def power_update(sender, instance, dispatch_uid="power_update", **kwargs):
     if is_user_deletion(kwargs.get('origin')):
         return
@@ -112,12 +90,6 @@ def power_update(sender, instance, dispatch_uid="power_update", **kwargs):
         Power.objects.update_or_create(user=instance.user, role=role, defaults=defaults)
 
 
-@receiver(post_save, sender=Flight)
-@receiver(post_delete, sender=Flight)
-@receiver(post_save, sender=Aircraft)
-@receiver(post_delete, sender=Aircraft)
-@receiver(post_save, sender=Imported)
-@receiver(post_delete, sender=Imported)
 def endorsement_update(sender, instance, dispatch_uid="endorsement_update", **kwargs):
     if is_user_deletion(kwargs.get('origin')):
         return
