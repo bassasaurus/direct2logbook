@@ -216,6 +216,8 @@ class FlightDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, De
         context['previous_flight'] = previous_flight
 
         context['airport_confirmation_form'] = AirportConfirmationForm(flight=self.object, review=self.request.GET.get('airports') == 'review')
+        from flights.route_flags import flight_route_flags
+        context['route_airports'] = flight_route_flags(self.object)
         context['other_flight_errors'] = [message for message in self.object.validation_errors
                                          if message != self.object.duplicate_error]
         context['detail_has_errors'] = self.object.has_errors or context['airport_confirmation_form'].has_unresolved

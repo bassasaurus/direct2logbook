@@ -253,7 +253,7 @@ def select_tests(paths, root=ROOT):
             app = parts[0]
             labels.add(app)
             labels.update(RELATED[app])
-            if path.name == 'models.py' or 'migrations' in parts:
+            if path.name == 'models.py' or 'models' in parts[1:-1] or 'migrations' in parts:
                 labels.update(SHARED_CHECKS)
             reasons[name] = 'changed app plus related regressions'
         elif parts[0] == 'docs' or path.suffix in ('.md', '.rst') or name in ('.gitignore', '.gitattributes', 'LICENSE'):

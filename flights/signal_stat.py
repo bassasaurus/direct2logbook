@@ -1,7 +1,18 @@
 """Aircraft totals calculation; automatic refreshes are coordinated centrally."""
 from flights.queryset_helpers import is_user_deletion
-from flights.models import Flight, AircraftTotal, Imported
+from flights.models import Aircraft, Flight, AircraftTotal, Imported
 from flights.summary_batch import defer_flight_summary
+
+
+def prune_orphan_aircraft_totals(user):
+    """Discard derived labels left by older renames, within this account only.
+
+    Source flights and previous totals reference Aircraft by ID. An aggregate
+    whose label has no matching Aircraft cannot represent current source data.
+    Never merge its values into the new label: those sources are recalculated.
+    """
+    names = Aircraft.objects.filter(user=user).values('aircraft_type')
+    return AircraftTotal.objects.filter(user=user).exclude(aircraft_type__in=names).delete()
 
 
 def stat_update(sender, instance, dispatch_uid="stat_update", **kwargs):

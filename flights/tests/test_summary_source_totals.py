@@ -33,7 +33,7 @@ class SummarySourceTotalsTests(TestCase):
 
     def setUp(self):
         # Summary readers must still exclude legacy future-date records.
-        legacy_dates = patch('flights.models.validate_flight_date')
+        legacy_dates = patch('flights.models.flight.validate_flight_date')
         legacy_dates.start()
         self.addCleanup(legacy_dates.stop)
         clock = patch('flights.rolling_stats.timezone.localdate', return_value=self.today)
