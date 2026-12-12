@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from flights.models import Flight
 from logbook.date_formats import display_date
 from endorsement.models import Endorsement, EndorsementInvitation
-from endorsement.endorsements import EndorsementForm
+from endorsement.forms import EndorsementForm
 from endorsement.encryption import decrypt_payload
 from endorsement.invitations import send_invitation
 from endorsement.draft_preview import draft_preview

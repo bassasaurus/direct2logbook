@@ -326,7 +326,7 @@ class CatalogTests(TestCase):
     def test_new_trip_approval_rejects_past_dates_on_web_and_mobile_using_utc(self):
         from datetime import datetime, timezone as dt_timezone
         now=datetime(2026,11,28,0,5,tzinfo=dt_timezone.utc)
-        with timezone.override('America/Los_Angeles'),patch('endorsement.endorsements.timezone.now',return_value=now):
+        with timezone.override('America/Los_Angeles'),patch('endorsement.forms.timezone.now',return_value=now):
             for day,valid in (('2026-11-27',False),('2026-11-28',True),('2026-11-29',True)):
                 with self.subTest(day=day):
                     data=self.data('A10',completed_date='2026-11-26',detail_4=day)
@@ -351,7 +351,7 @@ class CatalogTests(TestCase):
         invitation=send_invitation(self.user,form,lambda path:'http://testserver'+path)
         path=re.search(r'/training/sign/[^\s]+/',mail.outbox[-1].body).group()
         next_day=timezone.now()+timedelta(days=1)
-        with patch('endorsement.endorsements.timezone.now',return_value=next_day):
+        with patch('endorsement.forms.timezone.now',return_value=next_day):
             pending=invitation_form(invitation,details_only=True)
             self.assertFalse(pending.is_valid());self.assertIn('detail_4',pending.errors)
         signed=invitation_form(invitation,{'strokes':[[[.1,.2],[.7,.4]]], 'stroke_aspect_ratio':3,
@@ -359,7 +359,7 @@ class CatalogTests(TestCase):
         self.assertTrue(signed.is_valid(),signed.errors)
         item=sign_endorsement(self.user,None,signed,invitation=invitation)
         ciphertext,fingerprint,payload=item.encrypted_data,item.fingerprint,item.signed_data
-        with patch('endorsement.endorsements.timezone.now',return_value=next_day):
+        with patch('endorsement.forms.timezone.now',return_value=next_day):
             item.refresh_from_db()
             self.assertEqual(item.encrypted_data,ciphertext)
             self.assertEqual(item.fingerprint,fingerprint)

@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from endorsement.models import Endorsement, EndorsementDelivery
-from endorsement.endorsements import RESPONSIBILITY
+from endorsement.documents import RESPONSIBILITY
 from endorsement.endorsement_pdf import endorsement_pdf, endorsement_pdf_filename
 
 from .delivery import queue_training_task, send_training_email

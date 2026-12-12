@@ -20,6 +20,6 @@ def invalidate_signed_record(user, endorsement, reason):
         if original.kind not in ('LES', 'GND'):
             for recipient in ('pilot', 'instructor'):
                 EndorsementInvalidationDelivery.objects.create(invalidation=event, recipient=recipient)
-        from .endorsements import reset_corrected_reminder
+        from .signing_service import reset_corrected_reminder
         reset_corrected_reminder(user, original)
     return event

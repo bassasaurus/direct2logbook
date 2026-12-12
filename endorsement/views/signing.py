@@ -8,7 +8,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.debug import sensitive_post_parameters
-from endorsement.endorsements import EndorsementForm, RESPONSIBILITY, sign_endorsement
+from endorsement.forms import EndorsementForm
+from endorsement.documents import RESPONSIBILITY
+from endorsement.signing_service import sign_endorsement
 from endorsement.endorsement_pdf import endorsement_pdf, endorsement_pdf_filename
 from endorsement.catalog import signer_date_applies
 from .common import instructor_records_url
@@ -40,7 +42,7 @@ def sign_here(request, pk):
 
 def _signing_response(request, invitation, *, token=None, account_signing=False):
     from ..invitations import invitation_form
-    from ..endorsements import CONSENT, consent_for
+    from ..documents import CONSENT, consent_for
     from django.utils import timezone
     from ..encryption import decrypt_payload
     signing_kind = decrypt_payload(invitation.encrypted_data, invitation.user_id)['invitation']['kind']

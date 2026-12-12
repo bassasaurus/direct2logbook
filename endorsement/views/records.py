@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_http_methods
 from endorsement.models import Endorsement
-from endorsement.endorsements import RESPONSIBILITY
+from endorsement.documents import RESPONSIBILITY
 from endorsement.endorsement_pdf import endorsement_pdf, endorsement_pdf_filename
 from endorsement.catalog import signer_date_applies
 from endorsement.tasks import queue_endorsement_delivery

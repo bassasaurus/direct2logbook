@@ -15,7 +15,9 @@ from rest_framework.test import APIClient
 from flights.models import Aircraft, Flight, TailNumber
 from profile.models import Reminder
 from endorsement.models import Endorsement, EndorsementDelivery
-from endorsement.endorsements import EndorsementForm, endorsement_text, sign_endorsement
+from endorsement.forms import EndorsementForm
+from endorsement.documents import endorsement_text
+from endorsement.signing_service import sign_endorsement
 from endorsement.endorsement_pdf import endorsement_pdf
 from endorsement.tasks import deliver_endorsement
 from endorsement.encryption import SignatureDecryptionError

@@ -79,7 +79,7 @@ class Endorsement(models.Model):
 
     @property
     def signed_data(self):
-        from .endorsements import digest
+        from .documents import digest
         from hmac import compare_digest
         from .encryption import SignatureDecryptionError
         payload = decrypt_payload(self.encrypted_data, self.encryption_owner_id)['endorsement']

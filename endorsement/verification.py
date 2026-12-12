@@ -12,7 +12,7 @@ from .models import InstructorEmailChallenge
 
 
 def details_digest(form, *, consent_text=None):
-    from .endorsements import digest, consent_for, CONSENT_VERSION
+    from .documents import digest, consent_for, CONSENT_VERSION
     return digest({'document': form.document(), 'body': form.cleaned_data['expected_body'],
                    'flight_index': form.selected_flight.pk if form.selected_flight else None,
                    'supersedes': form.cleaned_data.get('supersedes'),
