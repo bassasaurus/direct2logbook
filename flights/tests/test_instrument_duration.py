@@ -65,7 +65,7 @@ class InstrumentDurationTests(APITestCase):
             response = self.client.patch(url, {'duration':'1.0', field:'1.0'}, format='json')
             self.assertEqual(response.status_code, 200, response.data)
 
-    @patch('csv_app.csv_import.email_confirmation')
+    @patch('csv_app.orchestration.notifications.email_confirmation')
     def test_csv_overages_are_correctable_and_never_partially_saved(self, _email):
         for field, index in (('instrument',9), ('simulated instrument',13)):
             invalid = content([row(),row(**{str(index):'1.6'})])
@@ -134,7 +134,7 @@ class InstrumentDurationTests(APITestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             Flight.objects.filter(pk=flight.pk).update(duration=Decimal('1.9'))
 
-    @patch('csv_app.csv_import.email_confirmation')
+    @patch('csv_app.orchestration.notifications.email_confirmation')
     def test_csv_combined_overage_is_correctable_before_saving(self, _email):
         invalid = content([row(**{'9':'0.9','13':'0.7'})])
         with self.assertRaisesMessage(CSVValidationError,'Combined instrument time cannot exceed Duration.'):

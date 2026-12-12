@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.http import Http404
 from django.utils import timezone
 
-from .csv_import import confirm_csv_import
+from .orchestration.execution import confirm_csv_import
 from .models import CSVImportBatch
 from .validation import CSVValidationError
 from .records import RecordReviewRequired, reopen_record_review

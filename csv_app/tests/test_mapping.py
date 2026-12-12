@@ -238,7 +238,7 @@ class ColumnMappingWizardTests(TestCase):
         self.assertTrue(batch.mapping_complete)
         self.assertEqual(batch.date_order, 'dmy')
         self.assertEqual(batch.column_mapping['duration'], {'column': 5})
-        with patch('csv_app.csv_import.email_confirmation'), self.captureOnCommitCallbacks(execute=True):
+        with patch('csv_app.orchestration.notifications.email_confirmation'), self.captureOnCommitCallbacks(execute=True):
             confirm_csv_import(SimpleNamespace(user=self.user), batch.pk)
         flight = Flight.objects.get(user=self.user)
         self.assertEqual((flight.date, flight.duration, flight.route), (date(2026, 6, 25), Decimal('1.5'), 'KIAH-KCLL'))

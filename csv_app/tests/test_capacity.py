@@ -71,7 +71,7 @@ class CSVCapacityTests(TransactionTestCase):
         self.stack=ExitStack();self.addCleanup(self.stack.close)
         self.assertGreaterEqual(MAX_ROWS,COUNT)
         self.assertGreaterEqual(MAX_BYTES,PROPOSED_BYTES)
-        self.notify=self.stack.enter_context(patch('csv_app.csv_import.email_confirmation'))
+        self.notify=self.stack.enter_context(patch('csv_app.orchestration.notifications.email_confirmation'))
         seed_airports()
         for code,lat,lon in (('KIAH',29.984,-95.341),('KCLL',30.588,-96.364),('KMCO',28.429,-81.309)):
             MapData.objects.filter(icao=code).update(latitude=lat,longitude=lon)

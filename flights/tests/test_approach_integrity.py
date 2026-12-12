@@ -149,7 +149,7 @@ class ApproachIntegrityTests(APITestCase):
         unknown.refresh_from_db()
         self.assertIsNone(unknown.number)
 
-    @patch('csv_app.csv_import.email_confirmation')
+    @patch('csv_app.orchestration.notifications.email_confirmation')
     def test_csv_preserves_unspecified_types_and_typed_counts_with_holding(self,_email):
         extras=['']*len(OPTIONAL_HEADERS)
         extras[OPTIONAL_HEADERS.index('holding')]='Yes'

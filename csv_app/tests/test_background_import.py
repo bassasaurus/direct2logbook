@@ -66,7 +66,7 @@ class CSVBackgroundImportTests(TestCase):
         self.submit()
         response = self.submit()
         self.assertTrue(response.json()['already_submitted'])
-        with patch('csv_app.csv_import.email_confirmation') as notify:
+        with patch('csv_app.orchestration.notifications.email_confirmation') as notify:
             with self.captureOnCommitCallbacks(execute=True):
                 self.run_worker()
                 self.run_worker()
@@ -161,7 +161,7 @@ class CSVBackgroundImportTests(TestCase):
 
     def test_soft_time_limit_records_failure_after_rollback(self):
         self.submit()
-        with patch('csv_app.csv_import.csv_import', side_effect=SoftTimeLimitExceeded()):
+        with patch('csv_app.orchestration.execution.csv_import', side_effect=SoftTimeLimitExceeded()):
             with self.assertLogs('django.csv_app', level='ERROR'):
                 with self.assertRaises(SoftTimeLimitExceeded):
                     self.run_worker()
@@ -219,7 +219,7 @@ class CSVBackgroundImportTests(TestCase):
 
     def test_notification_failure_does_not_trigger_duplicate_data_import(self):
         self.submit()
-        with patch('csv_app.csv_import.email_confirmation', side_effect=TimeoutError('mail')):
+        with patch('csv_app.orchestration.notifications.email_confirmation', side_effect=TimeoutError('mail')):
             with self.assertLogs('django.csv_app', level='ERROR'):
                 with self.captureOnCommitCallbacks(execute=True):
                     self.run_worker()
@@ -251,7 +251,7 @@ class CSVBackgroundProgressConcurrencyTests(TransactionTestCase):
                 import_csv_batch.pop_request()
                 connection.close()
         self.client.force_login(user)
-        with patch('csv_app.csv_import.csv_import', side_effect=importing):
+        with patch('csv_app.orchestration.execution.csv_import', side_effect=importing):
             with ThreadPoolExecutor(max_workers=1) as pool:
                 future = pool.submit(worker)
                 try:

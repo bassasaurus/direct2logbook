@@ -55,7 +55,7 @@ class RelationshipWorkflowTests(APITestCase):
         legacy.refresh_from_db()
         self.assertEqual((legacy.device_type,legacy.device_id,legacy.registration_id),('','',self.tail.pk))
 
-    @patch('csv_app.csv_import.email_confirmation')
+    @patch('csv_app.orchestration.notifications.email_confirmation')
     def test_conflicting_csv_pair_rolls_back_all_rows_and_does_not_reassign_tailnumber(self,_email):
         text=content([row(),row(**{'1':'B737','2':'N12345'})])
         with self.assertRaises(CSVValidationError):

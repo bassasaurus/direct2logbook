@@ -122,7 +122,7 @@ class CSVDateWizardTests(TestCase):
         batch.refresh_from_db()
         self.assertEqual(batch.date_order, 'dmy')
         self.assertEqual(parse_csv(batch.content)[0][0]['date'], date(2026, 6, 5))
-        with patch('csv_app.csv_import.email_confirmation'), self.captureOnCommitCallbacks(execute=True):
+        with patch('csv_app.orchestration.notifications.email_confirmation'), self.captureOnCommitCallbacks(execute=True):
             confirm_csv_import(SimpleNamespace(user=self.user), batch.pk)
         self.assertEqual(Flight.objects.get(user=self.user).date, date(2026, 6, 5))
 
