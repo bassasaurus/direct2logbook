@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from flights.airport_visits import airport_key, aggregate_visits, airport_visit_statistics
-from flights.map_routes import flight_map_data
+from flights.map_routes import flight_map_data, map_queryset
 from flights.models import Aircraft, TailNumber, Flight, MapData
 from flights.tests.factories import with_part_91_default
 
@@ -101,6 +101,70 @@ class AirportVisitHistoryTests(TestCase):
         self.flight(date(2026,1,1), route='KAAA-KBBB')
         stats = airport_visit_statistics(self.user, {airport_key(self.b)})[airport_key(self.b)]
         self.assertEqual(stats, {'first_visit':'2026-01-01','last_visit':'2026-01-02','total_visits':1})
+
+    def test_complete_archive_reuses_loaded_history_without_changing_map_output(self):
+        self.flight(date(2026,1,2), route='KBBB-KAAA')
+        self.flight(date(2026,1,1), route='KAAA-KBBB')
+        self.flight(date(2000,1,1), user=self.other)
+        flights = list(map_queryset(Flight.objects.filter(user=self.user).order_by('-date', 'pk')))
+        expected = flight_map_data(flights, user=self.user)
+        with self.assertNumQueries(0):
+            actual = flight_map_data(flights, user=self.user, full_history=True)
+        self.assertEqual(actual, expected)
+        self.assertEqual(actual['airports']['features'][0]['properties']['total_visits'], 1)
+
+    def test_reused_history_still_excludes_simulators_and_future_dates(self):
+        self.flight(date(2026,1,1))
+        sim = self.flight(date(2010,1,1))
+        Flight.objects.filter(pk=sim.pk).update(simulator=True, operating_rule='', legacy_device_metadata=True)
+        future = self.flight(date(2026,1,1))
+        Flight.objects.filter(pk=future.pk).update(date=date(2099,1,1))
+        flights = list(map_queryset(Flight.objects.filter(user=self.user)))
+        with patch('django.utils.timezone.localdate', return_value=date(2026,12,2)):
+            expected = flight_map_data(flights, user=self.user)
+            with self.assertNumQueries(0):
+                actual = flight_map_data(flights, user=self.user, full_history=True)
+        self.assertEqual(actual, expected)
+        for feature in actual['airports']['features']:
+            self.assertEqual(feature['properties']['first_visit'], '2026-01-01')
+            self.assertEqual(feature['properties']['total_visits'], 1)
+
+    def test_reused_history_rejects_another_accounts_flights(self):
+        foreign = self.flight(date(2026,1,1), user=self.other)
+        with self.assertNumQueries(0), self.assertRaisesMessage(ValueError, 'requested account'):
+            flight_map_data([foreign], user=self.user, full_history=True)
+
+    def test_active_map_pages_never_write_the_legacy_per_user_map_cache(self):
+        from django.core.cache import cache
+        self.flight(date(2026,1,1))
+        latest = self.flight(date(2026,1,2))
+        self.client.force_login(self.user)
+        for url in (reverse('flight_detail', args=[latest.pk]), reverse('aircraft_detail', args=[self.aircraft.pk]),
+                    reverse('flight_routes'), reverse('flight_by_year', args=[2026]),
+                    reverse('flight_by_month', args=[2026, 'jan'])):
+            with self.subTest(url=url), patch.object(cache, 'set', wraps=cache.set) as writes:
+                self.assertEqual(self.client.get(url).status_code, 200)
+                self.assertFalse(any(str(call.args[0]).startswith(('airports_', 'routes_'))
+                                     for call in writes.call_args_list))
+
+    def test_rendered_flight_detail_reuses_its_object_and_related_records(self):
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        from django.test import RequestFactory
+        from django.urls import resolve
+        self.flight(date(2026,1,1))
+        middle = self.flight(date(2026,1,2))
+        self.flight(date(2026,1,3))
+        url = reverse('flight_detail', args=[middle.pk])
+        request = RequestFactory().get(url)
+        request.user, request.session, request.resolver_match = self.user, {}, resolve(url)
+        request._messages = FallbackStorage(request)
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as queries:
+            response = request.resolver_match.func(request, **request.resolver_match.kwargs)
+            response.render()
+        self.assertEqual(response.status_code, 200)
+        self.assertLessEqual(len(queries), 12)
 
     def test_history_updates_after_route_edits_and_deletions_without_a_cached_counter(self):
         earlier = self.flight(date(2020,1,1))

@@ -7,8 +7,7 @@ from profile.views import ProfileNotActiveMixin
 from django.shortcuts import render, reverse
 from django.urls import reverse_lazy
 from accounts.views import LoginRequiredMixin
-from flights.get_map_data import get_map_data
-from flights.map_routes import flight_map_data
+from flights.map_routes import flight_map_data, map_queryset
 from .common import OwnObjectMixin
 from .common import UserOwnedFormViewMixin
 from .common import RelatedRecordModalMixin
@@ -78,10 +77,9 @@ class AircraftDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, 
         context['tailnumbers'] = TailNumber.objects.filter(
             user=self.request.user, aircraft=self.object)
 
-        flights = Flight.objects.filter(
-            user=self.request.user, aircraft_type=self.object)
+        flights = map_queryset(Flight.objects.filter(
+            user=self.request.user, aircraft_type=self.object))
         user = self.request.user
-        get_map_data(flights, user)
         context['flight_map'] = flight_map_data(flights, user=self.request.user)
         context['flights'] = flights
 

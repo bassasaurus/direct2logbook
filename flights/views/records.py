@@ -10,7 +10,6 @@ from django.shortcuts import render, redirect, reverse, get_object_or_404
 from django.urls import reverse_lazy
 from django.core.exceptions import ObjectDoesNotExist
 from accounts.views import LoginRequiredMixin
-from flights.get_map_data import get_map_data
 from flights.map_routes import flight_map_data
 from flights.forms import AirportConfirmationForm
 from flights.airport_resolution import flight_resolution, warning_values, map_values
@@ -191,18 +190,24 @@ class FlightDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, De
     model = Flight
     template_name = 'flights/flight_detail.html'
 
+    def get_queryset(self):
+        from flights.lesson_state import with_lesson_state
+        return with_lesson_state(super().get_queryset().select_related(
+            'aircraft_type', 'registration').prefetch_related('approach_set'))
+
+    def get_object(self, queryset=None):
+        # Permission checks and DetailView.get share this request-owned object.
+        if not hasattr(self, '_detail_flight'):
+            self._detail_flight = super().get_object(queryset)
+        return self._detail_flight
+
     def get_context_data(self, **kwargs):
         context = super(FlightDetail, self).get_context_data(**kwargs)
         context['signed_lesson'] = self.object.endorsements.filter(
             kind='LES', user=self.request.user, invalidation__isnull=True, replacement__isnull=True).first()
         user = self.request.user
-        queryset = Flight.objects.filter(user=user).filter(pk=self.object.pk)
-
-        get_map_data(queryset, user)
-        context['flight_map'] = flight_map_data(queryset, user=self.request.user)
-
-        flight = Flight.objects.filter(user=user).get(pk=self.object.pk)
-        earliest = Flight.objects.filter(user=user).earliest('date')
+        flight = self.object
+        context['flight_map'] = flight_map_data([flight], user=user)
         try:
             next_flight = flight.get_next_by_date(user=user)
         except ObjectDoesNotExist:
@@ -210,7 +215,7 @@ class FlightDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, De
         try:
             previous_flight = flight.get_previous_by_date(user=user)
         except ObjectDoesNotExist:
-            previous_flight = earliest
+            previous_flight = Flight.objects.filter(user=user).earliest('date')
 
         context['next_flight'] = next_flight
         context['previous_flight'] = previous_flight
@@ -226,8 +231,7 @@ class FlightDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, De
         context['pending_invitations'] = EndorsementInvitation.objects.filter(
             user=user, flight=self.object, consumed_at__isnull=True,
             revoked_at__isnull=True).order_by('-created_at')
-        from flights.lesson_state import pending_lesson_invitations
-        context['lesson_signature_pending'] = pending_lesson_invitations(user.pk, self.object.pk).exists()
+        context['lesson_signature_pending'] = flight.lesson_signature_pending
         context['lesson_history'] = self.object.endorsements.filter(kind='LES').exclude(
             pk=context['signed_lesson'].pk if context['signed_lesson'] else None
         ).select_related('invalidation', 'replacement').order_by('-created_at', '-pk')

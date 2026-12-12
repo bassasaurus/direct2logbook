@@ -80,7 +80,7 @@ class ContextLinkSpacingTests(SimpleTestCase):
         html = Template('{% load page_navigation %}{% page_actions %}').render(Context({
             'request': request, 'pdf_request': SimpleNamespace(pk=identifier),
         }))
-        self.assertIn('Print PDF', html)
+        self.assertIn('Print Logbook', html)
         self.assertIn('data-status-url="' + reverse('pdf_status', args=[identifier]) + '"', html)
 
     def test_logbook_range_is_oldest_to_newest(self):
@@ -105,7 +105,7 @@ class ContextLinkSpacingTests(SimpleTestCase):
 
     def test_logbook_actions_follow_simplified_requested_order(self):
         html=self.render('flight_list')
-        labels=['New Flight','All Remarks','Print PDF']
+        labels=['New Flight','All Remarks','Print Logbook']
         positions=[html.index('>'+label+'<') for label in labels]
         self.assertEqual(positions,sorted(positions))
         for label in ['Flight Training','Ground Training','Simulator Sessions','Endorsements']:
