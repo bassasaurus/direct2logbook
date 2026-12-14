@@ -7,7 +7,6 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from kombu.exceptions import OperationalError
-from botocore.exceptions import ClientError
 
 from pdf_output.models import PDFRequest
 from pdf_output.pdf_generate_task import pdf_generate, _retryable_render_error
@@ -115,8 +114,7 @@ class PDFRenderRetryTests(TestCase):
         retry.assert_not_called()
 
     def test_storage_retry_policy_excludes_permissions_and_missing_files(self):
-        for code, status, expected in [('SlowDown', 503, True), ('AccessDenied', 403, False), ('NoSuchKey', 404, False)]:
-            exc = ClientError({'Error': {'Code': code}, 'ResponseMetadata': {'HTTPStatusCode': status}}, 'GetObject')
+        for exc, expected in [(TimeoutError(), True), (PermissionError(), False), (FileNotFoundError(), False)]:
             self.assertEqual(_retryable_render_error(exc), expected)
 
     def test_retrying_status_is_visible_to_owner(self):

@@ -6,11 +6,8 @@ import platform
 import inspect
 import hashlib
 import uuid
-import boto3
-import botocore
 from email.utils import make_msgid
 from celery.exceptions import Retry, SoftTimeLimitExceeded
-from botocore.exceptions import ClientError, ConnectionClosedError, EndpointConnectionError, ConnectTimeoutError, ReadTimeoutError
 from django.contrib.auth.models import User
 from django.core.files.storage import default_storage
 from django.core.mail import EmailMessage
@@ -39,13 +36,6 @@ def _func_fingerprint(func):
 def _celery_env_report():
     from django.conf import settings as dj
     try:
-        boto_ver = boto3.__version__
-        botocore_ver = botocore.__version__
-    except SoftTimeLimitExceeded:
-        raise
-    except Exception:
-        boto_ver = botocore_ver = "?"
-    try:
         from django.core.files.storage import default_storage as ds
         storage_cls = f"{ds.__class__.__module__}.{ds.__class__.__name__}"
     except SoftTimeLimitExceeded:
@@ -57,12 +47,7 @@ def _celery_env_report():
         "platform": platform.platform(),
         "cwd": os.getcwd(),
         "DJANGO_SETTINGS_MODULE": os.environ.get("DJANGO_SETTINGS_MODULE"),
-        "AWS_BUCKET": getattr(dj, "AWS_STORAGE_BUCKET_NAME", None),
-        "AWS_REGION": getattr(dj, "AWS_S3_REGION_NAME", None),
-        "AWS_SIG": getattr(dj, "AWS_S3_SIGNATURE_VERSION", None),
         "DEBUG": getattr(dj, "DEBUG", None),
-        "boto3": boto_ver,
-        "botocore": botocore_ver,
         "storage": storage_cls,
     }
 
@@ -76,17 +61,7 @@ def _build_pdf(user, *, sample=False, include_training=False, sections=None, lay
 
 
 def _retryable_render_error(exc):
-    if isinstance(exc, (ConnectionError, TimeoutError, DatabaseOperationalError,
-                        ConnectionClosedError, EndpointConnectionError,
-                        ConnectTimeoutError, ReadTimeoutError)):
-        return True
-    if isinstance(exc, ClientError):
-        code = exc.response.get('Error', {}).get('Code')
-        status = exc.response.get('ResponseMetadata', {}).get('HTTPStatusCode', 0)
-        return status in (429, 500, 502, 503, 504) or code in (
-            'SlowDown', 'Throttling', 'ThrottlingException', 'RequestTimeout',
-        )
-    return False
+    return isinstance(exc, (ConnectionError, TimeoutError, DatabaseOperationalError))
 
 
 @app.task(bind=True, ignore_result=True, max_retries=2,
