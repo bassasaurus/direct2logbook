@@ -13,7 +13,7 @@ cron-descriptor==1.4.5
 cryptography==50.0.2
 defusedxml==0.6.0
 dj-database-url==3.0.1
-Django==5.2.18
+Django==5.2.20
 django-allauth==65.21.0
 django-anymail==13.1
 django-autocomplete-light==3.12.1
