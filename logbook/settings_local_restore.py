@@ -50,7 +50,7 @@ SESSION_COOKIE_NAME = 'd2l_local_restore_session'
 CSRF_COOKIE_NAME = 'd2l_local_restore_csrf'
 ALLAUTH_TRUSTED_PROXY_COUNT = 0
 
-# Avoid writing to production S3 and avoid using copied cache entries at runtime.
+# Avoid writing to production media and avoid using copied cache entries at runtime.
 MEDIA_ROOT = str(Path.home() / '.local/share/direct2logbook/local-media')
 MEDIA_URL = '/media/'
 STORAGES = {
