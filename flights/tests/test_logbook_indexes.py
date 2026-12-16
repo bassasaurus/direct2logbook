@@ -17,6 +17,8 @@ class FlightIndexTests(TestCase):
         self.assertLess(text.index('logbook-detail-link'),text.index(f'Index {self.flight.logbook_number}'))
         self.assertNotContains(response, '>Sim</th>')
         self.assertNotContains(response, '>Remarks</th>')
+        self.assertContains(response, '''$("#logbook").tableHeadFixer({'left' : 1, 'head' : false})''')
+        self.assertNotContains(response, '''$("#logbook").tableHeadFixer({'left' : 2''')
 
     def test_index_lookup_opens_owned_flight_and_never_another_accounts_flight(self):
         self.user.profile.free_access=True;self.user.profile.save(update_fields=['free_access'])

@@ -440,9 +440,9 @@ body.app-layout {
   text-decoration: none;
 }
 
-/* Frozen Date and Index cells must cover the scrolling columns. */
-#logbook .logbook-flight-row > td:nth-child(-n+2) { background-color: #fff !important; }
-#logbook tbody .logbook-stripe > td:nth-child(-n+2) {
+/* Frozen Date cells must cover the scrolling columns. */
+#logbook .logbook-flight-row > td:first-child { background-color: #fff !important; }
+#logbook tbody .logbook-stripe > td:first-child {
   background-color: #f2f2f2 !important;
 }
 #logbook tbody .logbook-flight-row:is(:hover, :focus-within) > td,
@@ -987,7 +987,7 @@ form fieldset.required-choice-empty { border-color: var(--bs-danger, #dc3545) !i
   .app-layout .card > .card-body { padding: 12px; }
 }
 
-#logbook tbody > tr > td:nth-child(-n+2) { z-index: 2; }
+#logbook tbody > tr > td:first-child { z-index: 2; }
 /* Follow page scrolling without changing the logbook's horizontal scroller. */
 #logbook thead > tr > th {
   position: relative;
@@ -995,7 +995,7 @@ form fieldset.required-choice-empty { border-color: var(--bs-danger, #dc3545) !i
   z-index: 4;
   box-shadow: inset 0 -1px 0 var(--bs-border-color, #dee2e6);
 }
-#logbook thead > tr > th:nth-child(-n+2) { z-index: 5 !important; }
+#logbook thead > tr > th:first-child { z-index: 5 !important; }
 @media print {
   #logbook thead > tr > th { position: static !important; top: auto !important; }
 }
