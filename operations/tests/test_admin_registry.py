@@ -73,13 +73,18 @@ class AdminPageTests(TestCase):
         self.user = get_user_model().objects.create_superuser('admin-test', 'admin@example.com', 'test-password')
         self.client.force_login(self.user)
 
-    def test_profile_signature_has_its_own_readonly_admin_section(self):
+    def test_profile_signature_is_readonly_and_never_rendered_in_admin(self):
         from profile.models import Profile
         from django.test import RequestFactory
         profile = self.user.profile
         profile.set_signature_strokes([[[.1,.2],[.5,.8]]])
         profile.save(update_fields=['encrypted_signature'])
-        response = self.client.get(reverse('admin:profile_profile_change',args=[profile.pk]))
+        from unittest.mock import PropertyMock, patch
+        with patch.object(Profile, 'rendered_signature', new_callable=PropertyMock,
+                          side_effect=AssertionError('Admin must not decrypt signatures')):
+            response = self.client.get(reverse('admin:profile_profile_change',args=[profile.pk]))
+        self.assertNotContains(response, 'alt="Signature"')
+        self.assertNotContains(response, 'Current Signature')
         self.assertContains(response,'Signature')
         self.assertContains(response,profile.encrypted_signature)
         request = RequestFactory().get('/admin/')
