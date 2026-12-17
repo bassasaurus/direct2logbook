@@ -19,18 +19,18 @@ class FlightIndexTests(TestCase):
         header = detail.content.decode().split('<header', 1)[1].split('</header>', 1)[0]
         number = re.search(r'data-flight-index>(.*?)</div>', header, re.S)
         self.assertEqual(strip_tags(number.group(1)).strip(), str(self.flight.logbook_number))
-        self.assertIn('data-operating-rule>Part 121</div>', header)
+        self.assertIn('data-operating-rule>FAR 121</div>', header)
         self.assertLess(header.index(str(self.flight.registration)), header.index('data-operating-rule'))
         self.assertNotContains(detail, '>Operating Rule</dt>')
         logbook = self.client.get(reverse('flight_list'))
-        self.assertContains(logbook, 'data-operating-rule>Part 121</div>')
+        self.assertContains(logbook, 'data-operating-rule>FAR 121</div>')
 
     def test_rule_label_preserves_historical_rules_and_omits_missing_and_simulator_rules(self):
         from django.template.loader import render_to_string
         from types import SimpleNamespace
         flight = SimpleNamespace(simulator=False, operating_rule='', legacy_operating_rules=['91', '135'])
         label = render_to_string('flights/operating_rule_label.html', {'flight': flight})
-        self.assertIn('Historical: Part 91 / Part 135', label)
+        self.assertIn('Historical: FAR 91 / FAR 135', label)
         flight.legacy_operating_rules = []
         self.assertEqual(render_to_string('flights/operating_rule_label.html', {'flight': flight}).strip(), '')
         flight.simulator = True

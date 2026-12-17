@@ -1,4 +1,4 @@
-<div aria-label="Part 61 {{ progress_category_name|default:'Airplane' }} Requirements">
+<div aria-label="FAR 61 {{ progress_category_name|default:'Airplane' }} Requirements">
   <form method="get" class="d-flex flex-wrap align-items-center gap-2 mb-2">
     <input type="hidden" name="tab" value="certificates">
     <label for="progress-category" class="small">Category</label>
@@ -12,7 +12,7 @@
   {% if progress_category != 'A' %}
     {% include 'endorsement/certificate_category_requirements.html' %}
   {% else %}
-  <p class="small text-muted mb-3">Part 61 · Shared Airplane-Category Requirements · Detailed Flight Entries Only. Class-specific training and add-on ratings are not evaluated. Checkmarks indicate recorded time or route requirements met. Towered airports, paired takeoffs, and full-stop day landings are assumed where required. Distances use resolved route stops and great-circle estimates. Night full stops use their recorded count. VFR/IFR, training-purpose, and instructor qualifications require review where not recorded. Opening balances are excluded. Private Pilot night-route, night-pattern, solo-route, towered-operation, and recent-preparation items require your confirmation before a checkmark appears. Mark Completed records your own confirmation; it does not create an instructor endorsement.</p>
+  <p class="small text-muted mb-3">FAR 61 · Shared Airplane-Category Requirements · Detailed Flight Entries Only. Class-specific training and add-on ratings are not evaluated. Checkmarks indicate recorded time or route requirements met. Towered airports, paired takeoffs, and full-stop day landings are assumed where required. Distances use resolved route stops and great-circle estimates. Night full stops use their recorded count. VFR/IFR, training-purpose, and instructor qualifications require review where not recorded. Opening balances are excluded. Private Pilot night-route, night-pattern, solo-route, towered-operation, and recent-preparation items require your confirmation before a checkmark appears. Mark Completed records your own confirmation; it does not create an instructor endorsement.</p>
 
   <details class="card lesson-history mb-2" id="certificate-private" {% if progress_open == 'private' %}open{% endif %}>
     <summary class="card-body py-2 d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold fs-5 d-inline-flex align-items-center gap-1">Private Pilot {% include 'endorsement/certificate_completion_icon.html' with certificate='private' complete=certificate_completion.private %}</span><span class="material-icons lesson-history-chevron" aria-hidden="true">expand_more</span></summary>
@@ -89,7 +89,7 @@
         <li><strong>250 hours in airplanes</strong> as PIC, qualifying SIC performing PIC duties under PIC supervision, or a combination, including <strong>100 hours cross-country</strong> and <strong>25 hours night</strong>.</li>
       </ul>
       <p class="small">Device, night-landing substitution, qualifying SIC-program, and flight-engineer credits have specific conditions under § 61.159. Ordinary SIC time does not automatically satisfy the 250-hour PIC/PIC-duty requirement.</p>
-      <h3 class="h6">Restricted ATP — Part 61 Options</h3>
+      <h3 class="h6">Restricted ATP — FAR 61 Options</h3>
       <p>Age <strong>21 or older</strong>. Under § 61.160(f), a multiengine applicant may qualify with <strong>1,500 total hours and 200 cross-country hours</strong>, while meeting the other applicable § 61.159 experience requirements. Qualifying U.S. military pilots may use the <strong>750-hour</strong> route under § 61.160(a), with required military documentation and the applicable remaining requirements. Restricted privileges continue until the unrestricted age and experience requirements are met.</p>
       <p class="small mb-0">FAA Requirements: <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.153">§ 61.153</a> · <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.156">§ 61.156</a> · <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.159">§ 61.159</a> · <a href="https://www.ecfr.gov/current/title-14/chapter-I/subchapter-D/part-61/section-61.160">§ 61.160(a), (e), (f), (g)</a></p>
     </div><div class="col-12 col-xl-5">{% include 'endorsement/certificate_progress_table.html' with rows=certificate_progress.atp title='ATP' %}</div></div></div>

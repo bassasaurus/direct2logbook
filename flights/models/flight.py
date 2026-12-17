@@ -93,7 +93,7 @@ class Flight(models.Model):
 
     device_type = models.CharField(max_length=3, choices=DeviceType.choices, blank=True, default='')
     training_program = models.CharField(max_length=3, blank=True, default='',
-        choices=[('', 'Not specified'), ('121', 'Part 121'), ('141', 'Part 141'), ('142', 'Part 142')])
+        choices=[('', 'Not specified'), ('121', 'FAR 121'), ('141', 'FAR 141'), ('142', 'FAR 142')])
     device_id = models.CharField(max_length=100, blank=True, default='', verbose_name='Device ID')
     atd_type = models.CharField(max_length=4, blank=True, default='', choices=[('BATD', 'BATD'), ('AATD', 'AATD')])
     instrument_credit_eligible = models.BooleanField(default=False)

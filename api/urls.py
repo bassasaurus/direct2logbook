@@ -1,3 +1,5 @@
+from api.mobile_social_auth import MobileSocialChallengeView, MobileSocialSignInView
+from api.mobile_onboarding import MobileOnboardingView
 from .mobile_releases import MobileReleaseView
 from .mobile_training_updates import TrainingUpdatesView
 from .push_notifications import MobilePushDeviceView, TrainingPushOpenView
@@ -74,6 +76,9 @@ urlpatterns = [
     path('mobile/reminders/medical/preferences/', MobileMedicalPreferencesView.as_view(), name='mobile_medical_preferences'),
     path('mobile/reminders/medical/dismiss/', MobileMedicalWarningDismissView.as_view(), name='mobile_medical_warning_dismiss'),
     path('mobile/signature/', MobileSignatureView.as_view(), name='mobile_signature'),
+    path('mobile/auth/challenge/', MobileSocialChallengeView.as_view(), name='mobile_social_challenge'),
+    path('mobile/auth/provider/', MobileSocialSignInView.as_view(), name='mobile_social_signin'),
+    path('mobile/onboarding/', MobileOnboardingView.as_view(), name='mobile_onboarding'),
     path('mobile/profile/', MobileProfileView.as_view(), name='mobile_profile'),
     path('mobile/default-aircraft/', MobileDefaultAircraftView.as_view(), name='mobile_default_aircraft'),
     path('mobile/recency/', MobileRecencyView.as_view(), name='mobile_recency'),

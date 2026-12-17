@@ -486,3 +486,7 @@ IMPERSONATE = {
     # Avoid the package log's storage of raw Django session keys.
     'DISABLE_LOGGING': True,
 }
+
+# Public OAuth audience IDs for native mobile sign-in; never provider secrets.
+MOBILE_APPLE_CLIENT_ID = config('MOBILE_APPLE_CLIENT_ID', default='com.direct2lobook.mobile')
+MOBILE_GOOGLE_CLIENT_ID = config('MOBILE_GOOGLE_CLIENT_ID', default='')

@@ -1,7 +1,7 @@
-"""Standard Part 61 instrument-airplane device credit under 61.65(h)-(j).
+"""Standard FAR 61 instrument-airplane device credit under 61.65(h)-(j).
 
 This is a logged-data estimate, not a determination of certificate eligibility.
-Part 141/142 course-specific allowances are deliberately not inferred.
+FAR 141/142 course-specific allowances are deliberately not inferred.
 """
 from decimal import Decimal
 from django.utils import timezone
@@ -32,10 +32,10 @@ def instrument_airplane_device_credit(user):
     credit = min(Decimal('20.0'), sum(within_caps.values(), ZERO))
     return {
         'title': 'Instrument–Airplane Device Credit',
-        'basis': 'Standard Part 61 — 14 CFR 61.65(h)–(j)',
+        'basis': 'Standard FAR 61 — 14 CFR 61.65(h)–(j)',
         'rows': [{'type': kind, 'logged': logged[kind], 'eligible': eligible[kind],
                   'limit': limit, 'within_type_limit': within_caps[kind]} for kind, limit in LIMITS.items()],
         'device_credit': credit, 'combined_limit': Decimal('20.0'),
         'unclassified_instrument': unclassified,
-        'note': 'Based on logged instrument time marked as approved training with an authorized instructor. Verify device approval and training records. Part 141/142 course-specific credit is not evaluated.',
+        'note': 'Based on logged instrument time marked as approved training with an authorized instructor. Verify device approval and training records. FAR 141/142 course-specific credit is not evaluated.',
     }

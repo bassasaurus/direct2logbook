@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from api.revisions import aircraft_revision
 from api.serializers import AircraftSerializer
 from flights.models import Aircraft
+from profile.models import Profile
 
 
 class AircraftFlightDefaultsSerializer(serializers.Serializer):
@@ -40,4 +41,5 @@ class AircraftFlightDefaultsView(APIView):
             Aircraft.objects.filter(pk=aircraft.pk).update(**changes)
             for name, value in changes.items():
                 setattr(aircraft, name, value)
+        Profile.objects.filter(user=request.user).update(setup_defaults_status='saved')
         return Response({'record': AircraftSerializer(aircraft, context={'request': request}).data})

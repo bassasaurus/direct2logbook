@@ -1,4 +1,4 @@
-"""Native presentation of the website's Part 61 calculations and confirmations."""
+"""Native presentation of the website's FAR 61 calculations and confirmations."""
 from django.db import transaction
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -13,7 +13,7 @@ from endorsement.models import CertificateRequirementCompletion
 
 TITLES = {'private':'Private Pilot','instrument':'Instrument Rating','commercial':'Commercial Pilot','atp':'Airline Transport Pilot (ATP)'}
 AIRPLANE_SOURCES = {'private':('61.109','61.103'),'instrument':('61.65','61.65'),'commercial':('61.129','61.123'),'atp':('61.159','61.153')}
-NOTE = ('Part 61 helper only. Logged totals and estimated route distances do not certify eligibility. '
+NOTE = ('FAR 61 helper only. Logged totals and estimated route distances do not certify eligibility. '
         'Confirm towered-airport operations, full-stop day landings, training purpose, and other conditions '
         'not recorded in your logbook. Night full stops use the recorded count. Opening balances are excluded. '
         'Mark Completed records your confirmation; it does not create an instructor endorsement.')

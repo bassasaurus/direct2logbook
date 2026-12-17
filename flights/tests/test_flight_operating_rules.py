@@ -168,6 +168,11 @@ class FlightOperatingRuleTests(TestCase):
         with self.assertRaisesRegex(CSVValidationError, 'Operating rules'):
             self.csv_rows(['91/135'])
 
+    def test_csv_accepts_far_and_legacy_part_labels(self):
+        for value in ('91', 'Part 91', 'FAR 91', 'far 91'):
+            with self.subTest(value=value):
+                self.assertEqual(self.csv_rows([value])[0]['operating_rule'], '91')
+
     def test_web_form_defaults_and_explicit_override(self):
         form = FlightForm(user=self.user)
         self.assertEqual(form.initial['operating_rule'], '121')

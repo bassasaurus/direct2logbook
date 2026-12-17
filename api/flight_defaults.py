@@ -26,5 +26,6 @@ class FlightDefaultsView(APIView):
         form.is_valid(raise_exception=True)
         profile = Profile.objects.select_for_update().get(user=request.user)
         profile.default_operating_rule = form.validated_data['operating_rule']
-        profile.save(update_fields=['default_operating_rule'])
+        profile.setup_defaults_status = 'saved'
+        profile.save(update_fields=['default_operating_rule', 'setup_defaults_status'])
         return Response(form.validated_data)
