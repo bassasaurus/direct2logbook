@@ -132,8 +132,8 @@ class PublicProductPageTests(TestCase):
                         'record-protection'):
             self.assertContains(response, f'id="{section}"')
         for wording in ('Mobile apps are in beta', 'Offline submissions are confirmed after syncing',
-                        'Part 141 pathways aren’t included', 'A planning aid, not a sign-off',
-                        'Automatically compare your logbook with Part 61', 'qualifying routes and landing counts'):
+                        'FAR 141 pathways aren’t included', 'A planning aid, not a sign-off',
+                        'Automatically compare your logbook with FAR 61', 'qualifying routes and landing counts'):
             self.assertContains(response, wording)
         self.assertContains(self.client.get(reverse('public_tour')), reverse('public_features'))
 

@@ -68,7 +68,7 @@ class LiveSignoffTests(TestCase):
         self.assertNotContains(response, 'Coming Soon')
         for certificate in ('private', 'instrument', 'commercial', 'atp'):
             self.assertContains(response, f'id="certificate-{certificate}"')
-        self.assertContains(response, 'Part 61 Airplane Requirements')
+        self.assertContains(response, 'FAR 61 Airplane Requirements')
         self.assertNotContains(response, '1,250 hours')
         self.assertContains(response, 'aria-labelledby="training-certificates-tab"')
 

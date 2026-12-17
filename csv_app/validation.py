@@ -194,9 +194,9 @@ def parse_csv(content):
                 rule = extra.get('operating rules', '').strip()
                 if rule:
                     from flights.operating_rules import OPERATING_RULE_CODES
-                    rule = re.sub(r'^part\s*', '', rule, flags=re.I).strip()
+                    rule = re.sub(r'^(?:part|far)\s*', '', rule, flags=re.I).strip()
                     if rule not in OPERATING_RULE_CODES:
-                        raise CSVValidationError('Operating rules: choose Part 91, 121, 125, 135 or 137.')
+                        raise CSVValidationError('Operating rules: choose FAR 91, 121, 125, 135 or 137.')
                     if simulator:
                         raise CSVValidationError('Operating rules apply to aircraft flights.')
                     values['operating_rule'] = rule

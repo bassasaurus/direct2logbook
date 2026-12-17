@@ -67,9 +67,9 @@ class TrainingProgramTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['simulator_program_totals'], rows)
         html = render_to_string('home/training_programs.html', {'simulator_program_totals': rows})
-        self.assertIn('Part 121', html)
-        self.assertIn('Part 141', html)
-        self.assertIn('Part 142', html)
+        self.assertIn('FAR 121', html)
+        self.assertIn('FAR 141', html)
+        self.assertIn('FAR 142', html)
         self.assertIn('4.0', html)
 
     def test_database_rejects_unknown_program_and_program_on_aircraft_flight(self):
