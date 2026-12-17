@@ -26,7 +26,7 @@ def redact_signing_event(event, hint=None):
     pattern = re.compile(r'(/training/sign/)([^/\s?#]+)')
     url = event.get('request', {}).get('url', '')
     matches = pattern.findall(url)
-    signing = bool(matches)
+    signing = bool(matches) or '/api/mobile/auth/' in url
     tokens = [token for _, token in matches]
     def scrub(value):
         if isinstance(value, str):
@@ -38,6 +38,7 @@ def redact_signing_event(event, hint=None):
             return [scrub(item) for item in value]
         if isinstance(value, dict):
             return {key: '[redacted]' if key.lower() in {'verification_code','code_hash','strokes','encrypted_data','token_digest',
+                'identity_token','id_token','authorization_code','nonce','nonce_digest',
                 'instructor_certificate_number','pilot_certificate_number','instructor_certificate','pilot_certificate',
                 'medical_issue_date','medical_warning_dismissed_for','web_reminder_preferences','first_class','second_class','third_class','over_40'} or signing and key in {'vars','data','cookies','headers','query_string'} else scrub(item)
                     for key,item in value.items()}

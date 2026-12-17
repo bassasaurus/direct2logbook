@@ -194,3 +194,12 @@ class AndroidBetaDeliveryAdmin(ReadOnlyRecordAdmin):
         ids = list(queryset.filter(status__in=['pending', 'failed']).values_list('pk', flat=True))
         queue_deliveries(ids)
         self.message_user(request, f'{len(ids)} email(s) queued. Sent, Sending, and Delivery Uncertain records were not resent.')
+
+
+from .models import MobileSocialChallenge
+
+
+@admin.register(MobileSocialChallenge)
+class MobileSocialChallengeAdmin(ReadOnlyRecordAdmin):
+    exclude = ('nonce_digest',)
+    list_display = ('id', 'provider', 'created_at', 'expires_at', 'used_at')

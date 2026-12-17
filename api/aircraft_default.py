@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from api.models import MobileSyncReceipt
 from api.sync_receipts import replay_receipt
 from flights.models import Aircraft
+from profile.models import Profile
 
 
 def default_aircraft_record(user):
@@ -64,6 +65,7 @@ class MobileDefaultAircraftView(APIView):
         Aircraft.objects.filter(user=request.user, is_default=True).update(is_default=False)
         if aircraft:
             Aircraft.objects.filter(pk=aircraft.pk, user=request.user).update(is_default=True)
+        Profile.objects.filter(user=request.user).update(setup_defaults_status='saved')
         result = {'operation_id': str(values['operation_id']), 'record': default_aircraft_record(request.user)}
         MobileSyncReceipt.objects.create(user=request.user, operation_id=values['operation_id'], request_hash=fingerprint, response=result)
         return Response(result)

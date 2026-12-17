@@ -184,3 +184,14 @@ class AndroidUpdatePushDelivery(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['session', 'build'], name='android_update_push_device_build_unique')]
+
+
+class MobileSocialChallenge(models.Model):
+    """Short-lived, single-use native sign-in nonce. Never stores provider tokens."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    provider = models.CharField(max_length=8, choices=[('apple', 'Apple'), ('google', 'Google')])
+    audience = models.CharField(max_length=255)
+    nonce_digest = models.CharField(max_length=64, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    used_at = models.DateTimeField(null=True, blank=True)
