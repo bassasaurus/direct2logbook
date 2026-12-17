@@ -23,9 +23,10 @@
 <div class="flight-detail-layout">
   <div class="flight-detail-summary">
     <header class="card mb-2"><div class="card-body">
-      <div class="small text-muted d-flex align-items-center" data-flight-index>Index {{ flight.logbook_number }}{% if signed_lesson %}{% include 'endorsement/lesson_lock.html' %}{% endif %}</div>
+      <div class="small text-muted d-flex align-items-center" data-flight-index>{{ flight.logbook_number }}{% if signed_lesson %}{% include 'endorsement/lesson_lock.html' %}{% endif %}</div>
       <h1 class="h4 mb-1">{{ flight.date|date:"M j, Y" }}</h1>
-      <p class="mb-0 text-muted">{{ flight.aircraft_type }} · {% if flight.simulator %}{{ flight.device_type|default:"Sim" }}{% if flight.device_id %} · {{ flight.device_id }}{% endif %}{% else %}{{ flight.registration }}{% endif %}</p>
+      {% if flight.simulator %}<p class="mb-0 text-muted">{{ flight.aircraft_type }} · {{ flight.device_type|default:"Sim" }}{% if flight.device_id %} · {{ flight.device_id }}{% endif %}</p>
+      {% else %}<div class="d-flex align-items-start gap-1 text-muted"><span>{{ flight.aircraft_type }} ·</span><div><div>{{ flight.registration }}</div>{% include 'flights/operating_rule_label.html' %}</div></div>{% endif %}
     </div></header>
     <section class="card mb-2" aria-label="Flight Summary">
       <div class="card-body">
@@ -38,7 +39,6 @@
           <dt>Role</dt><dd>{% if flight.pilot_in_command %}<span class="flight-detail-role">PIC</span>{% endif %}{% if flight.second_in_command %}<span class="flight-detail-role">SIC</span>{% endif %}{% if flight.solo %}<span class="flight-detail-role">Solo</span>{% endif %}{% if flight.dual %}<span class="flight-detail-role">Dual Received</span>{% endif %}{% if flight.instructor %}<span class="flight-detail-role">CFI</span>{% endif %}{% if not flight.pilot_in_command and not flight.second_in_command and not flight.solo and not flight.dual and not flight.instructor %}—{% endif %}</dd>
         <dt>Day Landings</dt><dd>{{ flight.landings_day|default:'—' }}</dd>
           {% if flight.cross_country %}<dt>Cross Country</dt><dd>Yes</dd>{% endif %}
-          {% if not flight.simulator %}<dt>Operating Rule</dt><dd>{% if flight.operating_rule %}{{ flight.get_operating_rule_display }}{% elif flight.legacy_operating_rules %}Historical: {% for rule in flight.legacy_operating_rules %}Part {{ rule }}{% if not forloop.last %} / {% endif %}{% endfor %}{% else %}Not Recorded{% endif %}</dd>{% endif %}
           {% if flight.launch_method %}<dt>Launch Method</dt><dd>{{ flight.get_launch_method_display }}</dd>{% endif %}
           {% if flight.simulator %}<dt>Aircraft Represented</dt><dd>{{ flight.aircraft_type }}</dd>{% if flight.training_program %}<dt>Training Program</dt><dd>{{ flight.get_training_program_display }}</dd>{% endif %}{% endif %}
         </dl>

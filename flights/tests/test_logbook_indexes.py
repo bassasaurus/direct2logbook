@@ -7,6 +7,36 @@ from endorsement import test_endorsements as fixtures
 class FlightIndexTests(TestCase):
     setUp = fixtures.EndorsementTests.setUp
 
+    def test_detail_uses_number_without_index_label_and_places_rule_under_registration(self):
+        import re
+        from django.utils.html import strip_tags
+        self.user.profile.free_access = True
+        self.user.profile.save(update_fields=['free_access'])
+        self.flight.operating_rule = '121'
+        self.flight.save(update_fields=['operating_rule'])
+        self.client.force_login(self.user)
+        detail = self.client.get(reverse('flight_detail', args=[self.flight.pk]))
+        header = detail.content.decode().split('<header', 1)[1].split('</header>', 1)[0]
+        number = re.search(r'data-flight-index>(.*?)</div>', header, re.S)
+        self.assertEqual(strip_tags(number.group(1)).strip(), str(self.flight.logbook_number))
+        self.assertIn('data-operating-rule>Part 121</div>', header)
+        self.assertLess(header.index(str(self.flight.registration)), header.index('data-operating-rule'))
+        self.assertNotContains(detail, '>Operating Rule</dt>')
+        logbook = self.client.get(reverse('flight_list'))
+        self.assertContains(logbook, 'data-operating-rule>Part 121</div>')
+
+    def test_rule_label_preserves_historical_rules_and_omits_missing_and_simulator_rules(self):
+        from django.template.loader import render_to_string
+        from types import SimpleNamespace
+        flight = SimpleNamespace(simulator=False, operating_rule='', legacy_operating_rules=['91', '135'])
+        label = render_to_string('flights/operating_rule_label.html', {'flight': flight})
+        self.assertIn('Historical: Part 91 / Part 135', label)
+        flight.legacy_operating_rules = []
+        self.assertEqual(render_to_string('flights/operating_rule_label.html', {'flight': flight}).strip(), '')
+        flight.simulator = True
+        flight.operating_rule = '121'
+        self.assertEqual(render_to_string('flights/operating_rule_label.html', {'flight': flight}).strip(), '')
+
     def test_logbook_places_numeric_index_below_date_without_separate_column(self):
         self.user.profile.free_access=True;self.user.profile.save(update_fields=['free_access'])
         self.client.force_login(self.user)

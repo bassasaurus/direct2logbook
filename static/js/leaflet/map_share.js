@@ -98,7 +98,16 @@
       return await capture(host, {useCORS: true, allowTaint: false, logging: false, scale: view.scale,
         width: view.width, height: view.height, windowWidth: view.windowWidth, windowHeight: view.windowHeight,
         backgroundColor: '#fff', imageTimeout: 15000, ignoreElements: ignored,
-        onclone: function (copy) { copy.getElementById(host.id).style.left = '0'; }});
+        onclone: function (copy) {
+          var clonedMap = copy.getElementById(host.id);
+          clonedMap.style.left = '0';
+          // The image renderer can retain the source page's dark backgrounds
+          // while resolving text against the light export. Pin both colors.
+          clonedMap.querySelectorAll('.route-leg-distance').forEach(function (label) {
+            label.style.setProperty('background-color', '#fff', 'important');
+            label.style.setProperty('color', '#212529', 'important');
+          });
+        }});
     } finally { exported.remove(); host.remove(); }
   }
 

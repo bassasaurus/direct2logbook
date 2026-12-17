@@ -481,12 +481,13 @@ body.app-layout {
 .logbook-page-remarks { top: auto; bottom: 0; left: 0; right: auto; }
 .logbook-page-lesson { top: auto; bottom: 0; }
 
-#logbook .logbook-flight-row > td { vertical-align: top; }
+#logbook .logbook-flight-row > td { vertical-align: top; padding-bottom: .125rem; }
 .logbook-approach-grid { display: grid; grid-template-columns: repeat(2, max-content); column-gap: .75rem; line-height: 1.05rem; }
 
 .logbook-cell-primary { min-height: 1.25rem; line-height: 1.25rem; }
 .logbook-cell-secondary { min-height: 1.05rem; line-height: 1.05rem; }
 .logbook-category-total, .logbook-index, .logbook-route-remarks, .logbook-route-lesson { font-size: .65rem; }
+.logbook-cell-secondary .flight-operating-rule { font-size: .65rem; }
 
 #logbook .logbook-stripe { background-color: #f2f2f2; }
 #logbook .logbook-remarks-preview > td {
