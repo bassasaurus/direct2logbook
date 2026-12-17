@@ -36,7 +36,7 @@
                     <a href="{% url 'flight_update' flight.pk %}" class="btn btn-sm btn-outline-danger">Update</a>
                   {% endif %}</div><div class="logbook-cell-secondary"><div class="small text-muted d-flex align-items-center logbook-index" aria-label="Index {{ flight.logbook_number }}">{{ flight.logbook_number }}{% if flight.has_signed_lesson %}{% include 'endorsement/lesson_lock.html' %}{% endif %}</div></div></td>
                 <td class="pe-4 text-start"><div class="logbook-cell-primary">{{flight.aircraft_type}}</div><div class="logbook-cell-secondary small text-muted logbook-category-total">{% if not flight.simulator and flight.logbook_classification %}{{ flight.logbook_classification }} {{ flight.cumulative_category_hours|floatformat:1 }}{% endif %}</div></td>
-                <td class="pe-4 text-start"><div class="logbook-cell-primary">{% if flight.simulator %}{{ flight.device_id|default:flight.registration|default:"—" }}{% else %}{{ flight.registration }}{% endif %}</div><div class="logbook-cell-secondary"></div></td>
+                <td class="pe-4 text-start"><div class="logbook-cell-primary">{% if flight.simulator %}{{ flight.device_id|default:flight.registration|default:"—" }}{% else %}{{ flight.registration }}{% endif %}</div><div class="logbook-cell-secondary">{% include 'flights/operating_rule_label.html' %}</div></td>
                 <td class="pe-4 text-start logbook-route-cell"><div class="logbook-cell-primary">{{flight.route}}
                   {% if flight.remarks %}
                     <span hidden data-flight-remarks>{{ flight.remarks|remarks_links }}</span>

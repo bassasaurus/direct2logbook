@@ -86,6 +86,23 @@ test('failed exports clean up the temporary map and host',async()=>{
   assert.equal(s.removed,true);assert.equal(s.hostRemoved,true);
 });
 
+test('image capture pins readable mileage colors on the clone without changing the live map', async () => {
+  const s = mapCapture(1000, 500, 4.5);
+  await captureMap(s.map, s.capture, {environment:s.environment});
+  const colors = {};
+  const clone = {style:{}, querySelectorAll(selector) {
+    assert.equal(selector, '.route-leg-distance');
+    return [{style:{setProperty(name, value, priority) {colors[name] = {value, priority};}}}];
+  }};
+  s.rendered.onclone({getElementById:() => clone});
+  assert.equal(clone.style.left, '0');
+  assert.deepEqual(colors, {
+    'background-color': {value:'#fff', priority:'important'},
+    color: {value:'#212529', priority:'important'},
+  });
+  assert.equal(s.host.style.color, undefined);
+});
+
 test('app icon sits to the left of the watermark text at the same subtle opacity', () => {
   const calls = [], icon = {};
   const context = {save() {}, restore() {}, setTransform() {}, measureText:()=>({width:210}),
