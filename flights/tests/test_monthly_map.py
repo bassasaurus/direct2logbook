@@ -71,6 +71,12 @@ class MonthlyMapOwnershipTests(TestCase):
                 response = self.client.get(url)
                 data = response.context['flight_map']
                 self.assertEqual(set(data['routes']), {str(real.pk)})
+                self.assertContains(response, 'aria-label="Route map view"')
+                self.assertContains(response, 'data-route-view="globe"')
+                label = 'January 2025 – December 2025' if url == reverse('flight_routes') else (
+                    'January – December 2025' if url == reverse('flight_by_year', args=[2025]) else (
+                        'January, 2025' if url == reverse('flight_by_month', args=[2025, 'jan']) else 'January 15th, 2025'))
+                self.assertContains(response, f'data-map-share-range="{label}"')
                 self.assertEqual(data['mileage']['unavailable'], 0)
                 self.assertNotContains(response, f'data-flight-id="{sim.pk}"')
                 self.assertEqual(list(response.context['years']), [date(2025, 1, 1)])

@@ -14,10 +14,10 @@ test('watermark is drawn in output pixels at bottom left, without quotation mark
   const canvas = {width: 2000, height: 1000, getContext: () => context};
   assert.equal(watermark(canvas, 2), canvas);
   assert.deepEqual(calls[1], ['transform', 1, 0, 0, 1, 0, 0]);
-  assert.deepEqual(calls.find(row => row[0] === 'text'), ['text', 'www.direct2logbook.com', 44, 920]);
+  assert.deepEqual(calls.find(row => row[0] === 'text'), ['text', 'www.direct2logbook.com', 16, 984]);
   assert.equal(context.textAlign, 'left');
   assert.equal(context.drawAlpha, 0.5);
-  assert.equal(context.font, '500 36px sans-serif');
+  assert.equal(context.font, '500 44px sans-serif');
   assert.equal(calls.some(row => row[0] === 'rectangle'), false);
   assert.equal(calls.at(-1)[0], 'restore');
 });
@@ -109,7 +109,62 @@ test('app icon sits to the left of the watermark text at the same subtle opacity
     drawImage(...args) {calls.push({kind:'icon',args,alpha:this.globalAlpha});},
     fillText(...args) {calls.push({kind:'text',args,alpha:this.globalAlpha});}};
   watermark({width:800,height:400,getContext:()=>context},1,icon);
-  assert.deepEqual(calls[0],{kind:'icon',args:[icon,22,324,60,60],alpha:0.5});
-  assert.deepEqual(calls[1],{kind:'text',args:['www.direct2logbook.com',90,360],alpha:0.5});
-  assert.equal(context.font,'500 18px sans-serif');
+  assert.deepEqual(calls[0],{kind:'icon',args:[icon,8,328,64,64],alpha:0.5});
+  assert.deepEqual(calls[1],{kind:'text',args:['www.direct2logbook.com',84,392],alpha:0.5});
+  assert.equal(context.font,'500 22px sans-serif');
+});
+
+const {captureGlobe} = require('../../../static/js/leaflet/map_share.js');
+function globeCapture(fail) {
+  const nodes = [];
+  const environment = {document: {body: {appendChild() {}}, createElement(kind) {
+    const node = {kind, style: {}, children: [], setAttribute() {}, appendChild(child) {this.children.push(child);},
+      remove() {this.removed = true;}};
+    if (kind === 'img') Object.defineProperty(node, 'src', {set(value) {this.imageSource = value; queueMicrotask(() => this.onload());}});
+    nodes.push(node); return node;
+  }}};
+  const view = {width: 1000, height: 420, scale: 1.6, dark: true, image: 'data:image/png;base64,frozen-view',
+    attribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors'};
+  let rendered;
+  return {nodes, environment, view, get rendered() {return rendered;},
+    capture: async(host, options) => {rendered = options; if (fail) throw Error('capture failed'); return host;}};
+}
+test('globe export uses a frozen viewport image and attribution without sharing controls', async () => {
+  const s = globeCapture();
+  const host = await captureGlobe(s.view, s.capture, {environment: s.environment});
+  assert.equal(s.nodes[1].imageSource, s.view.image);
+  assert.equal(s.nodes[2].textContent, s.view.attribution);
+  assert.equal(host.children.length, 2);
+  assert.equal(s.rendered.width, 1000); assert.equal(s.rendered.height, 420); assert.equal(s.rendered.scale, 1.6);
+  assert.equal(s.rendered.backgroundColor, '#101923');
+  assert.equal(host.removed, true);
+});
+test('failed globe exports remove their temporary image container', async () => {
+  const s = globeCapture(true);
+  await assert.rejects(captureGlobe(s.view, s.capture, {environment: s.environment}), /capture failed/);
+  assert.equal(s.nodes[0].removed, true);
+});
+test('dark globe exports use a readable watermark', () => {
+  const context = {save() {}, restore() {}, setTransform() {}, measureText: () => ({width: 200}), fillText() {}};
+  watermark({width: 1000, height: 420, getContext: () => context}, 1, null, true);
+  assert.equal(context.fillStyle, '#edf1f7');
+});
+
+const {dateHeading} = require('../../../static/js/leaflet/map_share.js');
+test('shared-image date range is placed at top left with readable theme colors', () => {
+  for (const text of ['January – December 2026', 'March, 2018', 'June 4th, 2011']) {
+    let drawn;
+    const context = {save() {}, restore() {}, setTransform() {}, measureText: () => ({width: 250}),
+      fillText(...args) {drawn = args;}};
+    dateHeading({width: 1200, getContext: () => context}, text, 2, true);
+    assert.deepEqual(drawn, [text, 16, 16]);
+    assert.equal(context.textBaseline, 'top'); assert.equal(context.fillStyle, '#edf1f7');
+  }
+});
+
+test('selected distance and unit are drawn in the top-right corner', () => {
+  let drawn;
+  const context = {save() {}, restore() {}, setTransform() {}, measureText: () => ({width: 180}), fillText(...args) {drawn = args;}};
+  dateHeading({width: 1200, getContext: () => context}, '202,125.2 NM', 1, false, 'right', 500);
+  assert.equal(context.textAlign, 'right'); assert.deepEqual(drawn, ['202,125.2 NM', 1192, 8]);
 });

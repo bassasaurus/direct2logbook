@@ -11,6 +11,8 @@
   var mapHover = null;
   var routeIds = Object.keys(data.routes);
   var singleRoute = routeIds.length === 1;
+  // Eight extra pixels on each side improve hover without widening the painted path.
+  var routeRenderer = L.canvas({tolerance: 8});
   var links = document.querySelectorAll('[data-flight-id], [data-route-group]');
   var hovered = null;
   var focused = null;
@@ -118,7 +120,7 @@
     if (!points.length) return;
     var key = JSON.stringify(points), geometry = geometries[key];
     if (!geometry) {
-      var options = {color: '#496b8a', weight: 1.5, opacity: .85, interactive: false};
+      var options = {color: '#496b8a', weight: 1.5, opacity: .85, interactive: false, renderer: routeRenderer};
       geometry = {ids: [], legs: []};
       if (points.length >= 2) {
         options.interactive = !singleRoute;

@@ -1,0 +1,19 @@
+{% load static %}
+<div class="d-flex justify-content-start mb-2">
+  <div class="btn-group btn-group-sm" role="group" aria-label="Route map view" id="route-map-view"
+       data-map-share-range="{% if day %}{{ day|date:'F jS, Y' }}{% elif month %}{{ month|date:'F, Y' }}{% elif year %}January – December {{ year|date:'Y' }}{% elif years %}{% with first=years|first last=years|dictsort:'year'|last %}January {{ first|date:'Y' }} – December {{ last|date:'Y' }}{% endwith %}{% endif %}"
+       data-globe-script="{% static 'vendor/maplibre/maplibre-gl.js' %}"
+       data-globe-style="{% static 'vendor/maplibre/maplibre-gl.css' %}">
+    <button type="button" class="btn btn-secondary" data-route-view="map" aria-pressed="true">Map</button>
+    <button type="button" class="btn btn-outline-secondary" data-route-view="globe" aria-pressed="false">Globe</button>
+  </div>
+</div>
+<div class="route-map-stage">
+  <div id="mapid" data-map-fit-window class="image-shadow custom-popup">
+    {% include 'leaflet.html' %}
+  </div>
+  <div id="route-globe" hidden role="region" aria-label="Interactive route globe"></div>
+</div>
+<p id="route-globe-status" class="small text-muted mt-2 mb-0" role="status" hidden></p>
+<link rel="stylesheet" href="{% static 'css/route_globe.css' %}">
+<script src="{% static 'js/route_globe.js' %}" defer></script>

@@ -81,6 +81,7 @@ function render(routes, groups, mileage, unit = 'nm') {
     localFlightRadiusMeters: 10 * 1609.344,
     mymap: map, createAirportMarker: function () {},
     L: {
+      canvas: options => ({options}),
       latLngBounds: bounds, geoJSON: () => airports,
       circle: (points, options) => layer('circle', points, options),
       geodesic: (points, options) => layer('geodesic', points, {...options}),
@@ -256,4 +257,12 @@ test('zooming refines unique geodesics and rebuilds visible distance labels only
   result.zoomTo(14);
   assert.equal(leg.refinements, 1);
   assert.equal(result.labelsCreated, 2);
+});
+
+test('route hover targets are wider while visible line thickness stays unchanged', () => {
+  const result = render({'10': [[10, 20], [30, 40]], '11': [[30, 40], [50, 60]]});
+  const routes = result.paths.filter(path => path.kind === 'route');
+  assert.equal(routes[0].options.renderer.options.tolerance, 8);
+  assert.equal(routes[0].options.renderer, routes[1].options.renderer);
+  assert.equal(routes[0].options.weight, 1.5);
 });

@@ -15,3 +15,5 @@ Feature-card icons (airplane, calculator, map, pen, person-badge, award,
 airplane-engines, file-earmark-pdf, upload, gear, phone, shield-check, and
 journal-check) are from the v1.11.3 source above. They are served locally
 and use theme-aware CSS masks.
+
+The map sharing control uses share.svg from Bootstrap Icons v1.11.3 (MIT).

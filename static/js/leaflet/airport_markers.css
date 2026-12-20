@@ -126,13 +126,13 @@
     border-color: #414b59;
   }
   html[data-bs-theme="dark"] #mapid .airport-details-elevation { color: #b1bbca; }
-  html[data-bs-theme="dark"] #mapid :is(.route-mileage-overlay,.route-leg-distance) {
+  html[data-bs-theme="dark"] :is(#mapid,.route-map-stage) :is(.route-mileage-overlay,.route-leg-distance) {
     background: #191f29 !important;
     color: #edf1f7;
   }
-  html[data-bs-theme="dark"] #mapid .mileage-units { background: #0f131a; }
-  html[data-bs-theme="dark"] #mapid .mileage-units button { color: #b1bbca; }
-  html[data-bs-theme="dark"] #mapid .mileage-units button:is(:hover,[aria-pressed="true"]) {
+  html[data-bs-theme="dark"] :is(#mapid,.route-map-stage) .mileage-units { background: #0f131a; }
+  html[data-bs-theme="dark"] :is(#mapid,.route-map-stage) .mileage-units button { color: #b1bbca; }
+  html[data-bs-theme="dark"] :is(#mapid,.route-map-stage) .mileage-units button:is(:hover,[aria-pressed="true"]) {
     background: #283b52;
     color: #a8c7ff;
   }
