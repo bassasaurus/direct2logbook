@@ -1298,3 +1298,16 @@ form fieldset[data-required-choice]:not(:has(input:checked)) .form-check-input {
 
 .store-placeholder-apple { object-fit: contain; filter: brightness(0); }
 [data-bs-theme="dark"] .store-placeholder-apple { filter: brightness(0) invert(1); }
+
+.flight-entry-fields .day-landings-input { width: 5rem; max-width: 100%; min-width: 0; flex: 0 1 5rem; }
+
+.flight-entry-fields .flight-role-section { position: relative; min-height: 52px; }
+.flight-entry-fields .flight-role-section > legend {
+  position: absolute;
+  top: -.75em;
+  left: .75rem;
+  margin: 0;
+  background: var(--app-surface-bg, #fff);
+}
+
+.flight-entry-fields .flight-role-section #flight-role-fields { min-height: 34px; }

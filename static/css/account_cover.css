@@ -9,3 +9,11 @@
   .account-cover-photo { display: none; }
   .account-cover-form.account-form-width { max-width: 600px; padding: 1.5rem 1rem; }
 }
+
+.account-password-field { position: relative; }
+.account-password-field .account-password-input { padding-right: 2.75rem; }
+.account-password-toggle { position: absolute; right: 0; top: 0; bottom: 0; width: 2.75rem; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; border-radius: var(--bs-border-radius, .375rem); color: var(--bs-secondary-color, #687281); }
+.account-password-toggle:hover { color: var(--bs-body-color, #212529); }
+.account-password-toggle:focus-visible { outline: 2px solid var(--bs-primary, #0d6efd); outline-offset: -3px; }
+.account-password-eye { width: 1.15rem; height: 1.15rem; background: currentColor; mask: url('../vendor/bootstrap-icons/eye.svg') center / contain no-repeat; -webkit-mask: url('../vendor/bootstrap-icons/eye.svg') center / contain no-repeat; }
+.account-password-toggle[aria-pressed="true"] .account-password-eye { mask-image: url('../vendor/bootstrap-icons/eye-slash.svg'); -webkit-mask-image: url('../vendor/bootstrap-icons/eye-slash.svg'); }

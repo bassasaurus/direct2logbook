@@ -26,6 +26,8 @@ class AccountViewsTest(TestCase):
         response = self.client.get(reverse('account_login'))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'account/login.html')
+        self.assertContains(response, 'data-password-toggle', count=1)
+        self.assertContains(response, 'aria-controls="id_password"')
 
     def test_login_view_post_valid(self):
         response = self.client.post(reverse('account_login'), {
@@ -44,6 +46,9 @@ class AccountViewsTest(TestCase):
         response = self.client.get(reverse('account_signup'))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'account/signup.html')
+        self.assertContains(response, 'data-password-toggle', count=2)
+        self.assertContains(response, 'aria-controls="id_password1"')
+        self.assertContains(response, 'aria-controls="id_password2"')
 
 
 @patch('django_recaptcha.fields.ReCaptchaField.clean')
