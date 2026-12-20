@@ -2,30 +2,45 @@
   'use strict';
   var website = 'https://www.direct2logbook.com';
 
-  function watermark(canvas, scale, icon) {
+  function watermark(canvas, scale, icon, dark) {
     var context = canvas.getContext('2d');
     var text = 'www.direct2logbook.com';
     context.save();
     // html2canvas leaves its scale on the context; draw in output pixels.
     context.setTransform(1, 0, 0, 1, 0, 0);
-    var fontSize = 18 * scale;
+    var fontSize = 22 * scale;
     context.font = '500 ' + fontSize + 'px sans-serif';
-    var iconSpace = icon ? 68 * scale : 0;
-    var available = canvas.width - 44 * scale - iconSpace, measured = context.measureText(text).width;
+    var iconSpace = icon ? 76 * scale : 0;
+    var available = canvas.width - 16 * scale - iconSpace, measured = context.measureText(text).width;
     if (available > 0 && measured > available) {
       context.font = '500 ' + (fontSize * available / measured) + 'px sans-serif';
     }
-    var padding = 10 * scale, x = 12 * scale, y = canvas.height - 40 * scale;
-    context.fillStyle = '#202936';
+    var x = 8 * scale, y = canvas.height - 8 * scale;
+    context.fillStyle = dark ? '#edf1f7' : '#202936';
     context.globalAlpha = 0.5;
-    context.shadowColor = 'rgba(255,255,255,0.9)';
+    context.shadowColor = dark ? 'rgba(0,0,0,0.9)' : 'rgba(255,255,255,0.9)';
     context.shadowBlur = 1.5 * scale;
     context.textAlign = 'left';
-    context.textBaseline = 'alphabetic';
-    if (icon) context.drawImage(icon, x + padding, y - 36 * scale, 60 * scale, 60 * scale);
-    context.fillText(text, x + padding + iconSpace, y);
+    context.textBaseline = 'bottom';
+    if (icon) {
+      var iconWidth = 64 * scale, iconHeight = iconWidth * ((icon.height || 1) / (icon.width || 1));
+      context.drawImage(icon, x, y - iconHeight, iconWidth, iconHeight);
+    }
+    context.fillText(text, x + iconSpace, y);
     context.restore();
     return canvas;
+  }
+
+  function dateHeading(canvas, text, scale, dark, alignment, maxWidth) {
+    if (!text) return;
+    var context = canvas.getContext('2d'); context.save(); context.setTransform(1, 0, 0, 1, 0, 0);
+    context.font = '600 ' + 20 * scale + 'px sans-serif';
+    var width = context.measureText(text).width, available = maxWidth || canvas.width - 16 * scale;
+    if (width > available && available > 0) context.font = '600 ' + 20 * scale * available / width + 'px sans-serif';
+    context.fillStyle = dark ? '#edf1f7' : '#202936';
+    context.shadowColor = dark ? '#101923' : '#fff'; context.shadowBlur = 3 * scale;
+    context.textAlign = alignment || 'left'; context.textBaseline = 'top';
+    context.fillText(text, alignment === 'right' ? canvas.width - 8 * scale : 8 * scale, 8 * scale); context.restore();
   }
 
   function payload(file) { return {files: [file], title: 'Direct2Logbook Map', text: website}; }
@@ -37,9 +52,9 @@
     );
   }
 
-  var renderer, brandIconPromise, imageUrl, file, generation = 0, renderSequence = 0, selectedDestination;
+  var renderer, brandIconPromise, imageUrl, file, generation = 0, renderSequence = 0;
   if (typeof module !== 'undefined' && module.exports) module.exports = {
-    watermark: watermark, payload: payload, ignored: ignored, snapshotView: snapshotView, captureMap: captureMap,
+    watermark: watermark, dateHeading: dateHeading, payload: payload, ignored: ignored, snapshotView: snapshotView, captureMap: captureMap, captureGlobe: captureGlobe,
   };
   if (!root.document) return;
   var document = root.document, source = document.currentScript.getAttribute('data-map-renderer');
@@ -111,12 +126,54 @@
     } finally { exported.remove(); host.remove(); }
   }
 
+  async function captureGlobe(view, capture, options) {
+    var environment = options && options.environment || root, document = environment.document;
+    var host = document.createElement('div');
+    host.id = 'globe-share-render-' + (++renderSequence); host.className = 'map-export-map';
+    host.style.width = view.width + 'px'; host.style.height = view.height + 'px';
+    host.style.background = view.dark ? '#101923' : '#e9eef4';
+    host.setAttribute('data-bs-theme', view.dark ? 'dark' : 'light'); host.setAttribute('aria-hidden', 'true');
+    var image = document.createElement('img');
+    image.style.width = '100%'; image.style.height = '100%'; image.style.display = 'block';
+    var attribution = document.createElement('div');
+    attribution.textContent = view.attribution; attribution.className = 'globe-export-attribution';
+    attribution.style.color = view.dark ? '#edf1f7' : '#212529';
+    attribution.style.background = 'transparent'; attribution.style.opacity = '0.7';
+    attribution.style.textShadow = view.dark ? '0 1px 2px #101923' : '0 1px 2px #fff';
+    host.appendChild(image); host.appendChild(attribution); document.body.appendChild(host);
+    try {
+      var ready = new Promise(function (resolve, reject) { image.onload = resolve; image.onerror = reject; });
+      image.src = view.image; await ready;
+      return await capture(host, {useCORS: true, logging: false, scale: view.scale, width: view.width, height: view.height,
+        backgroundColor: view.dark ? '#101923' : '#e9eef4',
+        onclone: function (copy) { copy.getElementById(host.id).style.left = '0'; }});
+    } finally { host.remove(); }
+  }
+
+  function trimBrandIcon(image) {
+    var canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+    var context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
+    var pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    var left = canvas.width, right = -1, top = canvas.height, bottom = -1;
+    for (var y = 0; y < canvas.height; y++) for (var x = 0; x < canvas.width; x++) {
+      if (pixels[(y * canvas.width + x) * 4 + 3] > 10) {
+        left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+      }
+    }
+    if (right < left) return image;
+    var cropped = document.createElement('canvas'); cropped.width = right - left + 1; cropped.height = bottom - top + 1;
+    cropped.getContext('2d').drawImage(canvas, left, top, cropped.width, cropped.height, 0, 0, cropped.width, cropped.height);
+    return cropped;
+  }
+
   function loadBrandIcon() {
     if (!brandIconSource) return Promise.resolve(null);
     if (!brandIconPromise) brandIconPromise = new Promise(function (resolve) {
       var image = new root.Image();
       image.crossOrigin = 'anonymous';
-      image.onload = function () { resolve(image); };
+      image.onload = function () {
+        try { resolve(trimBrandIcon(image)); } catch (_) { resolve(image); }
+      };
       // A temporary image failure should not prevent sharing the map itself.
       image.onerror = function () { brandIconPromise = null; resolve(null); };
       image.src = brandIconSource;
@@ -160,7 +217,7 @@
       copy.disabled = true;
       try {
         await root.navigator.clipboard.write([new root.ClipboardItem({'image/png': file})]);
-        status.textContent = 'Image Copied. Paste It into Your ' + selectedDestination + ' Post.';
+        status.textContent = 'Image Copied. Paste It into Your Post.';
       } catch (_) { status.textContent = 'Could Not Copy the Image. Download It Instead.'; }
       finally { copy.disabled = false; }
     });
@@ -177,16 +234,24 @@
       if (imageUrl) { root.URL.revokeObjectURL(imageUrl); imageUrl = null; }
     });
 
-    async function prepare(destination) {
+    async function prepare() {
       var current = ++generation;
-      selectedDestination = destination;
       file = null; preview.hidden = true; share.hidden = true; download.hidden = true; copy.hidden = true; help.hidden = true;
-      var view = snapshotView(map);
-      status.textContent = 'Preparing Map Image…'; modal.show();
+      status.textContent = 'Preparing Map Image…';
       try {
+        var globeView = root.snapshotRouteGlobe ? root.snapshotRouteGlobe() : null;
+        var view = globeView || snapshotView(map);
+        var range = document.querySelector('[data-map-share-range]');
+        var dateRange = range ? range.getAttribute('data-map-share-range').replace(/\s+/g, ' ').trim() : '';
+        var distance = document.getElementById('route-mileage-value');
+        var selectedDistance = distance ? distance.textContent.trim() : '';
+        modal.show();
         var assets = await Promise.all([loadRenderer(), loadBrandIcon()]);
-        var canvas = await captureMap(map, assets[0], {view: view});
-        watermark(canvas, canvas.width / view.width, assets[1]);
+        var canvas = globeView ? await captureGlobe(globeView, assets[0]) : await captureMap(map, assets[0], {view: view});
+        watermark(canvas, canvas.width / view.width, assets[1], globeView && globeView.dark);
+        var imageScale = canvas.width / view.width, headingWidth = (canvas.width - 24 * imageScale) / 2;
+        dateHeading(canvas, dateRange, imageScale, globeView && globeView.dark, 'left', selectedDistance ? headingWidth : null);
+        dateHeading(canvas, selectedDistance, imageScale, globeView && globeView.dark, 'right', dateRange ? headingWidth : null);
         var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
         if (!blob) throw new Error('image');
         if (current !== generation) return;
@@ -195,29 +260,25 @@
         imageUrl = root.URL.createObjectURL(blob); preview.src = imageUrl; preview.hidden = false;
         download.href = imageUrl; download.hidden = false;
         share.hidden = !(root.navigator.share && root.navigator.canShare && root.navigator.canShare({files: [file]}));
-        copy.hidden = destination === 'Instagram' || !(root.ClipboardItem && root.navigator.clipboard && root.navigator.clipboard.write);
-        help.textContent = destination === 'Instagram'
-          ? 'Share to Instagram if Available in Your Share Menu, or Download and Upload the Image.'
-          : 'Share to an Available App, or Copy/Download the Image for Your ' + destination + ' Post.';
+        copy.hidden = !(root.ClipboardItem && root.navigator.clipboard && root.navigator.clipboard.write);
+        help.textContent = 'Share to an Available App, or Copy or Download the Image.';
         help.hidden = false; status.textContent = 'Map Image Ready.';
       } catch (_) {
-        if (current === generation) status.textContent = 'Could Not Prepare the Map. Wait for It to Finish Loading, Then Try Again.';
+        if (current === generation) { modal.show(); status.textContent = 'Could Not Prepare the Map. Wait for It to Finish Loading, Then Try Again.'; }
       }
     }
 
-    var control = root.L.control({position: 'topright'});
-    control.onAdd = function () {
-      var bar = root.L.DomUtil.create('div', 'leaflet-bar map-share-control');
-      ['Facebook', 'Instagram', 'X'].forEach(function (destination) {
-        var button = document.createElement('button'); button.type = 'button';
-        button.title = 'Share Map Image to ' + destination; button.setAttribute('aria-label', button.title);
-        var icon = document.createElement('span'); icon.className = 'map-share-icon map-share-icon--' + destination.toLowerCase(); icon.setAttribute('aria-hidden', 'true');
-        button.appendChild(icon); button.addEventListener('click', function () { prepare(destination); }); bar.appendChild(button);
-      });
-      root.L.DomEvent.disableClickPropagation(bar); root.L.DomEvent.disableScrollPropagation(bar);
-      return bar;
-    };
-    control.addTo(map);
+    var actions = document.createElement('div'); actions.id = 'route-map-actions'; actions.className = 'map-actions leaflet-control';
+    var mileage = document.getElementById('route-mileage');
+    if (mileage) actions.appendChild(mileage);
+    var bar = root.L.DomUtil.create('div', 'leaflet-bar map-share-control');
+    var button = document.createElement('button'); button.type = 'button';
+    button.title = 'Share Map Image'; button.setAttribute('aria-label', button.title);
+    var icon = document.createElement('span'); icon.className = 'map-share-icon map-share-icon--share'; icon.setAttribute('aria-hidden', 'true');
+    button.appendChild(icon); button.addEventListener('click', prepare); bar.appendChild(button); actions.appendChild(bar);
+    root.L.DomEvent.disableClickPropagation(actions); root.L.DomEvent.disableScrollPropagation(actions);
+    map.getContainer().appendChild(actions);
+
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup);
   else setup();
