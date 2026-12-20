@@ -29,7 +29,7 @@ function updateDeviceFields() {
     $('#id_device_type').prop('required', sim);
     $('#flight-tailnumber-fields').prop('hidden', sim);
     $('#id_registration').prop('required', !sim).prop('disabled', sim);
-    $('#route').prop('required', !sim).attr('placeholder', 'e.g. IAH-LAX');
+    $('#route').prop('required', !sim).attr('placeholder', 'e.g. IAH-KLAX-MMUN-EGLL');
     $('#aircraft-type-label').text(sim ? 'Aircraft Represented' : 'Aircraft Type');
     if (!sim) { $('#id_device_type, #id_device_id, #id_atd_type, #id_training_program').val(''); $('#id_instrument_credit_eligible').prop('checked', false); }
     const atd = sim && $('#id_device_type').val() === 'ATD';

@@ -69,7 +69,7 @@
 <div class="mb-3 col-12 col-lg-6">
   <label class="form-label" for="route">Route</label>
   {{ form.route.errors }}
-  {{ form.route |attr:"id:route" |attr:"autocomplete:off" |attr:"placeholder:e.g. IAH-LAX" |attr:"aria-describedby:route-help" |add_class:"form-control" }}
+  {{ form.route |attr:"id:route" |attr:"autocomplete:off" |attr:"placeholder:e.g. IAH-KLAX-MMUN-EGLL" |attr:"aria-describedby:route-help" |add_class:"form-control" }}
   {{ form.airport_choices }}{{ form.airport_choices.errors }}
   <div id="route-airport-feedback" class="mt-2" role="status" aria-live="polite" data-check-url="{% url 'route_airport_check' %}"></div>
   <small id="route-help" class="form-text text-muted">FAA, IATA, ICAO - ex. 1G3-IAH or KIAH-KLAX<br>Spaces are formatted automatically.</small>
@@ -81,7 +81,7 @@
   <small id="duration-review" class="form-text text-muted" role="status" aria-live="polite" hidden></small>
   <small id="duration-help" class="form-text text-muted">Hours to one decimal place, for example 1.5.</small>
 </div>
-<div class="mb-1 col-12"><fieldset class="border rounded p-3 mb-0"><legend class="float-none w-auto px-1 fs-6">Role</legend><div class="d-flex flex-wrap" role="group" aria-label="Role and flight type" id="flight-role-fields" tabindex="-1">
+<div class="mb-1 col-12 col-lg-9 align-self-center order-1 order-lg-2"><fieldset class="border rounded px-3 py-2 mb-0 flight-role-section"><legend class="float-none w-auto px-1 fs-6">Role</legend><div class="d-flex flex-wrap" role="group" aria-label="Role and flight type" id="flight-role-fields" tabindex="-1">
 <div class="form-check">
  {{ form.pilot_in_command|attr:"id:pic"|add_class:"form-check-input" }}
  <label class="form-check-label" for="pic">PIC</label>{{ form.pilot_in_command.errors }}
@@ -108,15 +108,17 @@
  <label class="form-check-label" for="id_cross_country">Cross-country</label>{{ form.cross_country.errors }}
 </div>
 </div></fieldset></div>
+<div class="mb-1 mt-3 mt-lg-0 col-12 col-lg-3 align-self-center order-2 order-lg-1 flight-day-landings-column">
+  <div class="d-flex align-items-center gap-2">
+    <label class="form-label mb-0 flex-shrink-0" for="id_landings_day">Day Landings</label>
+    {{ form.landings_day|attr:"placeholder:#"|add_class:"form-control day-landings-input" }}
+  </div>
+  {{ form.landings_day.errors }}
+</div>
 </div></fieldset>
 <fieldset class="mb-4"><legend class="visually-hidden">Landings and Conditions</legend>
 <div class="row gx-3 align-items-start">
   <div class="col-6">
-    <div class="mb-3">
-      <label class="form-label" for="id_landings_day">Day Landings</label>
-      {{ form.landings_day.errors }}
-      {{ form.landings_day|attr:"placeholder:#"|add_class:"form-control" }}
-    </div>
 <fieldset class="mb-4"><legend class="visually-hidden">Approaches and holding</legend>
 {{ approaches.management_form }}
 {{ approaches.non_form_errors }}

@@ -1,5 +1,5 @@
 {% extends "account/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block head_title %}{% trans "Create Account" %}{% endblock %}
 {% block account_form_content %}
 <div class="account-eyebrow">{% trans "Start Your Logbook" %}</div>
@@ -11,11 +11,12 @@
   {% csrf_token %}
   {{ form.non_field_errors }}
   <div class="row gx-3"><div class="col-sm-6">{% include 'account/snippets/field.html' with field=form.first_name %}</div><div class="col-sm-6">{% include 'account/snippets/field.html' with field=form.last_name %}</div></div>
-  {% for field in form %}{% if field.name != 'first_name' and field.name != 'last_name' and field.name != 'captcha' %}{% include 'account/snippets/field.html' %}{% endif %}{% endfor %}
+  {% for field in form %}{% if field.name != 'first_name' and field.name != 'last_name' and field.name != 'captcha' %}{% include 'account/snippets/field.html' with password_toggle=True %}{% endif %}{% endfor %}
   {% if form.captcha %}<div class="account-captcha mb-3">{{ form.captcha }}</div>{{ form.captcha.errors }}{% endif %}
   {% if redirect_field_value %}<input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">{% endif %}
   <button class="btn btn-primary w-100" type="submit">{% trans "Create Account" %}</button>
 </form>
 <p class="text-muted small mt-3"><span class="d-inline-flex align-items-center gap-2"><a href="{% url 'terms_of_service' %}" data-bs-toggle="modal" data-bs-target="#terms_of_service">Terms</a><span aria-hidden="true">|</span><a href="{% url 'privacy_policy' %}" data-bs-toggle="modal" data-bs-target="#privacy_policy">Privacy</a></span></p>
 <p class="account-bottom-link">{% trans "Already Have an Account?" %} <a href="{{ login_url }}">{% trans "Sign In" %}</a></p>
+<script src="{% static 'js/account_password_visibility.js' %}" defer></script>
 {% endblock %}

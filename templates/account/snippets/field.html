@@ -1,9 +1,20 @@
-{% load widget_tweaks %}
+{% load widget_tweaks i18n %}
 {% if field %}
   {% if field.is_hidden %}{{ field }}{% else %}
   <div class="mb-3 account-field">
     <label class="visually-hidden" for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {% if password_toggle and field.field.widget.input_type == 'password' %}
+    <div class="account-password-field">
+      {% render_field field class+="form-control account-password-input" placeholder=field.label %}
+      <button type="button" class="account-password-toggle" data-password-toggle aria-controls="{{ field.id_for_label }}"
+              aria-label="{% trans 'Show Password' %}" aria-pressed="false"
+              data-show-label="{% trans 'Show Password' %}" data-hide-label="{% trans 'Hide Password' %}">
+        <span class="account-password-eye" aria-hidden="true"></span>
+      </button>
+    </div>
+    {% else %}
     {% render_field field class+="form-control" placeholder=field.label %}
+    {% endif %}
     {% if field.help_text and not hide_help %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
     {{ field.errors }}
   </div>

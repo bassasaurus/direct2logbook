@@ -17,3 +17,5 @@ journal-check) are from the v1.11.3 source above. They are served locally
 and use theme-aware CSS masks.
 
 The map sharing control uses share.svg from Bootstrap Icons v1.11.3 (MIT).
+
+The account password visibility buttons use eye.svg and eye-slash.svg from v1.11.3 (MIT).
