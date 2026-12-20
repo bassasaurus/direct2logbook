@@ -81,7 +81,7 @@ class AccountPresentationTests(TestCase):
             self.assertContains(response, 'account-cover-layout', count=1)
             self.assertContains(response, 'data-account-cover', count=1)
             self.assertContains(response, 'account_cover.js')
-            self.assertContains(response, 'account_cover.css')
+            self.assertContains(response, 'account_cover.css?v=20261220-password-controls')
             self.assertContains(response, f'data-cover-page="{name}"')
             self.assertNotContains(response, 'cover-31.webp')
         cover_dir = Path(settings.BASE_DIR) / 'static/img/account-covers'
