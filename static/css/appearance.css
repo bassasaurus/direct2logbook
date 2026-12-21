@@ -97,9 +97,10 @@
 .navbar [data-appearance-toggle] span { font-size: 30px; line-height: 1; }
 
 .navbar .nav-item:has([data-appearance-toggle]) { display: flex; align-items: center; }
-@media (max-width: 991.98px) {
+@media (max-width: 1399.98px) {
   .navbar .navbar-brand img { max-width: min(300px, calc(100vw - 160px)); height: auto; }
-  .navbar > .d-lg-none [data-appearance-toggle] { color: rgba(255,255,255,.85); }
+  .navbar > .d-xxl-none [data-appearance-toggle] { color: rgba(255,255,255,.85); }
+  .navbar .navbar-collapse .nav-link { margin: 0; padding: .5rem 0; }
 }
 
 /* Saved is a neutral state, independent of accent and action colors. */
