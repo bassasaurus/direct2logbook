@@ -14,12 +14,12 @@ function render(storage, page = 'account_login', method = 'GET') {
   return image;
 }
 
-test('opening login and signup rotates through the six retained photos without immediate repeats', () => {
+test('opening login and signup rotates through the seven retained photos without immediate repeats', () => {
   let value = null;
   const storage = {getItem: () => value, setItem: (_, next) => {value = next;}};
-  const images = Array.from({length: 7}, (_, index) => render(storage, index % 2 ? 'account_signup' : 'account_login').src);
-  assert.equal(new Set(images.slice(0, 6)).size, 6);
-  assert.equal(images[6], images[0]);
+  const images = Array.from({length: 8}, (_, index) => render(storage, index % 2 ? 'account_signup' : 'account_login').src);
+  assert.equal(new Set(images.slice(0, 7)).size, 7);
+  assert.equal(images[7], images[0]);
   assert.ok(images.every(src => !src.endsWith('cover-31.webp')));
 });
 
@@ -33,7 +33,7 @@ test('validation errors and reset pages retain the current cover', () => {
 test('blocked or malformed browser storage still gives a valid personal photograph', () => {
   const blocked = {getItem: () => {throw new Error('Blocked');}};
   assert.match(render(blocked).src, /cover-32.webp$/);
-  for (const value of ['NaN', '-1', '6', '99']) {
+  for (const value of ['NaN', '-1', '7', '99']) {
     assert.match(render({getItem: () => value, setItem: () => {}}).src, /cover-32.webp$/);
   }
 });

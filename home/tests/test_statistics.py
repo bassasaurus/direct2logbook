@@ -175,6 +175,29 @@ class FlightStatisticsTests(TestCase):
             response = self.client.get(reverse('home_statistics'))
         self.assertContains(response, f'href="{reverse("flight_detail", args=[first.pk])}" title="Airport B · First Visit">BBB</a>')
 
+    def test_airport_statistics_display_the_pilots_logged_code(self):
+        glacier = MapData.objects.create(icao='KGPI', iata='FCA', name='Glacier Park')
+        first = self.flight(date(2026, 1, 1), route='AAA-KGPI')
+        result = self.report()
+        for field in ('new_airport_list', 'top_airports', 'all_time_top_airports'):
+            row = next(row for row in result[field] if row['id'] == glacier.pk)
+            self.assertEqual(row['code'], 'KGPI')
+            self.assertEqual(row['first_flight_pk'], first.pk)
+
+    def test_airport_aliases_share_visits_and_use_the_latest_logged_code(self):
+        glacier = MapData.objects.create(icao='KGPI', iata='FCA', name='Glacier Park')
+        first = self.flight(date(2026, 1, 1), route='AAA-FCA')
+        latest = self.flight(date(2026, 1, 2), route='KGPI-AAA')
+        self.report()
+        for code in ('FCA', 'KGPI'):
+            Flight.objects.filter(pk=latest.pk).update(route=f'{code}-AAA')
+            result = self.report()
+            rows = [row for row in result['new_airport_list'] if row['id'] == glacier.pk]
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]['code'], code)
+            self.assertEqual(rows[0]['visits'], 1)
+            self.assertEqual(rows[0]['first_flight_pk'], first.pk)
+
     def test_career_milestones_span_all_years_and_resolve_airport_aliases(self):
         self.flight(date(2025, 1, 1), route='AAA-KBBB', duration='5.0')
         self.flight(date(2025, 2, 1), route='BBB-AAA', duration='4.0')

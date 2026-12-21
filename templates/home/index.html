@@ -24,6 +24,12 @@
     .landing-product-image .landing-preview-night { display: none; }
     [data-bs-theme="dark"] .landing-product-image .landing-preview-day { display: none; }
     [data-bs-theme="dark"] .landing-product-image .landing-preview-night { display: block; }
+    .index-app-hero.index-store-header { height: auto; padding: 0; background: #071623; }
+    .index-store-header::after { display: none; }
+    .index-store-art { display: block; width: 100%; height: auto; }
+    .index-store-header .index-store-actions { position: absolute; left: 5%; bottom: clamp(18px, 3vw, 44px); padding-block: 0; text-align: center; }
+    .index-store-actions p { text-shadow: 0 1px 4px #000; }
+    @media (max-width: 767.98px) { .index-app-hero.index-store-header { margin-top: 60px; } .index-store-header .index-store-actions { position: relative; left: auto; bottom: auto; padding-block: 1rem 1.5rem; } }
     .index-app-devices { padding-block: 2rem; }
     @media (max-width: 767.98px) { .landing-product-preview { grid-template-columns: 1fr; gap: 1rem; } }
     body > .footer > .container-fluid { width: 90%; margin-inline: auto; padding-inline: 0 !important; }
@@ -44,23 +50,15 @@
 
 {% include 'blocks/navbar.html' %}
 
-  <div class="index-app-hero">
-      <div class="container">
-        <h2>
-          <img class="img-fluid" width="600" src="{% static 'theme/images/D2LB_LOGO_White_LtoR.png'%}"></img>
-          <br>
-        </h2>
-        <p>
-          <h5 style="font-family: Lexend Exa;" class="text-white">{% include 'public/tagline.html' %}</h5>
-          <p class="text-white">OS independent online pilot's logbook.</p>
-
-        </p>
-
-        <a href="{% url 'account_signup' %}" class="btn btn-success btn-lg">Sign Up</a>
-        <a href="{% url 'public_tour' %}" class="btn btn-outline-light btn-lg">Take the Tour</a>
-
-      </div>
+  <div class="index-app-hero index-store-header">
+    <h1 class="visually-hidden">Direct2Logbook — No Memory Items. No Limitations.</h1>
+    <img class="index-store-art" src="{% static 'img/tour/store-header.webp' %}" width="3840" height="1646" alt="Four views from the flight deck." fetchpriority="high">
+    <div class="container index-store-actions">
+      <p class="text-white">OS independent online pilot's logbook.</p>
+      <a href="{% url 'account_signup' %}" class="btn btn-success btn-lg">Sign Up</a>
+      <a href="{% url 'public_tour' %}" class="btn btn-outline-light btn-lg">Take the Tour</a>
     </div>
+  </div>
 
     <div class="index-app-news">
     <div class="container">
