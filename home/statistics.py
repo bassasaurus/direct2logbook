@@ -154,7 +154,8 @@ def flight_statistics(user, requested_year=None, today=None):
                      lambda: _career_summary(flights))
     route_rows = [{key: row[key] for key in ('pk', 'date', 'route', 'route_airport_choices')} for row in records]
     history = _cached(prefix + f'routes:{today}:' + _digest(route_rows), lambda: _resolved_history(route_rows))
-    airports, first_flights, unresolved = {}, {}, 0
+    airports, first_flights, preferred_codes, unresolved = {}, {}, {}, 0
+    codes_by_flight = {row['pk']: route_segments(row['route']) for row in route_rows}
     distance_nm, distance_flights, missing_distance, local_distance_flights = Decimal('0.0'), 0, 0, 0
     lifetime_nm = Decimal('0.0')
 
@@ -172,11 +173,14 @@ def flight_statistics(user, requested_year=None, today=None):
                     distance_nm += Decimal(str(miles))
                     distance_flights += 1
                     local_distance_flights += int(local)
-            for airport in resolved:
+            for code, airport in zip(codes_by_flight[flight_pk], resolved):
                 if airport is not None:
                     key = airport_key(airport)
                     airports[key] = airport
                     first_flights.setdefault(key, flight_pk)
+                    # History is chronological: retain the pilot's latest spelling,
+                    # while visits and first-visit links keep the resolved identity.
+                    preferred_codes[key] = code
             yield day, resolved
 
     visits = aggregate_visits(routes(), None, year=year, include_lifetime=True)
@@ -184,7 +188,7 @@ def flight_statistics(user, requested_year=None, today=None):
     ranking, all_time_ranking = [], []
     for key, visit in visits.items():
         airport = airports[key]
-        row = {'code': (airport.iata or airport.icao or str(airport.pk)).upper(),
+        row = {'code': preferred_codes[key],
                'name': airport.name, 'location': ', '.join(value for value in (airport.city, airport.state, airport.country) if value),
                'visits': visit['total_visits'], 'new': int(visit['first_visit'][:4]) == year,
                'id': airport.pk, 'first_flight_pk': first_flights[key]}

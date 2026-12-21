@@ -60,6 +60,8 @@ class PublicProductPageTests(TestCase):
         self.assertContains(response, 'data-tour-theme="day"')
         self.assertContains(response, 'data-tour-theme="night"')
         self.assertContains(response, 'public_tour.js')
+        self.assertContains(response, '>Route Map</button>')
+        self.assertContains(response, '>Route Globe</button>')
         self.assertContains(response, '>Light</button>')
         self.assertContains(response, '>Dark</button>')
         self.assertNotContains(response, '>Day</button>')
@@ -69,7 +71,7 @@ class PublicProductPageTests(TestCase):
         self.assertContains(response, 'aria-label="Mobile Screenshot Appearance"')
         for appearance in ('day', 'night'):
             self.assertContains(response, f'data-tour-mobile-theme="{appearance}"')
-        for view in ('logbook', 'aircraft-totals', 'totals', 'statistics', 'iacra', 'routes', 'aircraft-detail', 'tailnumber-detail', 'flight-detail', 'endorsements'):
+        for view in ('logbook', 'aircraft-totals', 'totals', 'statistics', 'iacra', 'routes', 'routes-globe', 'aircraft-detail', 'tailnumber-detail', 'flight-detail', 'endorsements'):
             self.assertContains(response, f'data-tour-view="{view}"')
         for platform in ('ios', 'android'):
             self.assertContains(response, f'data-tour-native="{platform}"')
@@ -99,7 +101,7 @@ class PublicProductPageTests(TestCase):
 
     def test_tour_screenshot_pairs_are_available(self):
         image_dir = Path(settings.BASE_DIR) / 'static' / 'img' / 'tour'
-        for view in ('logbook', 'aircraft-totals', 'totals', 'statistics', 'iacra', 'routes', 'aircraft-detail', 'tailnumber-detail', 'flight-detail',
+        for view in ('logbook', 'aircraft-totals', 'totals', 'statistics', 'iacra', 'routes', 'routes-globe', 'aircraft-detail', 'tailnumber-detail', 'flight-detail',
                      'ios-flight-detail', 'android-flight-detail', 'endorsements'):
             for appearance in ('day', 'night'):
                 with self.subTest(view=view, appearance=appearance):

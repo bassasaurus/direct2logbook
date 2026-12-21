@@ -7,6 +7,7 @@
     'Flight-deck instruments at night', 'Sunset above a blanket of clouds',
     'Sunlight across cloud tops', 'Twilight horizon above city lights',
     'Coastline and clouds at sunset',
+    'Snow-covered mountain ridges beneath a winter sky',
   ];
   const key = 'd2lb.account.cover';
   let index = Math.floor(Math.random() * descriptions.length);

@@ -86,8 +86,8 @@ class AccountPresentationTests(TestCase):
             self.assertNotContains(response, 'cover-31.webp')
         cover_dir = Path(settings.BASE_DIR) / 'static/img/account-covers'
         self.assertEqual({path.name for path in cover_dir.glob('*.webp')},
-                         {f'cover-{number}.webp' for number in range(32, 38)})
-        for number in range(32, 38):
+                         {f'cover-{number}.webp' for number in range(32, 39)})
+        for number in range(32, 39):
             with Image.open(Path(settings.BASE_DIR) / f'static/img/account-covers/cover-{number}.webp') as image:
                 self.assertFalse(image.getexif())
 

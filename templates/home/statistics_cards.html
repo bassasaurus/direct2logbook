@@ -40,12 +40,12 @@
         <div><dt>Shortest</dt><dd><a href="{% url 'flight_detail' report.shortest.pk %}" title="Index {{ report.shortest.logbook_number }} · {{ report.shortest.date|date:'M j, Y' }} · {{ report.shortest.route }}">{{ report.shortest.duration }} hr - {{ report.shortest.route }}</a></dd></div>
       </dl>{% endif %}
     </div></section>
-    <section class="card"><div class="card-body d-flex justify-content-between align-items-start gap-3"><div><h5>Airport Activity</h5><div class="d-flex gap-4 flex-wrap">
+    <section class="card"><div class="card-body d-flex flex-wrap justify-content-between align-items-start gap-3"><div><h5>Airport Activity</h5><div class="d-flex gap-4 flex-wrap">
       <div><div class="statistics-value">{{ report.airport_count }}</div><span class="small text-muted">Airports Visited</span></div>
       <div><div class="statistics-value">{{ report.new_airports }}</div><span class="small text-muted">First Visits in {{ report.year }}</span></div>
     </div></div>
-    {% if report.new_airport_list %}<div class="text-end ms-auto flex-shrink-0"><div class="small text-muted mb-1">New Airports</div>
-      <ul class="list-unstyled mb-0">{% for airport in report.new_airport_list %}<li><a href="{% url 'flight_detail' airport.first_flight_pk %}" title="{{ airport.name }} · First Visit">{{ airport.code }}</a></li>{% endfor %}</ul>
+    {% if report.new_airport_list %}<div class="text-start text-sm-end ms-0 ms-sm-auto mw-100"><div class="small text-muted mb-1">New Airports</div>
+      <div class="d-flex flex-wrap justify-content-start justify-content-sm-end gap-3">{% for airport in report.new_airport_list %}{% if forloop.counter0|divisibleby:"5" %}<ul class="list-unstyled mb-0">{% endif %}<li class="text-nowrap"><a href="{% url 'flight_detail' airport.first_flight_pk %}" title="{{ airport.name }} · First Visit">{{ airport.code }}</a></li>{% if forloop.counter|divisibleby:"5" or forloop.last %}</ul>{% endif %}{% endfor %}</div>
     </div>{% endif %}</div></section></div></div>
   <div class="col-12 col-xl-7"><section class="card"><div class="card-body"><h5 data-airport-ranking-title>Top 10 Most-Visited Airports</h5>
     <nav class="nav nav-tabs mb-3" role="tablist" aria-label="Airport Ranking Period">

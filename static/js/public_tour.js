@@ -10,7 +10,7 @@
   const viewButtons = [...gallery.querySelectorAll('[data-tour-view]')];
   const themeButtons = [...gallery.querySelectorAll('[data-tour-theme]')];
   const mobileThemeButtons = [...document.querySelectorAll('[data-tour-mobile-theme]')];
-  const titles = {logbook: 'Logbook', totals: 'All Totals', 'aircraft-totals': 'Aircraft Totals', statistics: 'Stats', iacra: 'IACRA', routes: 'Routes', 'aircraft-detail': 'Aircraft Detail', 'tailnumber-detail': 'Tailnumber Detail', 'flight-detail': 'Flight Detail', endorsements: 'Private Pilot - Practical Test'};
+  const titles = {logbook: 'Logbook', totals: 'All Totals', 'aircraft-totals': 'Aircraft Totals', statistics: 'Stats', iacra: 'IACRA', routes: 'Route Map', 'routes-globe': 'Route Globe', 'aircraft-detail': 'Aircraft Detail', 'tailnumber-detail': 'Tailnumber Detail', 'flight-detail': 'Flight Detail', endorsements: 'Private Pilot - Practical Test'};
   const requestedView = new URLSearchParams(window.location.search).get('view') || gallery.dataset.tourDefaultView;
   let view = Object.prototype.hasOwnProperty.call(titles, requestedView) ? requestedView : 'logbook';
   let theme = document.documentElement.dataset.bsTheme === 'light' ? 'day' : 'night';
@@ -27,7 +27,7 @@
     const appearance = theme === 'day' ? 'Light' : 'Dark';
     const supportsAnimation = view === 'tailnumber-detail' || view === 'endorsements';
     const animated = supportsAnimation && animationEnabled;
-    const src = `${image.dataset.tourBase}${view}-${theme}.${animated ? 'gif' : 'webp'}`;
+    const src = `${image.dataset.tourBase}${view}-${theme}.${animated ? 'gif' : 'webp'}${view === 'routes-globe' ? '?v=20261221-2026' : ''}`;
     motionButton.hidden = !supportsAnimation;
     motionButton.textContent = animationEnabled ? 'Pause Animation' : 'Play Animation';
     motionButton.setAttribute('aria-pressed', String(animated));
