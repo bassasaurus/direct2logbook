@@ -97,6 +97,7 @@ test('image capture pins readable mileage colors on the clone without changing t
   s.rendered.onclone({getElementById:() => clone});
   assert.equal(clone.style.left, '0');
   assert.deepEqual(colors, {
+    '--route-label-fill': {value:'#fff', priority:'important'},
     'background-color': {value:'#fff', priority:'important'},
     color: {value:'#212529', priority:'important'},
   });
@@ -118,7 +119,7 @@ const {captureGlobe} = require('../../../static/js/leaflet/map_share.js');
 function globeCapture(fail) {
   const nodes = [];
   const environment = {document: {body: {appendChild() {}}, createElement(kind) {
-    const node = {kind, style: {}, children: [], setAttribute() {}, appendChild(child) {this.children.push(child);},
+    const node = {kind, style: {setProperty(name, value) { this[name] = value; }}, children: [], setAttribute() {}, appendChild(child) {this.children.push(child);},
       remove() {this.removed = true;}};
     if (kind === 'img') Object.defineProperty(node, 'src', {set(value) {this.imageSource = value; queueMicrotask(() => this.onload());}});
     nodes.push(node); return node;
@@ -167,4 +168,20 @@ test('selected distance and unit are drawn in the top-right corner', () => {
   const context = {save() {}, restore() {}, setTransform() {}, measureText: () => ({width: 180}), fillText(...args) {drawn = args;}};
   dateHeading({width: 1200, getContext: () => context}, '202,125.2 NM', 1, false, 'right', 500);
   assert.equal(context.textAlign, 'right'); assert.deepEqual(drawn, ['202,125.2 NM', 1192, 8]);
+});
+
+test('globe export preserves pointed labels from the frozen view in both themes', async () => {
+  for (const dark of [false, true]) {
+    const s = globeCapture(); s.view.dark = dark;
+    s.view.labels = [{text: '125 NM', x: 300, y: 200, angle: -30, direction: 'left'}];
+    const host = await captureGlobe(s.view, s.capture, {environment:s.environment});
+    const label = host.children[2];
+    assert.match(label.className, /route-leg-distance--left/);
+    assert.equal(label.textContent, '125 NM');
+    assert.equal(label.style.left, '300px');
+    assert.equal(label.style.top, '200px');
+    assert.equal(label.style.transform, 'translate(-50%, -50%) rotate(-30deg)');
+    assert.equal(label.style['--route-label-fill'], dark ? '#191f29' : '#fff');
+    assert.equal(label.style.color, dark ? '#edf1f7' : '#212529');
+  }
 });

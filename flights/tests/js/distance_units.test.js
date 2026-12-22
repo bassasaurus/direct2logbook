@@ -7,19 +7,20 @@ function formState(request) {
   const status = {hidden: true, textContent: ''};
   const buttons = ['nm', 'mi', 'km'].map(value => ({value, disabled: false,
     setAttribute(name, value) { this[name] = value; }}));
-  const changes = [];
+  const changes = [], notifications = [];
   const form = {action: 'http://localhost/api/distance-preference/', handlers: {},
     setAttribute(name, value) { this[name] = value; },
     querySelector(name) { return name === '#distance-unit' ? selector
       : name === '[data-distance-unit-status]' ? status : {value: 'synthetic-csrf'}; },
     querySelectorAll() { return buttons; },
-    addEventListener(name, callback) { this.handlers[name] = callback; }};
+    addEventListener(name, callback) { this.handlers[name] = callback; },
+    dispatchEvent(event) { notifications.push({event: event.type, unit: selector.value}); }};
   setupDistanceUnits(form, () => changes.push(selector.value), request);
   function submit(unit) {
     const event = {submitter: {value: unit}, prevented: false, preventDefault() { this.prevented = true; }};
     return {event, done: form.handlers.submit(event)};
   }
-  return {selector, status, buttons, changes, form, submit};
+  return {selector, status, buttons, changes, notifications, form, submit};
 }
 
 test('units update immediately and persist with CSRF without navigation', async () => {
@@ -49,6 +50,7 @@ test('network and server failures restore units and allow retry', async () => {
     const state = formState(response);
     await state.submit('mi').done;
     assert.deepEqual(state.changes, ['mi', 'nm']);
+    assert.deepEqual(state.notifications, [{event:'distanceunitchange',unit:'mi'}, {event:'distanceunitchange',unit:'nm'}]);
     assert.equal(state.selector.value, 'nm');
     assert.equal(state.status.hidden, false);
     assert.match(state.status.textContent, /Could not save units/);

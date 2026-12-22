@@ -13,7 +13,7 @@
   type="text/javascript"
   src="{% static 'js/leaflet/leaflet_config.js' %}?v=map-center-9"
 ></script>
-<link rel="stylesheet" href="{% static 'js/leaflet/airport_markers.css' %}?v=airport-visits-5" />
+<link rel="stylesheet" href="{% static 'js/leaflet/airport_markers.css' %}?v=route-direction-8" />
 <script src="{% static 'js/leaflet/airport_markers.js' %}?v=airport-visits-3"></script>
 <!-- control_loading -->
 <script
@@ -99,8 +99,8 @@
 {% if flight_map %}
   {% include 'blocks/map_mileage.html' %}
   {{ flight_map|json_script:"flight-map-data" }}
-  <script src="{% static 'js/leaflet/distance_units.js' %}?v=1"></script>
-  <script src="{% static 'js/leaflet/flight_route_highlight.js' %}?v=map-hover-clearance-5"></script>
+  <script src="{% static 'js/leaflet/distance_units.js' %}?v=2"></script>
+  <script src="{% static 'js/leaflet/flight_route_highlight.js' %}?v=route-direction-8"></script>
 {% endif %}
-<link rel="stylesheet" href="{% static 'css/map_share.css' %}?v=8">
-<script src="{% static 'js/leaflet/map_share.js' %}?v=17" data-map-brand-icon="{% static 'img/brand/app-icon.png' %}" data-map-renderer="{% static 'vendor/html2canvas/html2canvas.min.js' %}" defer></script>
+<link rel="stylesheet" href="{% static 'css/map_share.css' %}?v=route-direction-9">
+<script src="{% static 'js/leaflet/map_share.js' %}?v=route-direction-18" data-map-brand-icon="{% static 'img/brand/app-icon.png' %}" data-map-renderer="{% static 'vendor/html2canvas/html2canvas.min.js' %}" defer></script>

@@ -266,3 +266,38 @@ test('route hover targets are wider while visible line thickness stays unchanged
   assert.equal(routes[0].options.renderer, routes[1].options.renderer);
   assert.equal(routes[0].options.weight, 1.5);
 });
+
+function firstLabel(result) { return [...result.visibleLabels][0].markers[0].options.icon.html; }
+
+test('pointed distance labels face the destination while keeping text upright', () => {
+  for (const [points, side, rotation] of [
+    [[[0, 0], [0, 10]], 'right', 0],
+    [[[0, 10], [0, 0]], 'left', 0],
+    [[[0, 0], [10, 0]], 'right', -90],
+    [[[10, 0], [0, 0]], 'left', -90],
+    [[[0, 0], [10, -10]], 'left', 45],
+    [[[10, -10], [0, 0]], 'right', 45],
+  ]) {
+    const html = firstLabel(render({'1': points}));
+    assert.match(html, new RegExp('route-leg-distance--' + side));
+    assert.ok(html.includes(`rotate(${rotation}deg)`));
+  }
+});
+
+test('an out-and-back uses one distance label with points at both ends', () => {
+  const result = render({'1': [[0, 0], [0, 10], [0, 0]]});
+  assert.equal(result.labelsCreated, 1);
+  assert.match(firstLabel(result), /route-leg-distance--both/);
+  assert.match(firstLabel(result), /10 NM/);
+  result.changeUnits('km');
+  assert.match(firstLabel(result), /route-leg-distance--both/);
+  assert.match(firstLabel(result), /18.5 km/);
+});
+
+test('opposite-direction flights keep their own directional labels when selected', () => {
+  const result = render({'1': [[0, 0], [0, 10]], '2': [[0, 10], [0, 0]]});
+  result.links[0].handlers.focus();
+  assert.match(firstLabel(result), /route-leg-distance--right/);
+  result.links[1].handlers.focus();
+  assert.match(firstLabel(result), /route-leg-distance--left/);
+});

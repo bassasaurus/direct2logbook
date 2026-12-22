@@ -20,3 +20,5 @@
 [data-bs-theme="dark"] #route-globe .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: #202b39; }
 
 #route-globe .route-globe-center { display: flex; align-items: center; justify-content: center; }
+
+.route-globe-distance-marker { pointer-events: none; font: 600 12px/1.5 Arial, sans-serif; }

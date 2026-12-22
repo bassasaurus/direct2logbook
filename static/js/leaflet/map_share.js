@@ -119,6 +119,7 @@
           // The image renderer can retain the source page's dark backgrounds
           // while resolving text against the light export. Pin both colors.
           clonedMap.querySelectorAll('.route-leg-distance').forEach(function (label) {
+            label.style.setProperty('--route-label-fill', '#fff', 'important');
             label.style.setProperty('background-color', '#fff', 'important');
             label.style.setProperty('color', '#212529', 'important');
           });
@@ -140,7 +141,19 @@
     attribution.style.color = view.dark ? '#edf1f7' : '#212529';
     attribution.style.background = 'transparent'; attribution.style.opacity = '0.7';
     attribution.style.textShadow = view.dark ? '0 1px 2px #101923' : '0 1px 2px #fff';
-    host.appendChild(image); host.appendChild(attribution); document.body.appendChild(host);
+    host.appendChild(image); host.appendChild(attribution);
+    (view.labels || []).forEach(function (item) {
+      var label = document.createElement('span');
+      var direction = ['left', 'right', 'both'].includes(item.direction) ? item.direction : 'right';
+      label.className = 'route-leg-distance route-leg-distance--' + direction;
+      label.textContent = item.text;
+      Object.assign(label.style, {position: 'absolute', left: item.x + 'px', top: item.y + 'px',
+        transform: 'translate(-50%, -50%) rotate(' + item.angle + 'deg)', font: '600 12px/1.5 Arial, sans-serif',
+        color: view.dark ? '#edf1f7' : '#212529'});
+      label.style.setProperty('--route-label-fill', view.dark ? '#191f29' : '#fff');
+      host.appendChild(label);
+    });
+    document.body.appendChild(host);
     try {
       var ready = new Promise(function (resolve, reject) { image.onload = resolve; image.onerror = reject; });
       image.src = view.image; await ready;

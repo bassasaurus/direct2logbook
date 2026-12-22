@@ -1,7 +1,7 @@
 /* Optional Routes globe. The existing owner-scoped map payload remains authoritative. */
 (function (root) {
   'use strict';
-  function routeCoordinates(points) {
+  function routeCoordinates(points, evenSteps) {
     var result = [];
     points.forEach(function (point, index) {
       var end = [point[1], point[0]];
@@ -13,7 +13,9 @@
       }
       var a = vector(start), b = vector(point);
       var angle = Math.acos(Math.max(-1, Math.min(1, a.reduce(function (sum, v, i) { return sum + v * b[i]; }, 0))));
-      var steps = Math.max(1, Math.ceil(angle * 180 / Math.PI / 2));
+      var steps = Math.max(evenSteps ? 2 : 1, Math.ceil(angle * 180 / Math.PI / 2));
+      // Label paths need an exact halfway sample, including across the date line.
+      if (evenSteps && steps % 2) steps += 1;
       for (var step = 1; step <= steps; step++) {
         var t = step / steps, coordinate;
         if (Math.abs(Math.sin(angle)) < 1e-8) {
@@ -32,7 +34,31 @@
     });
     return result;
   }
-  if (typeof module !== 'undefined' && module.exports) module.exports = {routeCoordinates: routeCoordinates};
+  function routeLegLabels(points) {
+    var segments = Object.create(null);
+    for (var i = 1; i < points.length; i++) {
+      var start = points[i - 1], end = points[i];
+      var startKey = JSON.stringify(start), endKey = JSON.stringify(end);
+      if (startKey === endKey) continue;
+      var key = [startKey, endKey].sort().join('|');
+      if (segments[key]) { if (segments[key].startKey !== startKey) segments[key].both = true; continue; }
+      var path = routeCoordinates([start, end], true), middle = Math.floor(path.length / 2);
+      var radians = Math.PI / 180;
+      var haversine = Math.sin((end[0] - start[0]) * radians / 2) ** 2 +
+        Math.cos(start[0] * radians) * Math.cos(end[0] * radians) * Math.sin((end[1] - start[1]) * radians / 2) ** 2;
+      segments[key] = {startKey: startKey, both: false,
+        center: path.length === 2 ? [(path[0][0] + path[1][0]) / 2, (path[0][1] + path[1][1]) / 2] : path[middle],
+        before: path[Math.max(0, middle - 1)], after: path[Math.min(path.length - 1, middle + 1)],
+        distanceNM: 6371000 * 2 * Math.asin(Math.sqrt(Math.max(0, Math.min(1, haversine)))) / 1852};
+    }
+    return Object.keys(segments).map(function (key) { return segments[key]; });
+  }
+  function labelDirection(before, after, both) {
+    var angle = Math.atan2(after.y - before.y, after.x - before.x) * 180 / Math.PI;
+    var upright = (angle + 270) % 180 - 90;
+    return {angle: upright, direction: both ? 'both' : Math.cos((angle - upright) * Math.PI / 180) < 0 ? 'left' : 'right'};
+  }
+  if (typeof module !== 'undefined' && module.exports) module.exports = {routeCoordinates: routeCoordinates, routeLegLabels: routeLegLabels, labelDirection: labelDirection};
   if (!root.document) return;
   var document = root.document, toolbar = document.getElementById('route-map-view');
   if (!toolbar) return;
@@ -40,7 +66,8 @@
   var stage = flat.parentElement, status = document.getElementById('route-globe-status');
   var data = JSON.parse(document.getElementById('flight-map-data').textContent);
   var globe, loading, initialViewSet = false, mode = 'map';
-  var hovered = null, focused = null;
+  var hovered = null, focused = null, mapFlight = null;
+  var labelFlight = null, distanceMarkers = [], routeIds = Object.keys(data.routes);
   function isDark() { return document.documentElement.getAttribute('data-bs-theme') === 'dark'; }
   function styleURL() { return 'https://tiles.openfreemap.org/styles/' + (isDark() ? 'dark' : 'positron'); }
   function matchMapPalette() {
@@ -68,14 +95,49 @@
       }
     });
   }
+  function clearDistanceLabels() {
+    distanceMarkers.forEach(function (entry) { entry.marker.remove(); });
+    distanceMarkers = []; labelFlight = null;
+  }
+  function refreshDistanceLabels() {
+    if (!globe) return;
+    var selector = document.getElementById('distance-unit');
+    var unit = selector && selector.value || 'nm';
+    var units = {nm: [1, 'NM'], mi: [1852 / 1609.344, 'mi'], km: [1.852, 'km']};
+    var conversion = units[unit] || units.nm;
+    distanceMarkers.forEach(function (entry) {
+      var orientation = labelDirection(globe.project(entry.leg.before), globe.project(entry.leg.after), entry.leg.both);
+      entry.angle = orientation.angle; entry.direction = orientation.direction;
+      entry.label.className = 'route-leg-distance route-leg-distance--' + entry.direction + ' text-nowrap fw-semibold';
+      entry.label.textContent = (entry.leg.distanceNM * conversion[0]).toLocaleString('en-US', {maximumFractionDigits: 1}) + ' ' + conversion[1];
+      entry.marker.setRotation(entry.angle);
+    });
+  }
+  function showDistanceLabels(id) {
+    if (id === labelFlight) { refreshDistanceLabels(); return; }
+    clearDistanceLabels();
+    if (!id || !data.routes[id]) return;
+    labelFlight = id;
+    distanceMarkers = routeLegLabels(data.routes[id]).map(function (leg) {
+      var element = document.createElement('div'), label = document.createElement('span');
+      element.className = 'route-globe-distance-marker'; element.setAttribute('aria-hidden', 'true');
+      element.appendChild(label);
+      var marker = new root.maplibregl.Marker({element: element, anchor: 'center',
+        rotationAlignment: 'viewport', pitchAlignment: 'viewport', opacityWhenCovered: 0})
+        .setLngLat(leg.center).addTo(globe);
+      return {marker: marker, label: label, leg: leg};
+    });
+    refreshDistanceLabels();
+  }
   function highlight() {
     if (!globe || !globe.getLayer('route-lines')) return;
     var link = hovered || focused;
-    var ids = link ? (link.dataset.routeGroup ? (data.groups || {})[link.dataset.routeGroup] || [] : [link.dataset.flightId]) : [];
+    var ids = link ? (link.dataset.routeGroup ? (data.groups || {})[link.dataset.routeGroup] || [] : [link.dataset.flightId]) : mapFlight ? [mapFlight] : [];
     var match = ['in', ['get', 'flight'], ['literal', ids]];
     globe.setPaintProperty('route-lines', 'line-color', ids.length ? ['case', match, '#007bff', '#496b8a'] : '#496b8a');
     globe.setPaintProperty('route-lines', 'line-width', ids.length ? ['case', match, 3, 1] : 1.5);
     globe.setPaintProperty('route-lines', 'line-opacity', ids.length ? ['case', match, 1, 0.2] : 0.85);
+    showDistanceLabels(ids.length === 1 ? ids[0] : mapFlight || (routeIds.length === 1 ? routeIds[0] : null));
   }
   function home() {
     var points = data.airports.features.map(function (f) { return f.geometry.coordinates; });
@@ -129,6 +191,7 @@
       });
       globe.addSource('routes', {type: 'geojson', data: {type: 'FeatureCollection', features: features}});
       globe.addLayer({id: 'route-lines', type: 'line', source: 'routes', paint: {'line-color': '#496b8a', 'line-width': 1.5, 'line-opacity': 0.85}});
+      globe.addLayer({id: 'route-hit', type: 'line', source: 'routes', paint: {'line-width': 18, 'line-opacity': 0}});
       globe.addSource('airports', {type: 'geojson', data: data.airports});
       globe.addLayer({id: 'airport-points', type: 'circle', source: 'airports', paint: {'circle-radius': 4, 'circle-color': isDark() ? '#edf1f7' : '#fff', 'circle-stroke-color': isDark() ? '#a8c7ff' : '#344c65', 'circle-stroke-width': 1}});
       globe.addLayer({id: 'airport-codes', type: 'symbol', source: 'airports', layout: {
@@ -138,6 +201,12 @@
       if (!initialViewSet) { home(); initialViewSet = true; }
       highlight(); status.hidden = true;
     });
+    globe.on('move', refreshDistanceLabels);
+    globe.on('mousemove', 'route-hit', function (event) {
+      var id = event.features[0] && String(event.features[0].properties.flight);
+      if (id !== mapFlight) { mapFlight = id || null; highlight(); }
+    });
+    globe.on('mouseleave', 'route-hit', function () { mapFlight = null; highlight(); });
     globe.on('click', 'airport-points', function (event) {
       var feature = event.features[0], p = feature.properties, content = document.createElement('div');
       var title = document.createElement('strong'); title.textContent = (p.iata || p.icao || '') + ' — ' + (p.name || '');
@@ -171,13 +240,18 @@
     if (!globe || !globe.loaded()) throw new Error('Globe is still loading');
     var canvas = globe.getCanvas(), box = globeElement.getBoundingClientRect();
     var attribution = globeElement.querySelector('.maplibregl-ctrl-attrib-inner');
-    return {width: box.width, height: box.height,
+    var labels = distanceMarkers.filter(function (entry) { return entry.marker.getElement().style.opacity !== '0'; }).map(function (entry) {
+      var point = globe.project(entry.leg.center);
+      return {text: entry.label.textContent, x: point.x, y: point.y, angle: entry.angle, direction: entry.direction};
+    }).filter(function (label) { return label.x >= 0 && label.x <= box.width && label.y >= 0 && label.y <= box.height; });
+    return {width: box.width, height: box.height, labels: labels,
       scale: Math.max(1, Math.min(2, 1600 / Math.max(box.width, box.height))),
       image: canvas.toDataURL('image/png'), dark: isDark(),
       attribution: attribution ? attribution.textContent : 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors'};
   };
   function failure() {
     selectMode('map'); status.textContent = 'Globe is unavailable in this browser. You can still use the map.'; status.hidden = false;
+    clearDistanceLabels();
     if (globe) { globe.remove(); globe = null; initialViewSet = false; }
   }
   toolbar.addEventListener('click', function (event) {
@@ -197,6 +271,8 @@
     link.addEventListener('focus', function () { focused = link; highlight(); });
     link.addEventListener('blur', function () { focused = null; highlight(); });
   });
+  var unitForm = document.getElementById('distance-unit-form');
+  if (unitForm) unitForm.addEventListener('distanceunitchange', refreshDistanceLabels);
   new root.MutationObserver(function () {
     if (globe) globe.setStyle(styleURL(), {diff: false});
   }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-bs-theme']});
