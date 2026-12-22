@@ -1,3 +1,43 @@
+/* A full-height equilateral point makes the distance label itself directional. */
+.route-leg-distance {
+  --route-label-height: 1.5em;
+  --route-label-fill: #fff;
+  display: block;
+  position: relative;
+  height: var(--route-label-height);
+  line-height: var(--route-label-height);
+  padding: 0 .35em;
+  border-radius: .2em;
+  background: var(--route-label-fill);
+  color: #212529;
+}
+.route-leg-distance::before, .route-leg-distance::after {
+  content: '';
+  display: none;
+  position: absolute;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform: translateY(-50%);
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--route-label-height) / 2) 0;
+}
+.route-leg-distance--left, .route-leg-distance--both { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.route-leg-distance--right, .route-leg-distance--both { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.route-leg-distance--left::before, .route-leg-distance--both::before {
+  display: block;
+  right: calc(100% - 1px);
+  border-right-width: calc(var(--route-label-height) * .8660254);
+  border-right-color: var(--route-label-fill);
+}
+.route-leg-distance--right::after, .route-leg-distance--both::after {
+  display: block;
+  left: calc(100% - 1px);
+  border-left-width: calc(var(--route-label-height) * .8660254);
+  border-left-color: var(--route-label-fill);
+}
+
 .route-mileage-overlay {
   display: flex;
   flex-wrap: wrap;
@@ -127,8 +167,13 @@
   }
   html[data-bs-theme="dark"] #mapid .airport-details-elevation { color: #b1bbca; }
   html[data-bs-theme="dark"] :is(#mapid,.route-map-stage) :is(.route-mileage-overlay,.route-leg-distance) {
+    --route-label-fill: #191f29;
     background: #191f29 !important;
     color: #edf1f7;
+  }
+  html[data-bs-theme="dark"] :is(#mapid,.route-map-stage) .route-leg-distance {
+    filter: drop-shadow(.5px 0 0 #fff) drop-shadow(-.5px 0 0 #fff)
+      drop-shadow(0 .5px 0 #fff) drop-shadow(0 -.5px 0 #fff);
   }
   html[data-bs-theme="dark"] :is(#mapid,.route-map-stage) .mileage-units { background: #0f131a; }
   html[data-bs-theme="dark"] :is(#mapid,.route-map-stage) .mileage-units button { color: #b1bbca; }

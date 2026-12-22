@@ -65,7 +65,7 @@
     mymap.setView([20, 0], 2.1);
   }
 
-  function legLabel(line, start, end) {
+  function legLabel(line, start, end, bothDirections) {
     // Geodesics can split at the antimeridian. Use the longer visible piece.
     var path = line.getLatLngs().reduce(function (longest, part) {
       return part.length > longest.length ? part : longest;
@@ -75,7 +75,9 @@
     var after = mymap.project(path[middle]);
     var angle = Math.atan2(after.y - before.y, after.x - before.x) * 180 / Math.PI;
     // Keep the text upright regardless of the flight direction.
-    angle = (angle + 270) % 180 - 90;
+    var uprightAngle = (angle + 270) % 180 - 90;
+    var direction = bothDirections ? 'both' : Math.cos((angle - uprightAngle) * Math.PI / 180) < 0 ? 'left' : 'right';
+    angle = uprightAngle;
     var center = mymap.unproject(before.add(after).divideBy(2));
     var conversion = distanceUnit();
     var distance = (L.latLng(start).distanceTo(end) / 1852 * conversion[0])
@@ -83,7 +85,7 @@
     var icon = L.divIcon({
       className: '',
       iconSize: [0, 0],
-      html: '<span class="route-leg-distance position-absolute text-nowrap bg-white rounded px-1 fw-semibold" ' +
+      html: '<span class="route-leg-distance route-leg-distance--' + direction + ' position-absolute text-nowrap fw-semibold" ' +
         'style="transform: translate(-50%, -50%) rotate(' + angle + 'deg)">' +
         distance + ' ' + conversion[1] + '</span>'
     });
@@ -92,8 +94,16 @@
 
   function showLabels(id) {
     if (id && labelLegs[id] && !routeLabels[id]) {
-      routeLabels[id] = L.layerGroup(labelLegs[id].map(function (leg) {
-        return legLabel(leg.line, leg.start, leg.end);
+      var segments = Object.create(null);
+      labelLegs[id].forEach(function (leg) {
+        var startKey = JSON.stringify(leg.start), endKey = JSON.stringify(leg.end);
+        var key = [startKey, endKey].sort().join('|');
+        if (!segments[key]) segments[key] = {leg: leg, startKey: startKey, both: false};
+        else if (segments[key].startKey !== startKey) segments[key].both = true;
+      });
+      routeLabels[id] = L.layerGroup(Object.keys(segments).map(function (key) {
+        var segment = segments[key], leg = segment.leg;
+        return legLabel(leg.line, leg.start, leg.end, segment.both);
       }));
     }
     var labels = routeLabels[id] || null;

@@ -11,6 +11,7 @@
       selector.value = unit;
       buttons.forEach(function (button) { button.setAttribute('aria-pressed', String(button.value === unit)); });
       onChange();
+      form.dispatchEvent(new Event('distanceunitchange'));
     }
     form.addEventListener('submit', async function (event) {
       var unit = event.submitter && event.submitter.value;

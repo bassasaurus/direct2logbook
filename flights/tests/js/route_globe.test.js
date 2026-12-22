@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {routeCoordinates} = require('../../../static/js/route_globe.js');
+const {routeCoordinates, routeLegLabels, labelDirection} = require('../../../static/js/route_globe.js');
 
 test('globe routes convert latitude/longitude and preserve endpoints', () => {
   const result = routeCoordinates([[30, -95], [40, -74]]);
@@ -25,7 +25,7 @@ test('empty, repeated, local, and antipodal points stay finite', () => {
 
 const fs = require('node:fs');
 const vm = require('node:vm');
-function harness({unsupported = false, points = []} = {}) {
+function harness({unsupported = false, points = [], routes = {'7': [[30, -95], [40, -74]]}} = {}) {
   function element() {
     return {hidden: false, style: {}, dataset: {}, handlers: {}, attributes: {},
       children: [], classList: {toggle() {}, add() {}, remove() {}},
@@ -33,7 +33,7 @@ function harness({unsupported = false, points = []} = {}) {
       querySelector() { return this.children.at(-1); },
       setAttribute(k, v) { this.attributes[k] = v; },
       addEventListener(k, v) { this.handlers[k] = v; },
-      appendChild(child) { child.parentElement = this; },
+      appendChild(child) { child.parentElement = this; this.children.push(child); },
       getBoundingClientRect() { return {height: this.hidden ? 0 : 420, top: 250}; }};
   }
   const stage = element(), flat = element(), globe = element(), status = element(), mileage = element();
@@ -43,15 +43,17 @@ function harness({unsupported = false, points = []} = {}) {
   toolbar.querySelectorAll = () => [mapButton, globeButton];
   const link = element(); link.dataset.routeGroup = '2026';
   let dark = false, observer, map, constructed = 0, invalidated = 0;
-  const payload = {routes: {'7': [[30, -95], [40, -74]]}, groups: {'2026': ['7']}, airports: {type: 'FeatureCollection', features: points.map(coordinates => ({geometry: {coordinates}}))}};
+  const payload = {routes: routes, groups: {'2026': ['7']}, airports: {type: 'FeatureCollection', features: points.map(coordinates => ({geometry: {coordinates}}))}};
   const nodes = {'route-map-view': toolbar, mapid: flat, 'route-globe': globe, 'route-globe-status': status,
-    'flight-map-data': {textContent: JSON.stringify(payload)}, 'route-mileage': mileage};
+    'flight-map-data': {textContent: JSON.stringify(payload)}, 'route-mileage': mileage,
+    'distance-unit': {value: 'nm'}, 'distance-unit-form': element()};
   class MapStub {
     constructor(options) {
       if (unsupported) throw new Error('WebGL unavailable');
       map = this; constructed++; this.options = options; this.handlers = {}; this.sources = {}; this.layers = {background: {id: 'background', type: 'background', paint: {}}, water: {id: 'water', type: 'fill', paint: {}}}; this.paint = {};
     }
-    on(type, callback) { this.handlers[type] = callback; }
+    on(type, layer, callback) { this.handlers[callback ? type + ':' + layer : type] = callback || layer; }
+    project([lng, lat]) { return {x: lng * 4 + 400, y: 200 - lat * 4}; }
     addControl(control) { this.controls = control.onAdd(this); }
     jumpTo() {}
     fitBounds(bounds, options) { this.fitted = {bounds, options}; this.fitCount = (this.fitCount || 0) + 1; }
@@ -65,9 +67,18 @@ function harness({unsupported = false, points = []} = {}) {
     setPaintProperty(layer, property, value) { this.paint[property] = value; this.layers[layer].paint[property] = value; }
     setStyle(url) { this.styleURL = url; this.layers = {background: {id: 'background', type: 'background', paint: {}}, water: {id: 'water', type: 'fill', paint: {}}}; this.handlers['style.load'](); }
   }
+  const markers = [];
+  class MarkerStub {
+    constructor(options) { this.options = options; this.element = options.element; }
+    setLngLat(value) { this.position = value; return this; }
+    addTo() { markers.push(this); return this; }
+    setRotation(value) { this.rotation = value; return this; }
+    remove() { this.removed = true; }
+    getElement() { return this.element; }
+  }
   const root = {document: {createElement: element, getElementById: id => nodes[id], querySelectorAll: () => [link],
     documentElement: {getAttribute: () => dark ? 'dark' : 'light'}},
-    maplibregl: {Map: MapStub, NavigationControl: class {
+    maplibregl: {Map: MapStub, Marker: MarkerStub, NavigationControl: class {
       onAdd() { const box = element(); box.children = [{title: 'Zoom in'}, {title: 'Zoom out'}]; return box; }
       onRemove() {}
     },
@@ -75,7 +86,8 @@ function harness({unsupported = false, points = []} = {}) {
     MutationObserver: class {constructor(callback) { observer = callback; } observe() {}},
     mymap: {invalidateSize() { invalidated++; }}, addEventListener() {}};
   vm.runInNewContext(fs.readFileSync(require.resolve('../../../static/js/route_globe.js'), 'utf8'), {window: root});
-  return {flat, globe, status, mileage, link, get map() { return map; },
+  return {flat, globe, status, mileage, link, markers,
+    units(value) { nodes['distance-unit'].value = value; nodes['distance-unit-form'].handlers.distanceunitchange(); }, get map() { return map; },
     get constructed() { return constructed; }, get invalidated() { return invalidated; },
     click(mode) { const button = mode === 'map' ? mapButton : globeButton;
       toolbar.handlers.click({target: {closest: () => button}}); },
@@ -143,4 +155,46 @@ test('globe center control sits between the built-in zoom buttons', async () => 
   const h = harness(); h.click('globe'); await settle();
   assert.deepEqual(h.map.controls.children.map(button => button.title), ['Zoom in', 'Center Globe', 'Zoom out']);
   assert.match(h.map.controls.children[1].innerHTML, /width="18" height="18"/);
+});
+
+test('globe distance geometry merges return legs and follows the short dateline path', () => {
+  const legs = routeLegLabels([[0,170],[0,-170],[0,170]]);
+  assert.equal(legs.length, 1);
+  assert.equal(legs[0].both, true);
+  assert.ok(legs[0].distanceNM > 1200 && legs[0].distanceNM < 1202);
+  assert.ok(Math.abs(legs[0].center[0] - 180) < 1e-8);
+  assert.deepEqual(routeLegLabels([[0,0],[0,0]]), []);
+});
+
+test('globe pointers reverse when screen projection reverses while text stays upright', () => {
+  assert.deepEqual(labelDirection({x:0,y:0},{x:10,y:0},false), {angle:0,direction:'right'});
+  assert.deepEqual(labelDirection({x:10,y:0},{x:0,y:0},false), {angle:0,direction:'left'});
+  assert.equal(labelDirection({x:0,y:0},{x:10,y:0},true).direction, 'both');
+});
+
+test('single globe routes show pointed distances and update orientation and units without recreating markers', async () => {
+  const h = harness(); h.click('globe'); await settle(); h.map.handlers['style.load']();
+  assert.equal(h.markers.length, 1);
+  const marker = h.markers[0], label = marker.element.children[0];
+  assert.equal(marker.options.opacityWhenCovered, 0);
+  assert.match(label.className, /route-leg-distance--right/);
+  assert.match(label.textContent, /NM$/);
+  h.units('km'); assert.match(label.textContent, /km$/);
+  h.map.project = ([lng,lat]) => ({x:-lng,y:lat});
+  h.map.handlers.move(); assert.match(label.className, /route-leg-distance--left/);
+  assert.equal(h.markers.length, 1);
+  h.dark(); assert.equal(h.markers.length, 1);
+});
+
+test('globe overview creates distance markers only for the hovered route and clears them on leave', async () => {
+  const h = harness({routes:{'7':[[0,0],[0,10],[0,0]],'8':[[10,0],[10,20]]}});
+  h.click('globe'); await settle(); h.map.handlers['style.load']();
+  assert.equal(h.markers.length, 0);
+  h.map.handlers['mousemove:route-hit']({features:[{properties:{flight:'7'}}]});
+  assert.equal(h.markers.length, 1);
+  assert.match(h.markers[0].element.children[0].className, /route-leg-distance--both/);
+  h.map.handlers['mousemove:route-hit']({features:[{properties:{flight:'7'}}]});
+  assert.equal(h.markers.length, 1);
+  h.map.handlers['mouseleave:route-hit']();
+  assert.equal(h.markers[0].removed, true);
 });

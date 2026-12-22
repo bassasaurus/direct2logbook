@@ -7,7 +7,7 @@
 .map-share-dialog .modal-body { overflow: auto; }
 .map-share-preview { display: block; max-width: 100%; max-height: calc(100dvh - 285px); width: auto; height: auto; margin: auto; border-radius: .25rem; }
 .map-export-map { position: fixed; left: -20000px; top: 0; background: #fff; color: #212529; }
-.map-export-map .route-leg-distance { background: #fff !important; color: #212529 !important; }
+.map-export-map .route-leg-distance { --route-label-fill: #fff !important; background: #fff !important; color: #212529 !important; }
 .map-share-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .map-actions { position: absolute; top: 10px; right: 10px; z-index: 1000; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; margin: 0; }
