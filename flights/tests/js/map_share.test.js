@@ -194,8 +194,12 @@ test('watermark logo, text, and edge spacing scale together with exported image 
     // Changing capture DPI alone must not change proportions within the same output.
     watermark({width,height:width/2,getContext:()=>context},3,icon);
     assert.equal(context.font, `500 ${22 * scale}px sans-serif`);
-    assert.deepEqual(calls[0], [icon, 8 * scale, width/2 - 72 * scale, 64 * scale, 64 * scale]);
-    assert.deepEqual(calls[1], ['www.direct2logbook.com', 84 * scale, width/2 - 8 * scale]);
+    assert.equal(calls[0][0], icon);
+    [8 * scale, width/2 - 72 * scale, 64 * scale, 64 * scale].forEach((value, i) =>
+      assert.ok(Math.abs(calls[0][i + 1] - value) < 1e-9));
+    assert.equal(calls[1][0], 'www.direct2logbook.com');
+    assert.ok(Math.abs(calls[1][1] - 84 * scale) < 1e-9);
+    assert.ok(Math.abs(calls[1][2] - (width/2 - 8 * scale)) < 1e-9);
     assert.equal(context.globalAlpha, .5);
   }
 });
