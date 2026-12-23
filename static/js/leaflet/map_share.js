@@ -45,6 +45,48 @@
     context.fillText(text, alignment === 'right' ? canvas.width - 8 * scale : 8 * scale, 8 * scale); context.restore();
   }
 
+  // html2canvas does not support CSS drop-shadow. Paint the full pointed
+  // silhouette on the output canvas so the outline includes its arrow tips.
+  function drawDistanceLabels(canvas, labels, scale, dark) {
+    if (!labels.length) return canvas;
+    var context = canvas.getContext('2d');
+    labels.forEach(function (label) {
+      context.save(); context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.translate(label.x, label.y); context.rotate(label.angle * Math.PI / 180);
+      context.font = label.font || '600 12px Arial, sans-serif';
+      var height = label.height || 18, width = label.width || context.measureText(label.text).width + 8.4;
+      var x = width / 2, y = height / 2, tip = height * .8660254;
+      var left = label.direction === 'left' || label.direction === 'both';
+      var right = label.direction === 'right' || label.direction === 'both';
+      context.beginPath(); context.moveTo(-x, -y); context.lineTo(x, -y);
+      if (right) context.lineTo(x + tip, 0);
+      context.lineTo(x, y); context.lineTo(-x, y);
+      if (left) context.lineTo(-x - tip, 0);
+      context.closePath(); context.fillStyle = dark ? '#191f29' : '#fff';
+      context.strokeStyle = dark ? '#fff' : '#000'; context.lineWidth = .75;
+      context.lineJoin = 'round'; context.fill(); context.stroke();
+      context.fillStyle = dark ? '#edf1f7' : '#212529';
+      context.textAlign = 'center'; context.textBaseline = 'middle';
+      context.fillText(label.text, 0, 0); context.restore();
+    });
+    return canvas;
+  }
+
+  function mapDistanceLabels(host, environment) {
+    if (!host.querySelectorAll) return [];
+    var bounds = host.getBoundingClientRect();
+    return Array.from(host.querySelectorAll('.route-leg-distance')).map(function (label) {
+      var rect = label.getBoundingClientRect(), style = environment.getComputedStyle(label);
+      var matrix = style.transform.match(/^matrix\(([^)]+)\)/);
+      var values = matrix ? matrix[1].split(',').map(Number) : [1, 0];
+      return {text: label.textContent, x: rect.left + rect.width / 2 - bounds.left,
+        y: rect.top + rect.height / 2 - bounds.top, width: label.offsetWidth, height: label.offsetHeight,
+        angle: Math.atan2(values[1], values[0]) * 180 / Math.PI, font: style.font,
+        direction: label.classList.contains('route-leg-distance--both') ? 'both'
+          : label.classList.contains('route-leg-distance--left') ? 'left' : 'right'};
+    });
+  }
+
   function payload(file) { return {files: [file], title: 'Direct2Logbook Map', text: website}; }
 
   function ignored(element) {
@@ -56,7 +98,7 @@
 
   var renderer, brandIconPromise, imageUrl, file, generation = 0, renderSequence = 0;
   if (typeof module !== 'undefined' && module.exports) module.exports = {
-    watermark: watermark, dateHeading: dateHeading, payload: payload, ignored: ignored, snapshotView: snapshotView, captureMap: captureMap, captureGlobe: captureGlobe,
+    drawDistanceLabels: drawDistanceLabels, watermark: watermark, dateHeading: dateHeading, payload: payload, ignored: ignored, snapshotView: snapshotView, captureMap: captureMap, captureGlobe: captureGlobe,
   };
   if (!root.document) return;
   var document = root.document, source = document.currentScript.getAttribute('data-map-renderer');
@@ -112,7 +154,8 @@
       await Promise.all(ready);
       // Let Leaflet's canvas renderer paint the copied routes before capture.
       await new Promise(function (resolve) { environment.requestAnimationFrame(function () { environment.requestAnimationFrame(resolve); }); });
-      return await capture(host, {useCORS: true, allowTaint: false, logging: false, scale: view.scale,
+      var labels = mapDistanceLabels(host, environment);
+      var canvas = await capture(host, {useCORS: true, allowTaint: false, logging: false, scale: view.scale,
         width: view.width, height: view.height, windowWidth: view.windowWidth, windowHeight: view.windowHeight,
         backgroundColor: '#fff', imageTimeout: 15000, ignoreElements: ignored,
         onclone: function (copy) {
@@ -121,11 +164,13 @@
           // The image renderer can retain the source page's dark backgrounds
           // while resolving text against the light export. Pin both colors.
           clonedMap.querySelectorAll('.route-leg-distance').forEach(function (label) {
+            label.style.visibility = 'hidden';
             label.style.setProperty('--route-label-fill', '#fff', 'important');
             label.style.setProperty('background-color', '#fff', 'important');
             label.style.setProperty('color', '#212529', 'important');
           });
         }});
+      return drawDistanceLabels(canvas, labels, view.scale, false);
     } finally { exported.remove(); host.remove(); }
   }
 
@@ -159,9 +204,13 @@
     try {
       var ready = new Promise(function (resolve, reject) { image.onload = resolve; image.onerror = reject; });
       image.src = view.image; await ready;
-      return await capture(host, {useCORS: true, logging: false, scale: view.scale, width: view.width, height: view.height,
+      var canvas = await capture(host, {useCORS: true, logging: false, scale: view.scale, width: view.width, height: view.height,
         backgroundColor: view.dark ? '#101923' : '#e9eef4',
-        onclone: function (copy) { copy.getElementById(host.id).style.left = '0'; }});
+        onclone: function (copy) {
+          var cloned = copy.getElementById(host.id); cloned.style.left = '0';
+          cloned.querySelectorAll('.route-leg-distance').forEach(function (label) { label.style.visibility = 'hidden'; });
+        }});
+      return drawDistanceLabels(canvas, view.labels || [], view.scale, view.dark);
     } finally { host.remove(); }
   }
 
