@@ -2,28 +2,30 @@
   'use strict';
   var website = 'https://www.direct2logbook.com';
 
-  function watermark(canvas, scale, icon, dark) {
+  function watermark(canvas, _scale, icon, dark) {
     var context = canvas.getContext('2d');
     var text = 'www.direct2logbook.com';
     context.save();
     // html2canvas leaves its scale on the context; draw in output pixels.
     context.setTransform(1, 0, 0, 1, 0, 0);
-    var fontSize = 22 * scale;
+    // Size the whole brand block relative to the exported image, not capture DPI.
+    var brandScale = canvas.width / 1000;
+    var fontSize = 22 * brandScale;
     context.font = '500 ' + fontSize + 'px sans-serif';
-    var iconSpace = icon ? 76 * scale : 0;
-    var available = canvas.width - 16 * scale - iconSpace, measured = context.measureText(text).width;
+    var iconSpace = icon ? 76 * brandScale : 0;
+    var available = canvas.width - 16 * brandScale - iconSpace, measured = context.measureText(text).width;
     if (available > 0 && measured > available) {
       context.font = '500 ' + (fontSize * available / measured) + 'px sans-serif';
     }
-    var x = 8 * scale, y = canvas.height - 8 * scale;
+    var x = 8 * brandScale, y = canvas.height - 8 * brandScale;
     context.fillStyle = dark ? '#edf1f7' : '#202936';
     context.globalAlpha = 0.5;
     context.shadowColor = dark ? 'rgba(0,0,0,0.9)' : 'rgba(255,255,255,0.9)';
-    context.shadowBlur = 1.5 * scale;
+    context.shadowBlur = 1.5 * brandScale;
     context.textAlign = 'left';
     context.textBaseline = 'bottom';
     if (icon) {
-      var iconWidth = 64 * scale, iconHeight = iconWidth * ((icon.height || 1) / (icon.width || 1));
+      var iconWidth = 64 * brandScale, iconHeight = iconWidth * ((icon.height || 1) / (icon.width || 1));
       context.drawImage(icon, x, y - iconHeight, iconWidth, iconHeight);
     }
     context.fillText(text, x + iconSpace, y);

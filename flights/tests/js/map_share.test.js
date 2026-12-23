@@ -109,7 +109,7 @@ test('app icon sits to the left of the watermark text at the same subtle opacity
   const context = {save() {}, restore() {}, setTransform() {}, measureText:()=>({width:210}),
     drawImage(...args) {calls.push({kind:'icon',args,alpha:this.globalAlpha});},
     fillText(...args) {calls.push({kind:'text',args,alpha:this.globalAlpha});}};
-  watermark({width:800,height:400,getContext:()=>context},1,icon);
+  watermark({width:1000,height:400,getContext:()=>context},1,icon);
   assert.deepEqual(calls[0],{kind:'icon',args:[icon,8,328,64,64],alpha:0.5});
   assert.deepEqual(calls[1],{kind:'text',args:['www.direct2logbook.com',84,392],alpha:0.5});
   assert.equal(context.font,'500 22px sans-serif');
@@ -183,5 +183,23 @@ test('globe export preserves pointed labels from the frozen view in both themes'
     assert.equal(label.style.transform, 'translate(-50%, -50%) rotate(-30deg)');
     assert.equal(label.style['--route-label-fill'], dark ? '#191f29' : '#fff');
     assert.equal(label.style.color, dark ? '#edf1f7' : '#212529');
+  }
+});
+
+test('watermark logo, text, and edge spacing scale together with exported image width', () => {
+  for (const width of [400, 800, 1600]) {
+    const scale = width / 1000, icon = {}, calls = [];
+    const context = {save() {}, restore() {}, setTransform() {}, measureText:()=>({width:100}),
+      drawImage(...args) { calls.push(args); }, fillText(...args) { calls.push(args); }};
+    // Changing capture DPI alone must not change proportions within the same output.
+    watermark({width,height:width/2,getContext:()=>context},3,icon);
+    assert.equal(context.font, `500 ${22 * scale}px sans-serif`);
+    assert.equal(calls[0][0], icon);
+    [8 * scale, width/2 - 72 * scale, 64 * scale, 64 * scale].forEach((value, i) =>
+      assert.ok(Math.abs(calls[0][i + 1] - value) < 1e-9));
+    assert.equal(calls[1][0], 'www.direct2logbook.com');
+    assert.ok(Math.abs(calls[1][1] - 84 * scale) < 1e-9);
+    assert.ok(Math.abs(calls[1][2] - (width/2 - 8 * scale)) < 1e-9);
+    assert.equal(context.globalAlpha, .5);
   }
 });
