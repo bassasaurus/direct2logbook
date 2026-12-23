@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {watermark, payload, ignored} = require('../../../static/js/leaflet/map_share.js');
+const {watermark, payload, ignored, drawDistanceLabels} = require('../../../static/js/leaflet/map_share.js');
 
 test('watermark is drawn in output pixels at bottom left, without quotation marks', () => {
   const calls = [];
@@ -119,7 +119,7 @@ const {captureGlobe} = require('../../../static/js/leaflet/map_share.js');
 function globeCapture(fail) {
   const nodes = [];
   const environment = {document: {body: {appendChild() {}}, createElement(kind) {
-    const node = {kind, style: {setProperty(name, value) { this[name] = value; }}, children: [], setAttribute() {}, appendChild(child) {this.children.push(child);},
+    const node = {kind, getContext: () => labelContext(), style: {setProperty(name, value) { this[name] = value; }}, children: [], setAttribute() {}, appendChild(child) {this.children.push(child);},
       remove() {this.removed = true;}};
     if (kind === 'img') Object.defineProperty(node, 'src', {set(value) {this.imageSource = value; queueMicrotask(() => this.onload());}});
     nodes.push(node); return node;
@@ -202,4 +202,49 @@ test('watermark logo, text, and edge spacing scale together with exported image 
     assert.ok(Math.abs(calls[1][2] - (width/2 - 8 * scale)) < 1e-9);
     assert.equal(context.globalAlpha, .5);
   }
+});
+
+function labelContext() {
+  const calls = [];
+  const context = {calls, measureText: () => ({width: 40})};
+  for (const name of ['save','restore','setTransform','translate','rotate','beginPath','moveTo','lineTo','closePath','fill','stroke','fillText']) {
+    context[name] = (...args) => calls.push({name, args, stroke: context.strokeStyle, fill: context.fillStyle});
+  }
+  return context;
+}
+
+test('export paints outlines around the full distance silhouette in both themes and at capture scale', () => {
+  for (const dark of [false, true]) for (const direction of ['left', 'right', 'both']) {
+    const context = labelContext(), canvas = {getContext: () => context};
+    assert.equal(drawDistanceLabels(canvas, [{text:'125 NM', x:100, y:80, angle:30, direction}], 2, dark), canvas);
+    assert.deepEqual(context.calls.find(c => c.name === 'setTransform').args, [2,0,0,2,0,0]);
+    assert.deepEqual(context.calls.find(c => c.name === 'translate').args, [100,80]);
+    assert.equal(context.calls.find(c => c.name === 'stroke').stroke, dark ? '#fff' : '#000');
+    assert.equal(context.calls.find(c => c.name === 'fill').fill, dark ? '#191f29' : '#fff');
+    const tips = context.calls.filter(c => c.name === 'lineTo' && c.args[1] === 0);
+    assert.equal(tips.length, direction === 'both' ? 2 : 1);
+    assert.equal(tips.some(c => c.args[0] < 0), direction !== 'right');
+    assert.equal(tips.some(c => c.args[0] > 0), direction !== 'left');
+    assert.deepEqual(context.calls.find(c => c.name === 'fillText').args, ['125 NM',0,0]);
+  }
+});
+
+test('flat-map export captures label positions and paints the outline after rendering the map', async () => {
+  const s = mapCapture(1000,500,4.5), context = labelContext();
+  const label = {textContent:'125 NM', offsetWidth:48, offsetHeight:18,
+    getBoundingClientRect: () => ({left:-19900, top:71, width:48, height:18}),
+    classList:{contains: name => name === 'route-leg-distance--left'}};
+  s.host.getBoundingClientRect = () => ({left:-20000,top:0});
+  s.host.querySelectorAll = () => [label];
+  s.environment.getComputedStyle = () => ({transform:'matrix(1, 0, 0, 1, 0, 0)',font:'600 12px Arial'});
+  const canvas = {getContext: () => context};
+  await captureMap(s.map, async (host, options) => {
+    const style = {setProperty() {}};
+    options.onclone({getElementById: () => ({style:{},querySelectorAll: () => [{style}]})});
+    assert.equal(style.visibility,'hidden');
+    return canvas;
+  }, {environment:s.environment});
+  assert.deepEqual(context.calls.find(c => c.name === 'translate').args,[124,80]);
+  assert.equal(context.calls.find(c => c.name === 'stroke').stroke,'#000');
+  assert.equal(s.hostRemoved,true);
 });
