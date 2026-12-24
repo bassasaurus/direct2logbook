@@ -240,13 +240,15 @@ def prepare_export(user, *, sample=False, include_training=False, sections=None,
             snapshot = scalar_data(record)
             snapshot.aircraft_type = aircraft_data(record.aircraft_type)
             balances.append(snapshot)
-    from .markers import resolve_markers
-    plan = resolve_markers(user, markers)
-    included_ids = {row.pk for row in selected}
-    visible_markers = tuple(item for item in plan.entries if item['included'] and item['flight_id'] in included_ids)
-    marker_warnings = list(plan.warnings)
-    if any(item['included'] and item['flight_id'] not in included_ids for item in plan.entries):
-        marker_warnings.append('Some markers are outside the flights included in this export and have been omitted.')
+    visible_markers, marker_warnings = (), []
+    if markers:
+        from .markers import resolve_markers
+        plan = resolve_markers(user, markers)
+        included_ids = {row.pk for row in selected}
+        visible_markers = tuple(item for item in plan.entries if item['included'] and item['flight_id'] in included_ids)
+        marker_warnings = list(plan.warnings)
+        if any(item['included'] and item['flight_id'] not in included_ids for item in plan.entries):
+            marker_warnings.append('Some markers are outside the flights included in this export and have been omitted.')
     return ExportData(
         user=SimpleNamespace(pk=user.pk, first_name=user.first_name, last_name=user.last_name),
         as_of=datetime.date.today(), sections=chosen, include_training=include_training, sample=sample, layout=layout,
