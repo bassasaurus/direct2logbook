@@ -12,6 +12,20 @@ class OptionalPDFSectionsField(forms.MultipleChoiceField):
 
 
 class PDFExportForm(forms.Form):
+    markers = forms.JSONField(required=False, widget=forms.HiddenInput)
+    remember_markers = forms.BooleanField(required=False)
+
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_markers(self):
+        from .markers import validate_config
+        config = self.cleaned_data.get('markers')
+        if config and self.user is None:
+            raise forms.ValidationError('Sign in to choose Logbook Markers.')
+        return validate_config(config, self.user)
+
     layout = forms.ChoiceField(choices=LAYOUT_CHOICES, initial='standard', required=False,
         widget=forms.Select(attrs={'class': 'form-select'}))
 

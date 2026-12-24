@@ -14,7 +14,7 @@
 <form method="post">{% csrf_token %}{{ instructor_details_form.non_field_errors }}
 {% for field in instructor_detail_fields %}<div class="mb-3">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
 <button class="btn btn-primary" type="submit">Review Endorsement</button></form>
-<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}">
+<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=year-selector-1">
 <script src="{% static 'js/endorsement_month.js' %}" defer></script>
 <script src="{% static 'js/instructor_certificate.js' %}" defer></script>
 <script src="{% static 'js/instructor_sign.js' %}?v=signature-landscape-9" defer></script>
