@@ -304,3 +304,23 @@ class LogbookMarkerTests(TestCase):
             response=self.client.get(reverse('pdf_marker_choices'),{'date':value})
             self.assertEqual(response.status_code,200)
             self.assertEqual(response.json()['flights'],[])
+
+    def test_saved_marker_preferences_are_inspectable_but_readonly_in_admin(self):
+        from django.contrib import admin
+        from operations.admin_utils import ReadOnlyRecordAdmin
+        view = admin.site._registry[LogbookMarkerPreferences]
+        self.assertIsInstance(view, ReadOnlyRecordAdmin)
+        self.assertFalse(view.has_add_permission(None))
+        self.assertFalse(view.has_change_permission(None))
+        self.assertFalse(view.has_delete_permission(None))
+        self.assertIsNone(view.actions)
+        item = LogbookMarkerPreferences.objects.create(user=self.user, config=self.config())
+        self.user.is_staff = self.user.is_superuser = True
+        self.user.save(update_fields=['is_staff', 'is_superuser'])
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse('admin:pdf_output_logbookmarkerpreferences_changelist')).status_code, 200)
+        url = reverse('admin:pdf_output_logbookmarkerpreferences_change', args=[item.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.post(url, {'config':'{}'}).status_code, 403)
+        item.refresh_from_db()
+        self.assertEqual(item.config, self.config())
