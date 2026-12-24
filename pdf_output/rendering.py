@@ -43,6 +43,8 @@ class PageWidthTable(Flowable):
         try:
             self.canv.scale(self.scale, self.scale)
             self.table.drawOn(self.canv, 0, 0)
+            from .marker_rendering import record_table_markers
+            record_table_markers(self.table, self.canv)
         finally:
             self.canv.restoreState()
 
@@ -85,18 +87,21 @@ def render_pdf(data):
     user = data.user
     sample, include_training, layout = data.sample, data.include_training, data.layout
     chosen_sections = data.sections
+    from .marker_rendering import MarkerNavigation, MarkerIndex, MARKER_MARGIN
     buffer = BytesIO()
     doc = SimpleDocTemplate(
         buffer,
         pagesize=landscape(letter),
         leftMargin=0.3 * inch,
-        rightMargin=0.3 * inch,
+        rightMargin=MARKER_MARGIN if data.markers else 0.3 * inch,
         topMargin=0.5 * inch,
         bottomMargin=1.25 * inch,
     )
     styles = getSampleStyleSheet()
 
     story = []
+    marker_navigation = MarkerNavigation(data.markers)
+
 
     # cover page starts here
     def title_page(canvas, doc_):
@@ -374,7 +379,7 @@ def render_pdf(data):
         opening_balances = data.opening_balances
         logbook_spreads = traditional_logbook(flight_objects, doc.width - 12, doc.height - 12,
             lessons=lesson_records, include_remarks='remarks' in chosen_sections,
-            opening_balances=opening_balances)
+            opening_balances=opening_balances, marker_navigation=marker_navigation)
         if logbook_spreads:
             story.append(AlignTraditionalSpread())
             story.extend(logbook_spreads)
@@ -597,12 +602,16 @@ def render_pdf(data):
             table_data = [logbook_header] + [logbook_display_rows[idx]
                                              for idx in rows_this_page]
             if include_training:
-                page_table, _ = display_table(logbook_header, logbook_display_rows, lesson_rows,
+                page_table, page_groups = display_table(logbook_header, logbook_display_rows, lesson_rows,
                     rows_this_page, col_widths, proto_style, scale)
             else:
                 page_table = Table(table_data, colWidths=col_widths,
                                    repeatRows=1, hAlign='LEFT')
                 page_table.setStyle(proto_style)
+            if data.markers:
+                page_table.marker_navigation = marker_navigation
+                positions = [group[0] for group in page_groups] if include_training else range(1, len(rows_this_page) + 1)
+                page_table.marker_rows = [(position, flight_objects[index].pk) for position, index in zip(positions, rows_this_page)]
             page_chunks.append(page_table)
             page_row_indices.append([display_row_map[idx]
                                     for idx in rows_this_page])
@@ -723,6 +732,17 @@ def render_pdf(data):
     if not story:
         story.append(Paragraph('No Records for the Selected Portions', styles['Heading2']))
 
+    if marker_navigation.entries or data.marker_warnings:
+        if story:
+            story.append(PageBreak())
+        story.append(Paragraph('Logbook Markers', styles['Heading2']))
+        story.append(Paragraph('Vertical marker labels point to their matching flight rows. PDF bookmarks link to those records.', styles['Normal']))
+        story.append(Spacer(1, 10))
+        if marker_navigation.entries:
+            story.append(MarkerIndex(marker_navigation))
+        for warning in data.marker_warnings:
+            story.append(Paragraph(escape(warning), styles['Normal']))
+
     # build pdf
     if layout == 'traditional':
         def begin_traditional_page(canvas, doc_):
@@ -733,12 +753,14 @@ def render_pdf(data):
                 return
             footer = title_page if doc.page == 1 and 'cover' in chosen_sections else add_later_page_number
             footer(doc.canv, doc)
+            marker_navigation.draw_page(doc.canv, doc)
 
         # Draw after the table identifies its side. Physical odd/even page numbers
         # are unreliable when optional cover or totals pages precede the spreads.
         doc.afterPage = finish_traditional_page
         doc.multiBuild(story, onFirstPage=begin_traditional_page, onLaterPages=begin_traditional_page)
     else:
+        doc.afterPage = lambda: marker_navigation.draw_page(doc.canv, doc)
         doc.multiBuild(story, onFirstPage=title_page if 'cover' in chosen_sections else add_later_page_number,
                        onLaterPages=add_later_page_number)
 

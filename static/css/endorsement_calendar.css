@@ -25,3 +25,18 @@
 .endorsement-duration { appearance: textfield; -moz-appearance: textfield; }
 .endorsement-duration::-webkit-inner-spin-button,
 .endorsement-duration::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* A direct year choice replaces the narrow numeric spinner in shared calendars. */
+.endorsement-calendar .flatpickr-current-month {
+  display: flex; align-items: center; justify-content: center; gap: .25rem;
+}
+.endorsement-calendar .endorsement-calendar-year {
+  display: inline-block; width: auto; max-width: 6rem; height: auto;
+  padding-top: .15rem; padding-bottom: .15rem; padding-left: .35rem;
+  font-family: inherit; font-size: inherit; line-height: 1.4;
+  background-color: var(--bs-body-bg, #fff); color: var(--bs-body-color, #212529);
+  border-color: var(--bs-border-color, #dee2e6); vertical-align: middle;
+}
+.endorsement-calendar .endorsement-calendar-year option {
+  background: var(--bs-body-bg, #fff); color: var(--bs-body-color, #212529);
+}

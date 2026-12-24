@@ -1,8 +1,8 @@
 {% load static %}
 <link rel="stylesheet" href="{% static 'vendor/flatpickr/flatpickr.min.css' %}">
-<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=month-grid-1">
+<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=year-selector-1">
 <script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
-<script src="{% static 'js/endorsement_calendar.js' %}" defer></script>
+<script src="{% static 'js/endorsement_calendar.js' %}?v=year-selector-1" defer></script>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
     window.setupEndorsementCalendar(document.getElementById("{{ datepicker_id|default:'id_date'|escapejs }}"));
