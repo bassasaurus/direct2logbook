@@ -12,7 +12,8 @@ MARKER_MARGIN = 1.2 * inch
 
 class MarkerNavigation:
     def __init__(self, entries):
-        self.entries = [dict(item, ordinal=index, page=None) for index, item in enumerate(entries, 1) if item['included']]
+        self.entries = [dict(item, ordinal=index, page=None)
+                        for index, item in enumerate((item for item in entries if item['included']), 1)]
         self.by_flight, self.pages = {}, {}
         for item in self.entries:
             self.by_flight.setdefault(item['flight_id'], []).append(item)
@@ -35,9 +36,11 @@ class MarkerNavigation:
             return
         grouped = {}
         for item, target in entries:
-            group = grouped.setdefault(item['flight_id'], [dict(item), target, []])
+            group = grouped.setdefault(item['flight_id'], [dict(item), target, [], []])
             group[2].append(item['label'])
-        entries = [(dict(item, label=' / '.join(labels)), target) for item, target, labels in grouped.values()]
+            group[3].append(item['ordinal'])
+        entries = [(dict(item, label=' / '.join(labels), ordinals=numbers), target)
+                   for item, target, labels, numbers in grouped.values()]
         width, height = doc.pagesize
         low, high = 90, height - 40
         # Pack vertical labels into parallel lanes. Every box must cover its
@@ -47,23 +50,25 @@ class MarkerNavigation:
         for font_size in (8.5, 8, 7, 6, 5, 4, 3, 2, 1):
             occupied, candidate = [[] for _ in range(lanes)], []
             for item, target in entries:
-                length = stringWidth(item['label'], 'Helvetica-Bold', font_size) + 10
+                label_length = stringWidth(item['label'], 'Helvetica-Bold', font_size) + 10
+                badge_space = 12 * len(item['ordinals'])
+                length = label_length + badge_space
                 choices = []
                 for lane, intervals in enumerate(occupied):
                     start = low
                     for bottom, top in sorted(intervals) + [(high, high)]:
                         if bottom - start >= length:
-                            earliest = max(start, target - length + 4)
-                            latest = min(bottom - length, target - 4)
+                            earliest = max(start, target - badge_space - label_length + 4)
+                            latest = min(bottom - length, target - badge_space - 4)
                             if earliest <= latest:
-                                position = max(earliest, min(target - length / 2, latest))
-                                choices.append((abs(position + length / 2 - target), lane, position))
+                                position = max(earliest, min(target - badge_space - label_length / 2, latest))
+                                choices.append((abs(position + badge_space + label_length / 2 - target), lane, position))
                         start = top + 4
                 if not choices:
                     break
                 _, lane, bottom = min(choices)
                 occupied[lane].append((bottom, bottom + length))
-                candidate.append((item, target, lane, bottom, length, font_size))
+                candidate.append((item, target, lane, bottom + badge_space, label_length, font_size))
             else:
                 placements = candidate
                 break
@@ -78,6 +83,15 @@ class MarkerNavigation:
             canvas.setFillColor(colors.HexColor('#f3f3f3'))
             canvas.setLineWidth(.7)
             canvas.roundRect(x, bottom, 12, length, 1, stroke=1, fill=1)
+            # Keep index references outside the vertical label, upright and readable.
+            for index, ordinal in enumerate(item['ordinals']):
+                circle_y = bottom - 7 - index * 12
+                canvas.setFillColor(colors.white)
+                canvas.circle(x + 6, circle_y, 5, stroke=1, fill=1)
+                canvas.setFillColor(colors.black)
+                badge_size = min(6.5, 8 / stringWidth(str(ordinal), 'Helvetica-Bold', 1))
+                canvas.setFont('Helvetica-Bold', badge_size)
+                canvas.drawCentredString(x + 6, circle_y - badge_size * .32, str(ordinal))
             # A filled triangle shares the box edge and points at the exact row.
             # Slightly overlap the border to avoid a visible seam at its base.
             triangle = canvas.beginPath()
