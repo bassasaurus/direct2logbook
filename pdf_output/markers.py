@@ -34,7 +34,7 @@ def validate_config(config, user):
         return {}
     checks, rules = config.get('checkrides', []), config.get('rules', [])
     if not isinstance(checks, list) or len(checks) > 50 or not isinstance(rules, list) or len(rules) > 20:
-        raise ValidationError('Use at most 50 checkrides and 20 milestone rules.')
+        raise ValidationError('Use at most 50 custom flight markers and 20 milestone rules.')
     aircraft_ids = _ids(config.get('first_aircraft', []))
     if set(aircraft_ids) - set(Aircraft.objects.filter(user=user, pk__in=aircraft_ids).values_list('pk', flat=True)):
         raise ValidationError('Choose aircraft from your own logbook.')
@@ -56,20 +56,20 @@ def validate_config(config, user):
     cleaned_checks, flight_ids = [], []
     for item in checks:
         if not isinstance(item, dict):
-            raise ValidationError('Choose valid checkride details.')
+            raise ValidationError('Choose valid flight marker details.')
         flight_id = _ids([item.get('flight_id')])[0]
         category = item.get('category')
-        if category not in ('initial_passed', 'initial_failed', 'other_failed'):
-            raise ValidationError('Choose an initial certificate/rating checkride or a failed FAA checkride.')
+        if category not in ('custom', 'initial_passed', 'initial_failed', 'other_failed'):
+            raise ValidationError('Choose a valid flight marker type.')
         label = ' '.join(str(item.get('label', '')).split())
         if not label or len(label) > 70:
-            raise ValidationError('Give each checkride a label of 1–70 characters.')
+            raise ValidationError('Give each flight marker a label of 1–70 characters.')
         if flight_id in flight_ids:
-            raise ValidationError('Add each checkride flight only once.')
+            raise ValidationError('Add each custom flight marker only once.')
         flight_ids.append(flight_id)
         cleaned_checks.append({'flight_id': flight_id, 'category': category, 'label': label})
     if set(flight_ids) - set(Flight.objects.filter(user=user, pk__in=flight_ids).exclude(simulator=True).values_list('pk', flat=True)):
-        raise ValidationError('Choose checkride flights from your own flight logbook.')
+        raise ValidationError('Choose marker flights from your own flight logbook.')
     cleaned_rules = []
     for item in rules:
         if not isinstance(item, dict):
@@ -126,10 +126,12 @@ def resolve_markers(user, config, *, validated=False):
     by_id = {flight.pk: flight for flight in flights}
     entries, warnings = [], []
 
-    def add(key, flight, label):
+    def add(key, flight, label, rule_index=None):
         entries.append({'key': key, 'flight_id': flight.pk, 'number': flight.logbook_number,
                         'date': flight.date.isoformat(), 'route': flight.route,
                         'label': config.get('labels', {}).get(key, label), 'included': key not in config.get('excluded', [])})
+        if rule_index is not None:
+            entries[-1]['rule_index'] = rule_index
 
     for certificate in config.get('certificates', []):
         name = certificate['certificate']
@@ -138,7 +140,7 @@ def resolve_markers(user, config, *, validated=False):
             add(f'certificate:{name}', flight, CERTIFICATES[name])
     for check in config['checkrides']:
         category = check['category']
-        if not ((config['primary'] and category.startswith('initial_')) or
+        if not (category == 'custom' or (config['primary'] and category.startswith('initial_')) or
                 (config['failed'] and category.endswith('_failed'))):
             continue
         flight = by_id.get(check['flight_id'])
@@ -153,7 +155,7 @@ def resolve_markers(user, config, *, validated=False):
                 warnings.append(f'{flight.aircraft_type}: previous totals exist; this marks the first dated flight, not a verified first-ever flight.')
         else:
             warnings.append('A selected aircraft has no dated flight to mark.')
-    for rule in config['rules']:
+    for rule_index, rule in enumerate(config['rules']):
         metric, engine, role, aircraft_id = rule['metric'], rule['engine'], rule['role'], rule['aircraft_id']
         def matches(row):
             return (not aircraft_id or row.aircraft_type_id == aircraft_id) and (not engine or getattr(row.aircraft_type, engine))
@@ -182,7 +184,7 @@ def resolve_markers(user, config, *, validated=False):
             identity = {key: value for key, value in rule.items() if key != 'label'}
             key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:16]
             if not any(item['key'] == f'milestone:{key}' for item in entries):
-                add(f'milestone:{key}', found, label)
+                add(f'milestone:{key}', found, label, rule_index=rule_index)
         else:
             warnings.append(f'{label}: not yet reached.')
     entries.sort(key=lambda item: (item['date'], item['flight_id'], item['key']))

@@ -6,9 +6,9 @@
   var aircraft = [], flights = [], loaded = false, loading = null, labels = {}, excluded = new Set();
   var status = document.getElementById('marker-status');
   var checks = document.getElementById('marker-checkrides'), rules = document.getElementById('marker-rules');
-  var results = document.getElementById('marker-preview-results'), searchGeneration = 0, previewGeneration = 0;
+  var previewGeneration = 0, previewTimer, previewTargets = [];
   var certificateOptions = [['private','Private'],['instrument','Instrument'],['commercial','Commercial'],['multi_engine','Multi Engine'],['cfi','CFI']];
-  var certificateControls = [];
+  var certificateControls = [], customMarkerNumber=0, includeLegacyFailed=true;
   var metrics = [['total_time','Total Time'],['pilot_in_command','PIC'],['second_in_command','SIC'],['cross_country','Cross-Country'],['night','Night'],['instrument','Actual Instrument'],['simulated_instrument','Simulated Instrument'],['dual','Dual Received'],['instructor','Instructor'],['solo','Solo']];
 
   function element(tag, text, className) {
@@ -45,20 +45,73 @@
   function addCheckride(item) {
     item = item || {};
     var flight = select('Flight',flightChoices(),item.flight_id);
-    var category = item.category || 'other_failed';
-    var label = input('Marker Label','text',item.label,'Failed FAA Checkride'); label.control.maxLength = 70;
-    var row = addRow(checks,[flight,label]); row.read = function () { return {flight_id:Number(flight.control.value),category:category,label:label.control.value}; };
+    var category = item.category || 'custom';
+    var day=input('Date','text','','Select Date');
+    day.control.dataset.dateNotFuture='true'; day.control.id='marker-custom-date-'+(++customMarkerNumber);
+    day.control.setAttribute('aria-label','Marker Date');
+    var label = input('Marker Label','text',item.label,'Custom Marker'); label.control.maxLength = 70;
+    var row = addRow(checks,[day,flight,label]); row.read = function () { return {flight_id:Number(flight.control.value),category:category,label:label.control.value.trim() || 'Custom Marker'}; };
     flight.control.dataset.markerFlight = '1';
-    attachPreview(row, function () { return label.control.value.trim() || 'Failed FAA Checkride'; });
+    attachPreview(row, function () { return (label.control.value.trim() || 'Custom Marker')+(category.endsWith('_failed') ? ' — Failed' : ''); }, function (entry) { return entry.key==='checkride:'+flight.control.value; });
+    var message=element('p','','small text-muted mb-1'); row.markerActions.before(message);
+    var selectedFlight=flights.find(function (f) { return f.id===item.flight_id; });
+    if (window.setupEndorsementCalendar) {
+      window.setupEndorsementCalendar(day.control,{static:true});
+      var wrapper=day.control.closest('.flatpickr-wrapper'); if (wrapper) wrapper.style.display='block';
+    }
+    if (selectedFlight) {
+      if (day.control._flatpickr) day.control._flatpickr.setDate(selectedFlight.date,false,'Y-m-d');
+      else day.control.value=selectedFlight.date;
+    }
+    var dateGeneration=0;
+    day.control.addEventListener('change',async function () {
+      var generation=++dateGeneration, value=day.control.value.trim();
+      flight.control.replaceChildren();
+      function options(rows) {
+        flight.control.replaceChildren();
+        [['','Choose a Flight']].concat(rows.map(function (f) { return [f.id,f.label]; })).forEach(function (item) { var option=element('option',item[1]); option.value=item[0]; flight.control.appendChild(option); });
+        if (rows.length===1) flight.control.value=String(rows[0].id);
+      }
+      if (!value) { options(flights); message.textContent=''; changed(); return; }
+      flight.control.disabled=true; message.textContent='Loading Flights'; changed();
+      try {
+        var response=await fetch(panel.dataset.choicesUrl+'?date='+encodeURIComponent(value),{credentials:'same-origin',cache:'no-store'});
+        var data=await response.json(); if (generation!==dateGeneration) return;
+        if (!response.ok) throw Error(data.message || 'Unable to Load Flights.');
+        data.flights.forEach(function (f) { if (!flights.some(function (existing) { return existing.id===f.id; })) flights.push(f); });
+        options(data.flights); message.textContent=data.flights.length ? '' : 'No Flights on This Date.'; changed();
+      } catch (error) { if (generation===dateGeneration) message.textContent=error.message; }
+      finally { if (generation===dateGeneration) flight.control.disabled=false; }
+    });
+    flight.control.addEventListener('change',function () {
+      var selected=flights.find(function (f) { return String(f.id)===flight.control.value; });
+      if (selected && day.control._flatpickr) day.control._flatpickr.setDate(selected.date,false,'Y-m-d');
+    });
   }
-  function attachPreview(row, readLabel) {
-    var preview = window.createLogbookMarkerPreview({inline:!!row.markerActions});
-    (row.markerActions || row).appendChild(preview.node);
-    function update() { preview.update(readLabel()); }
-    row.addEventListener('input', update);
-    row.addEventListener('change', update);
-    update();
+  function attachPreview(row, readLabels, matches) {
+    var body = element('div','','flex-grow-1'); body.style.minWidth='0';
+    while (row.firstChild) body.appendChild(row.firstChild);
+    var previews = element('div','','d-flex flex-wrap justify-content-end gap-1 flex-shrink-0');
+    previews.style.maxWidth='40%';
+    var matching = element('div','','small text-muted mt-1'); matching.dataset.markerResult='1';
+    row.classList.add('d-flex','align-items-center','gap-2');
+    body.appendChild(matching); row.appendChild(body); row.appendChild(previews);
+    var target = {row:row, entries:[], matches:matches, matching:matching, update:function () {
+      var values = readLabels(); if (!Array.isArray(values)) values=values ? [values] : [];
+      previews.replaceChildren();
+      values.forEach(function (label, index) {
+        var preview=window.createLogbookMarkerPreview({inline:true});
+        previews.appendChild(preview.node);
+        var entry=typeof label==='object' ? target.entries.find(function (item) { return item.rule_index===label.ruleIndex; }) : target.entries[index];
+        preview.update(entry ? entry.label : typeof label==='object' ? label.label : label);
+      });
+    }};
+    previewTargets.push(target); target.update(); return target;
   }
+  function totalHours() {
+    return document.getElementById('marker-total-hours').value.split(';').map(function (v) { return v.trim().replace(/,/g,''); }).filter(Boolean);
+  }
+  function hoursLabel(value) { return Number(value).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})+' hr Total Time'; }
   function addRule(item) {
     item = item || {};
     var hours = input('Hours','number',item.hours,'1000');
@@ -82,25 +135,35 @@
       parts.push(metrics.find(function (item) { return item[0] === (role.control.value || metric.control.value); })[1]);
       if (air.control.value) parts.push(aircraft.find(function (item) { return String(item.id) === air.control.value; }).aircraft_type);
       return parts.join(' ');
-    });
+    }, function (entry, cfg) { return entry.rule_index===cfg.rules.length-rules.children.length+Array.from(rules.children).indexOf(row); });
   }
   function config() {
     if (!document.getElementById('markers-enabled').checked) return {};
-    var milestones = document.getElementById('marker-total-hours').value.split(';').map(function (v) { return v.trim().replace(/,/g,''); }).filter(Boolean).map(function (hours) { return {hours:hours,metric:'total_time',engine:'',role:'',aircraft_id:null,label:''}; });
+    var milestones = totalHours().map(function (hours) { return {hours:hours,metric:'total_time',engine:'',role:'',aircraft_id:null,label:''}; });
     milestones = milestones.concat(Array.from(rules.children).map(function (row) { return row.read(); }));
-    return {enabled:true,primary:true,certificates:certificateControls.filter(function (item) { return item.checkbox.checked; }).map(function (item) { return {certificate:item.name,flight_id:Number(item.flight.value)}; }),failed:document.getElementById('markers-failed').checked,
+    return {enabled:true,primary:true,certificates:certificateControls.filter(function (item) { return item.checkbox.checked; }).map(function (item) { return {certificate:item.name,flight_id:Number(item.flight.value)}; }),failed:includeLegacyFailed,
       checkrides:Array.from(checks.children).map(function (row) { return row.read(); }),rules:milestones,
       first_aircraft:Array.from(document.querySelectorAll('[data-marker-aircraft]:checked')).map(function (node) { return Number(node.value); }),
       labels:labels,excluded:Array.from(excluded)};
   }
-  function changed() { previewGeneration++; results.replaceChildren(); status.textContent = 'Preview Markers to Review Your Changes.'; }
+  function showOptions() {
+    var enabled = document.getElementById('markers-enabled');
+    document.getElementById('marker-options').hidden = !enabled.checked;
+    enabled.setAttribute('aria-expanded', String(enabled.checked));
+  }
+  function changed() {
+    previewGeneration++; clearTimeout(previewTimer);
+    previewTargets=previewTargets.filter(function (target) { return panel.contains(target.row); });
+    previewTargets.forEach(function (target) { target.entries=[]; target.matching.replaceChildren(); target.update(); });
+    status.textContent='';
+    if (loaded && document.getElementById('markers-enabled').checked) previewTimer=setTimeout(resolvePreviews,500);
+  }
   function apply(data) {
     var saved = data.preferences || {}; aircraft = data.aircraft; flights = data.flights;
     labels = saved.labels || {}; excluded = new Set(saved.excluded || []);
     document.getElementById('markers-enabled').checked = !!saved.enabled;
-    document.getElementById('marker-options').hidden = !saved.enabled;
-    if (saved.enabled) panel.open = true;
-    document.getElementById('markers-failed').checked = saved.failed !== false;
+    showOptions();
+    includeLegacyFailed = saved.failed !== false;
     var certificateList = document.getElementById('marker-certificates');
     certificateOptions.forEach(function (option) {
       var selected = (saved.certificates || []).find(function (item) { return item.certificate === option[0]; });
@@ -153,12 +216,14 @@
       });
       showFlight(); box.addEventListener('change',showFlight);
       row.appendChild(label); row.appendChild(fields); row.appendChild(message); certificateList.appendChild(row);
+      var certificatePreview=attachPreview(row,function () { return box.checked ? option[1] : []; },function (entry) { return box.checked && entry.key==='certificate:'+option[0]; });
+      box.addEventListener('change',certificatePreview.update);
       if (window.setupEndorsementCalendar) {
         window.setupEndorsementCalendar(day.control,{static:true});
         var wrapper=day.control.closest('.flatpickr-wrapper');
         if (wrapper) wrapper.style.display='block';
       }
-      certificateControls.push({name:option[0],checkbox:box,flight:flight.control,date:day.control,refresh:function (options) { setFlightOptions(options,flight.control.value); }});
+      certificateControls.push({name:option[0],checkbox:box,flight:flight.control,date:day.control});
     });
     (saved.checkrides || []).forEach(addCheckride);
     var totals = [];
@@ -172,6 +237,7 @@
       var col = element('div','','col'), label = element('label','','form-check');
       var box = element('input','','form-check-input'); box.type='checkbox'; box.value=a.id; box.dataset.markerAircraft='1'; box.checked=(saved.first_aircraft || []).includes(a.id);
       label.appendChild(box); label.appendChild(element('span',a.aircraft_type,'form-check-label')); col.appendChild(label); list.appendChild(col);
+      attachPreview(col,function () { return box.checked ? 'First Logged Flight: '+a.aircraft_type : []; },function (entry) { return box.checked && entry.key==='first:'+a.id; });
     });
   }
   async function load() {
@@ -180,60 +246,53 @@
     loading = (async function () {
       var response = await fetch(panel.dataset.choicesUrl,{credentials:'same-origin',cache:'no-store'});
       if (!response.ok) throw Error('Unable to Load Marker Options. Please Try Again.');
-      apply(await response.json()); loaded = true;
+      apply(await response.json()); loaded = true; changed();
     })();
     try { await loading; } finally { loading = null; }
   }
   document.getElementById('pdf-export-modal').addEventListener('shown.bs.modal',function () {
-    load().catch(function (error) { panel.open=true; status.textContent=error.message; document.getElementById('marker-options').hidden=false; });
+    load().catch(function (error) { status.textContent=error.message; });
   });
-  panel.addEventListener('toggle',function () { if (panel.open) load().catch(function (error) { status.textContent=error.message; document.getElementById('marker-options').hidden=false; }); });
-  document.getElementById('markers-enabled').addEventListener('change',function (event) { document.getElementById('marker-options').hidden=!event.target.checked; });
-  panel.addEventListener('change',function (event) { if (!event.target.closest('#marker-preview-results')) changed(); });
+  document.getElementById('markers-enabled').addEventListener('change',showOptions);
+  function criteriaChanged(event) { if (!event.target.closest('[data-marker-result]')) changed(); }
+  panel.addEventListener('change',criteriaChanged);
+  panel.addEventListener('input',criteriaChanged);
   document.getElementById('marker-add-checkride').addEventListener('click',function () { addCheckride(); changed(); });
   document.getElementById('marker-add-rule').addEventListener('click',function () { addRule(); changed(); });
-  document.getElementById('marker-flight-search').addEventListener('keydown',function (event) {
-    if (event.key === 'Enter') { event.preventDefault(); document.getElementById('marker-search').click(); }
-  });
-  document.getElementById('marker-search').addEventListener('click',async function () {
-    var generation = ++searchGeneration;
+  attachPreview(document.getElementById('marker-total-criteria'),function () { return totalHours().map(function (value,index) { return {label:hoursLabel(value),ruleIndex:index,valid:Number.isFinite(Number(value)) && Number(value)>0}; }).filter(function (item) { return item.valid; }); },function (entry, cfg) { return entry.rule_index < cfg.rules.length-rules.children.length; });
+  async function resolvePreviews() {
+    var generation=++previewGeneration, cfg=config();
+    if (!cfg.enabled) return;
+    // Incomplete criteria stay editable; the server validates the full selection on export.
+    var ruleIndexes=[];
+    var previewCfg=Object.assign({},cfg,{
+      certificates:cfg.certificates.filter(function (item) { return item.flight_id; }),
+      checkrides:cfg.checkrides.filter(function (item) { return item.flight_id && item.label; }),
+      rules:cfg.rules.filter(function (item,index) { var valid=Number.isFinite(Number(item.hours)) && Number(item.hours)>0; if (valid) ruleIndexes.push(index); return valid; })
+    });
     try {
-      var response = await fetch(panel.dataset.choicesUrl+'?q='+encodeURIComponent(document.getElementById('marker-flight-search').value),{credentials:'same-origin',cache:'no-store'});
-      if (!response.ok) throw Error('Unable to Search Flights. Please Try Again.');
-      var data = await response.json(); if (generation !== searchGeneration) return;
-      var existing = new Map(flights.map(function (flight) { return [flight.id,flight]; }));
-      data.flights.forEach(function (flight) { existing.set(flight.id,flight); }); flights=Array.from(existing.values());
-      document.querySelectorAll('[data-marker-flight]:not([data-certificate-flight])').forEach(function (control) {
-        var selected=control.value; control.replaceChildren(); flightChoices().forEach(function (item) { var option=element('option',item[1]); option.value=item[0]; control.appendChild(option); }); control.value=selected;
-      });
-      certificateControls.forEach(function (item) { if (!item.date.value.trim()) item.refresh(flights); });
-      status.textContent=data.flights.length+' Flights Found. Choose One for Your Marker.';
-    } catch (error) { status.textContent=error.message; }
-  });
-  document.getElementById('marker-preview').addEventListener('click',async function () {
-    var generation=++previewGeneration; status.textContent='Updating';
-    try {
-      var body = new FormData(); body.set('markers',JSON.stringify(config())); body.set('csrfmiddlewaretoken',form.querySelector('[name="csrfmiddlewaretoken"]').value);
-      var response = await fetch(panel.dataset.previewUrl,{method:'POST',body:body,credentials:'same-origin'});
-      var data = await response.json(); if (generation !== previewGeneration) return;
+      var body=new FormData(); body.set('markers',JSON.stringify(previewCfg)); body.set('csrfmiddlewaretoken',form.querySelector('[name="csrfmiddlewaretoken"]').value);
+      var response=await fetch(panel.dataset.previewUrl,{method:'POST',body:body,credentials:'same-origin'});
+      var data=await response.json(); if (generation!==previewGeneration) return;
       if (!response.ok) throw Error(data.message || 'Unable to Preview Markers. Please Try Again.');
-      results.replaceChildren();
-      data.warnings.forEach(function (message) { results.appendChild(element('p',message,'small text-warning')); });
-      data.entries.forEach(function (entry) {
-        var row=element('div','','border-top py-2'), line=element('label','','form-check');
-        var box=element('input','','form-check-input'); box.type='checkbox'; box.checked=entry.included;
-        line.appendChild(box); line.appendChild(element('span',entry.date+' · Flight '+entry.number+' · '+entry.route,'form-check-label small'));
-        box.addEventListener('change',function () { if (box.checked) excluded.delete(entry.key); else excluded.add(entry.key); });
-        var label=input('Marker Label','text',entry.label); label.control.maxLength=70;
-        label.control.addEventListener('input',function () { labels[entry.key]=label.control.value; });
-        row.appendChild(line); row.appendChild(label.wrap); results.appendChild(row);
-        attachPreview(row, function () { return label.control.value; });
+      data.entries.forEach(function (entry) { if (Number.isInteger(entry.rule_index)) entry.rule_index=ruleIndexes[entry.rule_index]; });
+      previewTargets.forEach(function (target) {
+        target.entries=data.entries.filter(function (entry) { return target.matches(entry,cfg); });
+        target.matching.replaceChildren();
+        target.entries.forEach(function (entry) {
+          var line=element('label','','form-check mb-1'), box=element('input','','form-check-input');
+          box.type='checkbox'; box.checked=entry.included;
+          line.appendChild(box); line.appendChild(element('span','Flight '+entry.number+' · '+entry.date.split('-').slice(1).concat(entry.date.split('-')[0]).join('-')+' · '+entry.route,'form-check-label'));
+          box.addEventListener('change',function (event) { event.stopPropagation(); if (box.checked) excluded.delete(entry.key); else excluded.add(entry.key); });
+          target.matching.appendChild(line);
+        });
+        target.update();
       });
-      status.textContent=data.entries.length+' Matching Markers. Choose Which to Include.';
+      status.textContent=data.warnings.join(' ');
     } catch (error) { if (generation===previewGeneration) status.textContent=error.message; }
-  });
+  }
   form.prepareLogbookMarkers = function () {
-    if (loading && !loaded) { panel.open=true; status.textContent='Loading Marker Preferences. Please Try Again.'; return false; }
+    if (loading && !loaded) { status.textContent='Loading Marker Preferences. Please Try Again.'; return false; }
     document.getElementById('id_remember_markers').disabled = !loaded;
     field.value=JSON.stringify(config());
     if (document.getElementById('markers-enabled').checked && !loaded) { status.textContent='Wait for Marker Options to Load, Then Try Again.'; return false; }

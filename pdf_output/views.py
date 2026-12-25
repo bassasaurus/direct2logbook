@@ -160,7 +160,7 @@ def marker_choices(request):
         matching = matching[:50]
     options = {row.pk: row for row in [*matching, *saved_flights]}
     response = JsonResponse({'aircraft': list(Aircraft.objects.filter(user=request.user).order_by('aircraft_type').values('id','aircraft_type')),
-        'flights': [{'id': row.pk, 'date': row.date.isoformat(), 'label': f'{row.logbook_number} · {row.date} · {row.aircraft_type} · {row.route}'}
+        'flights': [{'id': row.pk, 'date': row.date.isoformat(), 'label': f'{row.logbook_number} · {row.date:%m-%d-%Y} · {row.aircraft_type} · {row.route}'}
                     for row in options.values()], 'preferences': saved})
     response['Cache-Control'] = 'no-store'
     return response

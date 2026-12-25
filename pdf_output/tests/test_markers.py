@@ -59,6 +59,7 @@ class LogbookMarkerTests(TestCase):
         rules[2] = dict(hours='86', metric='pilot_in_command')
         plan = resolve_markers(self.user, self.config(rules=rules))
         self.assertEqual([row['flight_id'] for row in plan.entries], [self.flights[0].pk, self.flights[1].pk, self.flights[3].pk])
+        self.assertEqual([row['rule_index'] for row in plan.entries], [0, 1, 2])
 
     def test_threshold_before_dated_records_warns_without_misattribution(self):
         plan = resolve_markers(self.user, self.config(rules=[self.rule('50')]))
@@ -123,6 +124,7 @@ class LogbookMarkerTests(TestCase):
         response = self.client.post(reverse('pdf_marker_preview'),{'markers':json.dumps(self.config(rules=[self.rule()]))})
         self.assertEqual(response.status_code,200,response.content)
         self.assertEqual(response.json()['entries'][0]['flight_id'],self.flights[1].pk)
+        self.assertEqual(response.json()['entries'][0]['rule_index'],0)
         self.assertFalse(PDFRequest.objects.exists())
         self.assertFalse(LogbookMarkerPreferences.objects.exists())
         response=self.client.post(reverse('pdf_marker_preview'),{'markers':json.dumps(self.config(first_aircraft=[self.foreign.pk]))})
@@ -157,7 +159,7 @@ class LogbookMarkerTests(TestCase):
                     from pdfminer.pdftypes import resolve1
                     page_numbers = {page.page_obj.pageid:index+1 for index,page in enumerate(pdf.pages)}
                     destinations = [page_numbers[resolve1(outline[2])[0].objid] for outline in outlines]
-                    for label, destination in zip([outline[1] for outline in outlines], destinations):
+                    for ordinal, (label, destination) in enumerate(zip([outline[1] for outline in outlines], destinations), 1):
                         page = pdf.pages[destination-1]
                         rotated = [char for char in page.chars if not char['upright']]
                         self.assertTrue(rotated)
@@ -167,11 +169,16 @@ class LogbookMarkerTests(TestCase):
                             columns.setdefault(round(char['x0'], 1), []).append(char)
                         text_columns = [''.join(char['text'] for char in sorted(chars, key=lambda char: -char['top'])) for chars in columns.values()]
                         self.assertTrue(any(label in text for text in text_columns), (label, text_columns))
+                        circles=[curve for curve in page.curves if abs(curve['width']-10)<.1 and abs(curve['height']-10)<.1]
+                        def circle_text(circle):
+                            return ''.join(char['text'] for char in page.chars if char['upright'] and circle['x0']<=char['x0'] and char['x1']<=circle['x1'] and circle['top']<=char['top'] and char['bottom']<=circle['bottom'])
+                        number_circle=next(circle for circle in circles if circle_text(circle)==str(ordinal))
                         arrow = next(curve for curve in page.curves if abs(curve['height'] - 8) < .1 and abs(curve['width'] - 7) < .1)
                         self.assertTrue(arrow['fill'])
                         self.assertLessEqual(len(arrow['pts']),4)
                         boxes = [curve for curve in page.curves if abs(curve['width']-12)<.1 and curve['height']>20]
                         self.assertTrue(any(abs(arrow['x1']-box['x0']-.5)<.1 for box in boxes))
+                        self.assertTrue(any(abs(number_circle['x0']-box['x0']-1)<.1 and abs(number_circle['top']-box['bottom']-2)<.1 for box in boxes))
                         # No leader lines may be drawn in the marker margin.
                         self.assertFalse(any(curve['x0']>page.width-86.4 and curve['stroke'] and not curve['fill'] for curve in page.curves))
                         self.assertEqual(arrow['non_stroking_color'], (0, 0, 0))
@@ -281,6 +288,8 @@ class LogbookMarkerTests(TestCase):
                 # Shared-flight markers use one attached label rather than collide.
                 triangles=[curve for page in pdf.pages for curve in page.curves if abs(curve['width']-7)<.1 and abs(curve['height']-8)<.1 and curve['fill']]
                 self.assertEqual(len(triangles),1)
+                circles=[curve for page in pdf.pages for curve in page.curves if curve['fill'] and abs(curve['width']-10)<.1 and abs(curve['height']-10)<.1]
+                self.assertEqual(len(circles),3)
 
     def test_date_picker_finds_older_flights_and_does_not_mix_saved_dates(self):
         self.client.force_login(self.user)
@@ -292,6 +301,8 @@ class LogbookMarkerTests(TestCase):
             self.assertEqual(response.status_code,200,response.content)
             self.assertEqual([item['id'] for item in response.json()['flights']],[self.flights[0].pk])
             self.assertEqual(response.json()['flights'][0]['date'],'2026-01-01')
+            self.assertIn(' · 01-01-2026 · ', response.json()['flights'][0]['label'])
+            self.assertNotIn('2026-01-01', response.json()['flights'][0]['label'])
         # A selected date returns all matching flights, rather than the recent-50 cap.
         response=self.client.get(reverse('pdf_marker_choices'),{'date':'Nov 1, 2026'})
         self.assertEqual(len(response.json()['flights']),55)
@@ -324,3 +335,51 @@ class LogbookMarkerTests(TestCase):
         self.assertEqual(self.client.post(url, {'config':'{}'}).status_code, 403)
         item.refresh_from_db()
         self.assertEqual(item.config, self.config())
+
+    def test_custom_flight_marker_uses_user_label_without_checkride_requirements(self):
+        cfg=self.config(primary=False,failed=False,checkrides=[self.check(3,'custom','First Flight With Family')])
+        plan=resolve_markers(self.user,cfg)
+        self.assertEqual(len(plan.entries),1)
+        self.assertEqual(plan.entries[0]['label'],'First Flight With Family')
+        self.assertEqual(plan.entries[0]['flight_id'],self.flights[3].pk)
+        with self.assertRaises(ValidationError):
+            validate_config(self.config(checkrides=[dict(self.check(category='custom'),flight_id=self.foreign_flight.pk)]),self.user)
+
+    def test_overlapping_labels_keep_attached_pointers_without_connector_lines(self):
+        from types import SimpleNamespace
+        from reportlab.pdfgen.canvas import Canvas
+        from pdf_output.marker_rendering import MarkerNavigation, MARKER_MARGIN
+        stream=BytesIO()
+        canvas=Canvas(stream,pagesize=(612,792))
+        navigation=MarkerNavigation(())
+        navigation.pages[1]=[({'flight_id':1,'ordinal':1,'label':'First Flight With Family'},350),
+                             ({'flight_id':2,'ordinal':2,'label':'Memorable Cross-Country'},330)]
+        events=[]
+        original_line,original_box=canvas.line,canvas.roundRect
+        def line(*args,**kwargs):
+            events.append('connector')
+            return original_line(*args,**kwargs)
+        def box(*args,**kwargs):
+            events.append('box')
+            return original_box(*args,**kwargs)
+        with patch.object(canvas,'line',side_effect=line),patch.object(canvas,'roundRect',side_effect=box):
+            navigation.draw_page(canvas,SimpleNamespace(pagesize=(612,792),rightMargin=MARKER_MARGIN))
+        canvas.showPage(); canvas.save()
+        self.assertEqual(events,['box','box'])
+        with pdfplumber.open(BytesIO(stream.getvalue())) as pdf:
+            page=pdf.pages[0]
+            arrows=[curve for curve in page.curves if curve['fill'] and abs(curve['width']-7)<.1 and abs(curve['height']-8)<.1]
+            self.assertEqual(len(arrows),2)
+            self.assertAlmostEqual(arrows[1]['x0']-arrows[0]['x0'],22)
+            self.assertEqual([round(792-(arrow['top']+arrow['bottom'])/2) for arrow in arrows],[350,330])
+            self.assertEqual(page.lines,[])
+            boxes=[curve for curve in page.curves if abs(curve['width']-12)<.1 and curve['height']>20]
+            self.assertEqual(len(boxes),2)
+            for arrow,box in zip(arrows,boxes):
+                self.assertAlmostEqual(arrow['x1'],box['x0']+.5)
+
+    def test_marker_numbers_follow_included_index_entries(self):
+        from pdf_output.marker_rendering import MarkerNavigation
+        entries=[{'key':str(index),'flight_id':index,'label':'Marker '+str(index),'included':index in (2,4)} for index in range(1,5)]
+        navigation=MarkerNavigation(entries)
+        self.assertEqual([(entry['label'],entry['ordinal']) for entry in navigation.entries],[('Marker 2',1),('Marker 4',2)])
