@@ -45,8 +45,8 @@
   </div>
   {% if not flight.simulator %}
   <section class="card flight-detail-map-card mb-2" aria-label="Route Map">
-    <div id="mapid" class="image-shadow custom-popup flight-detail-map">
-      {% include 'leaflet.html' %}
+    <div class="card-body">
+      {% include 'blocks/route_map.html' with detail_map=True day=flight.date %}
     </div>
   </section>
   {% endif %}

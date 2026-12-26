@@ -225,7 +225,7 @@
     });
     var actions = document.getElementById('route-map-actions');
     if (next === 'globe') {
-      if (!flat.hidden) globeElement.style.height = flat.getBoundingClientRect().height + 'px';
+      if (!flat.hidden && !flat.hasAttribute('data-map-card-height')) globeElement.style.height = flat.getBoundingClientRect().height + 'px';
       flat.hidden = true; globeElement.hidden = false; stage.classList.add('globe-visible');
       if (actions) stage.appendChild(actions);
       if (globe) globe.resize();
@@ -278,6 +278,7 @@
   }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-bs-theme']});
   root.addEventListener('resize', function () {
     if (mode !== 'globe' || !globe) return;
+    if (flat.hasAttribute('data-map-card-height')) { globe.resize(); return; }
     // Reuse the flat map's viewport-aware sizing without making it visible.
     var top = globeElement.getBoundingClientRect().top + root.scrollY;
     var available = flat.hasAttribute('data-map-below-content') ? root.innerHeight * 0.7 : root.innerHeight - top - 24;

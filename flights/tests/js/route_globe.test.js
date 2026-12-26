@@ -25,7 +25,7 @@ test('empty, repeated, local, and antipodal points stay finite', () => {
 
 const fs = require('node:fs');
 const vm = require('node:vm');
-function harness({unsupported = false, belowContent = false, points = [], routes = {'7': [[30, -95], [40, -74]]}} = {}) {
+function harness({unsupported = false, belowContent = false, cardHeight = false, points = [], routes = {'7': [[30, -95], [40, -74]]}} = {}) {
   function element() {
     return {hidden: false, style: {}, dataset: {}, handlers: {}, attributes: {},
       children: [], classList: {toggle() {}, add() {}, remove() {}},
@@ -40,6 +40,7 @@ function harness({unsupported = false, belowContent = false, points = [], routes
   const stage = element(), flat = element(), globe = element(), status = element(), mileage = element();
   flat.parentElement = stage; mileage.parentElement = element(); globe.hidden = true;
   if (belowContent) flat.setAttribute('data-map-below-content', '');
+  if (cardHeight) flat.setAttribute('data-map-card-height', '');
   const mapButton = element(), globeButton = element(), toolbar = element();
   mapButton.dataset.routeView = 'map'; globeButton.dataset.routeView = 'globe';
   toolbar.querySelectorAll = () => [mapButton, globeButton];
@@ -98,6 +99,14 @@ function harness({unsupported = false, belowContent = false, points = [], routes
     dark() { dark = true; observer(); }};
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
+test('flight detail globe follows its card height instead of setting a viewport height', async () => {
+  const h = harness({cardHeight: true}); h.click('globe'); await settle();
+  assert.equal(h.globe.style.height, undefined);
+  h.resize(600);
+  assert.equal(h.globe.style.height, undefined);
+  h.click('map');
+  assert.equal(h.flat.hidden, false);
+});
 test('resizing keeps detail globes tall while route archives still fit the remaining window', async () => {
   for (const [belowContent, height] of [[true, '420px'], [false, '326px']]) {
     const h = harness({belowContent}); h.click('globe'); await settle();

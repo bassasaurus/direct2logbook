@@ -7,6 +7,15 @@
 </div>
 <script>
   (function () {
+    var toolbar = document.getElementById('route-map-distance');
+    if (toolbar) {
+      var inlineLabel = document.getElementById('route-mileage');
+      inlineLabel.classList.remove('route-mileage-overlay');
+      inlineLabel.classList.add('route-mileage-inline');
+      inlineLabel.hidden = false;
+      toolbar.appendChild(inlineLabel);
+      return;
+    }
     var mileageControl = L.control({position: 'topright'});
     mileageControl.onAdd = function () {
       var label = document.getElementById('route-mileage');
