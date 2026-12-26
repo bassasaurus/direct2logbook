@@ -72,6 +72,12 @@
   </div>
 
   <div role="tabpanel" class="tab-pane fade" id="stats" aria-labelledby="stats-tab">
+    <div class="d-flex justify-content-end mb-2">
+      <a href="{% url 'imported_list' %}">Previous Aircraft Totals</a>
+    </div>
+    {% if show_previous_totals_prompt %}
+      <p class="small text-muted mb-3">Already have flight time? Enter previous aircraft totals without importing individual flights.</p>
+    {% endif %}
     {% include 'home/table_stats.html' %}
   </div>
 
