@@ -1161,10 +1161,12 @@ table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a,
 .flight-detail-page h2.h6 { margin-bottom: .5rem !important; }
 
 .aircraft-list-search { width: min(100%, 26rem); }
-.aircraft-list-page .card-body { padding: .75rem; }
+.aircraft-list-page .card-body, .aircraft-detail-page .card-body, .tailnumber-detail-page .card-body { padding: .75rem; }
 .aircraft-list-card .aircraft-list-registrations { border-top: 1px solid var(--bs-border-color, #dee2e6); }
 .aircraft-list-card .aircraft-tailnumber-grid { column-gap: .75rem; row-gap: .4rem; }
-.aircraft-list-card [data-aircraft-type] { overflow-wrap: anywhere; color: inherit; font-size: 1.875rem; }
+.aircraft-list-card [data-aircraft-type], .aircraft-detail-page [data-aircraft-type], .tailnumber-detail-page [data-aircraft-type] { overflow-wrap: anywhere; color: inherit; font-size: 1.875rem; }
+.aircraft-detail-page .aircraft-detail-summary { font-size: .875rem; font-weight: 400; }
+.tailnumber-detail-page .detail-type-heading { font-size: 1.875rem; }
 
 /* Square single-choice controls keep native radio grouping and keyboard support. */
 body:not(.app-admin) .form-check-input[type="radio"] { border-radius: .25em; flex-shrink: 0; }

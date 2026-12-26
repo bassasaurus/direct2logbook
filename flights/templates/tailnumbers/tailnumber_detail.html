@@ -4,20 +4,19 @@
 
 
 
-<div class="row">
-  <div class="col-12">
+<div class="tailnumber-detail-page">
+<section class="card mb-3" aria-labelledby="tailnumber-detail-heading"><div class="card-body">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-      <h4 class="mb-0">{{ tailnumber.registration }} | {{ tailnumber.aircraft }}</h4>
+      <h4 class="mb-0 detail-type-heading" id="tailnumber-detail-heading"><span data-aircraft-type data-preserve-case>{{ tailnumber.aircraft }}</span> | <span data-preserve-case>{{ tailnumber.registration }}</span></h4>
       {% url 'tailnumber_update' tailnumber.pk as update_url %}
       {% include 'blocks/record_actions.html' with delete_url='' %}
     </div>
-  </div>
-</div>
-<hr>
+</div></section>
 
-<div class="row g-4 tailnumber-detail-columns">
+<div class="row g-3 tailnumber-detail-columns">
   <div class="col-12 tailnumber-detail-routes">
-    <h4>Routes</h4>
+    <section class="card" aria-labelledby="tailnumber-routes-heading"><div class="card-body">
+    <h4 class="h6 mb-2" id="tailnumber-routes-heading">Routes</h4>
     <div class="tailnumber-flight-list pe-lg-2" role="region" aria-label="Flights for this tailnumber" tabindex="0">
       {% for flight in flights %}
         <a class="d-block py-2" data-flight-id="{{ flight.pk }}" href="{% url 'flight_detail' flight.pk %}">
@@ -27,10 +26,14 @@
         <p>No Data</p>
       {% endfor %}
     </div>
+    </div></section>
   </div>
   <div class="col-12 tailnumber-detail-map">
+    <section class="card" aria-label="Tailnumber route map"><div class="card-body">
     {% include 'blocks/route_map.html' with below_content=True %}
+    </div></section>
   </div>
+</div>
 </div>
 
 {% endblock %}

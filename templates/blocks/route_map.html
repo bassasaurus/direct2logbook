@@ -7,7 +7,6 @@
     <button type="button" class="btn btn-secondary" data-route-view="map" aria-pressed="true">Map</button>
     <button type="button" class="btn btn-outline-secondary" data-route-view="globe" aria-pressed="false">Globe</button>
   </div>
-  {% if map_update_url %}<span class="ms-auto">{% include 'blocks/record_actions.html' with update_url=map_update_url delete_url='' %}</span>{% endif %}
 </div>
 <div class="route-map-stage">
   <div id="mapid" data-map-fit-window{% if below_content %} data-map-below-content{% endif %} class="image-shadow custom-popup">
