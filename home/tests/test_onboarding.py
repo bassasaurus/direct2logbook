@@ -31,6 +31,22 @@ class SetupChecklistTests(TestCase):
         for label in ('Import a Logbook', 'Enter Previous Aircraft Totals', 'Start Fresh', 'Use Instructor Tools'):
             self.assertContains(response, label)
         self.assertNotContains(response, 'id="new_user_modal"')
+        self.assertContains(response, 'Already have flight time? Enter previous aircraft totals without importing individual flights.')
+        panel = response.content.decode().split('id="stats"', 1)[1].split('id="statistics"', 1)[0]
+        self.assertIn(f'href="{reverse("imported_list")}"', panel)
+        self.assertLess(panel.index('Previous Aircraft Totals'), panel.index('id="stat"'))
+
+    def test_previous_totals_prompt_uses_only_the_current_accounts_balances(self):
+        self.user.profile.active = True
+        self.user.profile.save(update_fields=['active'])
+        foreign_aircraft = Aircraft.objects.create(user=self.other, aircraft_type='C172')
+        Imported.objects.create(user=self.other, aircraft_type=foreign_aircraft, total_time=1)
+        self.assertTrue(self.client.get(reverse('home')).context['show_previous_totals_prompt'])
+        aircraft = Aircraft.objects.create(user=self.user, aircraft_type='C172')
+        Imported.objects.create(user=self.user, aircraft_type=aircraft, total_time=1)
+        response = self.client.get(reverse('home'))
+        self.assertFalse(response.context['show_previous_totals_prompt'])
+        self.assertNotContains(response, 'Already have flight time?')
 
     def test_each_choice_persists_and_only_updates_current_account(self):
         for path in ('fresh', 'import', 'balances', 'instructor'):

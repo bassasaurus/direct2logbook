@@ -76,7 +76,8 @@ class StartingBalanceTests(TestCase):
         self.assertFalse(ImportedForm(self.data(),user=self.user).is_valid())
 
     def test_starting_balances_are_discoverable_and_other_users_are_rejected(self):
-        self.assertContains(self.client.get(reverse('aircraft_list')),reverse('imported_list'))
+        self.assertNotContains(self.client.get(reverse('aircraft_list')),reverse('imported_list'))
+        self.assertContains(self.client.get(reverse('home')),reverse('imported_list'))
         page=self.client.get(reverse('imported_create'))
         self.assertContains(page,'Add Previous Aircraft Totals')
         self.assertNotContains(page,'Last 30 days')

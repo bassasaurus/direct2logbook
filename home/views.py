@@ -122,6 +122,7 @@ class HomeView(LoginRequiredMixin, ProfileNotActiveMixin, TemplateView):  # Prof
         context['new_user_aircraft'] = not Aircraft.objects.filter(user=user).exists()
         context['new_user_tailnumber'] = not TailNumber.objects.filter(user=user).exists()
         context['new_user_flight'] = not Flight.objects.filter(user=user).exists()
+        context['show_previous_totals_prompt'] = context['new_user_flight'] and not Imported.objects.filter(user=user).exists()
         from .onboarding import setup_context
         context['setup'] = setup_context(user,
             has_aircraft=not context['new_user_aircraft'],

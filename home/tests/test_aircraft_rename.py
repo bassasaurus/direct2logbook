@@ -65,6 +65,7 @@ class AircraftRenameReminderTests(TestCase):
             self.assertContains(page, 'B737')
             self.assertNotContains(page, 'Original 737 title')
             if url == reverse('home'):
+                self.assertNotContains(page, 'Already have flight time?')
                 self.assertContains(page, f'<a href="{reverse("aircraft_detail", args=[aircraft.pk])}" data-preserve-case>B737</a>', html=True)
 
         mobile = APIClient()
