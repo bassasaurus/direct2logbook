@@ -17,14 +17,19 @@ class ContextLinkSpacingTests(SimpleTestCase):
             'previous_flight': SimpleNamespace(pk=2), 'next_flight': SimpleNamespace(pk=3),
         }))
 
-    def test_detail_navigation_precedes_record_actions(self):
+    def test_detail_navigation_keeps_update_in_the_detail_content(self):
         for name in ('flight_detail', 'aircraft_detail', 'tailnumber_detail'):
             with self.subTest(name=name):
                 html = self.render(name)
-                self.assertLess(html.index('>Update</a>'), html.index('>Delete</a>'))
                 breadcrumb, action_row = html.split('aria-label="Page actions">')
                 self.assertNotIn('detail-record-actions', breadcrumb)
-                self.assertLess(action_row.index('>New Flight</a>'), action_row.index('>Update</a>'))
+                self.assertNotIn('>Update</a>', action_row)
+                if name == 'flight_detail':
+                    self.assertLess(action_row.index('>New Flight</a>'), action_row.index('Previous</a>'))
+                    self.assertLess(action_row.index('Previous</a>'), action_row.index('Next<span'))
+                    self.assertNotIn('>Delete</a>', action_row)
+                else:
+                    self.assertLess(action_row.index('>New Flight</a>'), action_row.index('>Delete</a>'))
                 self.assertEqual(html.count('>New Flight</a>'), 1)
                 self.assertIn('context-navigation-links', html)
 
@@ -95,10 +100,9 @@ class ContextLinkSpacingTests(SimpleTestCase):
         self.assertIn('Oct 1, 2026 – Nov 3, 2026', html)
 
     def test_error_record_actions_keep_their_colors(self):
-        request = RequestFactory().get(reverse('aircraft_detail', args=[1]))
-        request.resolver_match = resolve(request.path)
-        html = Template("{% load page_navigation %}{% page_actions %}").render(Context({
-            'request': request, 'aircraft': SimpleNamespace(pk=1), 'detail_has_errors': True, 'can_delete': True,
+        html = Template("{% include 'blocks/record_actions.html' %}").render(Context({
+            'update_url': reverse('flight_update', args=[1]),
+            'delete_url': reverse('flight_delete', args=[1]), 'detail_has_errors': True,
         }))
         self.assertIn('btn btn-outline-danger', html)
         self.assertIn('text-danger detail-delete', html)

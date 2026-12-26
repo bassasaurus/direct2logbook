@@ -134,6 +134,26 @@ class AirportVisitHistoryTests(TestCase):
         with self.assertNumQueries(0), self.assertRaisesMessage(ValueError, 'requested account'):
             flight_map_data([foreign], user=self.user, full_history=True)
 
+    def test_aircraft_map_groups_only_its_owners_aircraft_flights_by_tailnumber(self):
+        first = self.flight(date(2026, 1, 1))
+        second = self.flight(date(2026, 1, 2))
+        other_tail = TailNumber.objects.create(user=self.user, aircraft=self.aircraft, registration='N456B')
+        Flight.objects.filter(pk=second.pk).update(registration=other_tail)
+        simulator = self.flight(date(2026, 1, 3))
+        Flight.objects.filter(pk=simulator.pk).update(simulator=True, operating_rule='', legacy_device_metadata=True)
+        self.flight(date(2026, 1, 4), user=self.other)
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('aircraft_detail', args=[self.aircraft.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['flight_map']['groups'], {
+            str(self.tail.pk): [str(first.pk)], str(other_tail.pk): [str(second.pk)],
+        })
+        self.assertContains(response, f'data-route-group="{self.tail.pk}"')
+        self.assertContains(response, f'data-route-group="{other_tail.pk}"')
+        self.assertContains(response, 'data-route-view="map" aria-pressed="true"')
+        self.assertContains(response, 'data-route-view="globe" aria-pressed="false"')
+        self.assertContains(response, 'id="route-globe" hidden')
+
     def test_active_map_pages_never_write_the_legacy_per_user_map_cache(self):
         from django.core.cache import cache
         self.flight(date(2026,1,1))

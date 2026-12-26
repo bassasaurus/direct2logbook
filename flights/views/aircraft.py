@@ -81,6 +81,11 @@ class AircraftDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin, 
             user=self.request.user, aircraft_type=self.object))
         user = self.request.user
         context['flight_map'] = flight_map_data(flights, user=self.request.user)
+        groups = {}
+        for flight in flights:
+            if flight.registration_id and str(flight.pk) in context['flight_map']['routes']:
+                groups.setdefault(str(flight.registration_id), []).append(str(flight.pk))
+        context['flight_map']['groups'] = groups
         context['flights'] = flights
 
         if Imported.objects.filter(user=user).filter(aircraft_type=self.object).exists():

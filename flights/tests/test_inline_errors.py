@@ -92,7 +92,7 @@ class InlineErrorTests(TestCase):
         self.assertContains(response, '&lt;script&gt;unsafe&lt;/script&gt;')
         self.assertNotContains(response, '<script>unsafe</script>')
         self.assertNotContains(response, 'id="errors"')
-        self.assertLess(response.content.index(b'aria-label="Flight errors"'), response.content.index(b'Previous</a>'))
+        self.assertLess(response.content.index(b'aria-label="Flight errors"'), response.content.index(b'class="detail-update'))
 
     def test_aircraft_and_tail_details_do_not_display_audit_warnings(self):
         aircraft_url = reverse('aircraft_detail', args=[self.aircraft.pk])

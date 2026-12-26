@@ -428,6 +428,8 @@ body.app-layout {
 .tailnumber-flight-list a { overflow-wrap: anywhere; }
 @media (min-width: 992px) {
   .tailnumber-flight-list { max-height: 500px; }
+  .tailnumber-detail-columns > .tailnumber-detail-routes { width: 40%; }
+  .tailnumber-detail-columns > .tailnumber-detail-map { width: 60%; }
 }
 
 .logbook-flight-row { cursor: pointer; }
@@ -1111,6 +1113,19 @@ table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a,
   text-align: left;
 }
 
+.aircraft-detail-columns .aircraft-tailnumber-grid {
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  align-content: start;
+}
+@media (min-width: 992px) {
+  .aircraft-detail-columns > .aircraft-detail-info { width: 40%; }
+  .aircraft-detail-columns > .aircraft-detail-map { width: 60%; }
+  .aircraft-detail-columns .aircraft-tailnumber-grid {
+    max-height: max(180px, calc(min(70vh, 1000px) - 7rem));
+    overflow-y: auto;
+  }
+}
+
 /* Flight details keep the route alongside the summary on larger displays. */
 .flight-detail-layout {
   display: grid;
@@ -1140,16 +1155,30 @@ table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a,
 }
 
 .flight-detail-page .card-body { padding: .75rem; }
+.flight-detail-map-card > .card-body { display: flex; flex-direction: column; flex: 1 1 auto; }
+.flight-detail-map-stage { flex: 1 1 auto; min-height: 250px; }
+@media (min-width: 992px) {
+  .flight-detail-map-stage { min-height: 300px; }
+}
+.flight-detail-map-stage > #mapid,
+.flight-detail-map-stage > #route-globe { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; }
 .flight-detail-page .flight-detail-action-row { margin-top: 0; }
 .flight-detail-page > hr { margin-block: .75rem; }
 .flight-detail-page h1 { font-size: 1.25rem; }
 .flight-detail-page h2.h6 { margin-bottom: .5rem !important; }
 
 .aircraft-list-search { width: min(100%, 26rem); }
-.aircraft-list-page .card-body { padding: .75rem; }
+.aircraft-list-page .card-body, .aircraft-detail-page .card-body, .tailnumber-detail-page .card-body { padding: .75rem; }
 .aircraft-list-card .aircraft-list-registrations { border-top: 1px solid var(--bs-border-color, #dee2e6); }
 .aircraft-list-card .aircraft-tailnumber-grid { column-gap: .75rem; row-gap: .4rem; }
-.aircraft-list-card [data-aircraft-type] { overflow-wrap: anywhere; color: inherit; font-size: 1.875rem; }
+.aircraft-list-card [data-aircraft-type], .aircraft-detail-page [data-aircraft-type], .tailnumber-detail-page [data-aircraft-type] { overflow-wrap: anywhere; color: inherit; font-size: 1.875rem; }
+.aircraft-detail-page .aircraft-detail-summary { font-size: .875rem; font-weight: 400; }
+.tailnumber-detail-page .detail-type-heading { font-size: 1.875rem; }
+.route-mileage-inline { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem .5rem; }
+.route-mileage-inline > #route-mileage-excluded { flex-basis: 100%; font-size: .75rem; text-align: right; }
+.route-map-toolbar .mileage-units { background: var(--bs-tertiary-bg, #f1f3f5); }
+.route-map-toolbar .mileage-units button { color: var(--bs-secondary-color, #59636e); }
+.route-map-toolbar .mileage-units button[aria-pressed="true"] { background: var(--bs-body-bg, #fff); color: var(--bs-primary-text-emphasis, #0d6efd); }
 
 /* Square single-choice controls keep native radio grouping and keyboard support. */
 body:not(.app-admin) .form-check-input[type="radio"] { border-radius: .25em; flex-shrink: 0; }

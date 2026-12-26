@@ -5,6 +5,27 @@ const path = require('node:path');
 const vm = require('node:vm');
 const read = name => fs.readFileSync(path.join(__dirname, '../../../static/js/leaflet/', name), 'utf8');
 
+test('distance controls stay in the shared toolbar, with overlay fallback for standalone maps', () => {
+  const template = fs.readFileSync(path.join(__dirname, '../../../templates/blocks/map_mileage.html'), 'utf8');
+  const script = template.match(/<script>([\s\S]*?)<\/script>/)[1];
+  for (const inline of [true, false]) {
+    const classes = new Set(['route-mileage-overlay']);
+    const label = {hidden: true, classList: {add: value => classes.add(value), remove: value => classes.delete(value)}};
+    const toolbar = {appendChild(value) {this.child = value;}};
+    let overlayLabel;
+    vm.runInNewContext(script, {
+      document: {getElementById: id => id === 'route-map-distance' ? inline ? toolbar : null : label},
+      mymap: {},
+      L: {control: () => ({addTo() {overlayLabel = this.onAdd();}}),
+        DomEvent: {disableClickPropagation() {}, disableScrollPropagation() {}}},
+    });
+    assert.equal(label.hidden, false);
+    assert.equal(inline ? toolbar.child : overlayLabel, label);
+    assert.equal(classes.has('route-mileage-inline'), inline);
+    assert.equal(classes.has('route-mileage-overlay'), !inline);
+  }
+});
+
 function popup(size, box) {
   let methods;
   const tip = {};

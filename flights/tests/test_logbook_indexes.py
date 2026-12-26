@@ -16,6 +16,11 @@ class FlightIndexTests(TestCase):
         self.flight.save(update_fields=['operating_rule'])
         self.client.force_login(self.user)
         detail = self.client.get(reverse('flight_detail', args=[self.flight.pk]))
+        self.assertContains(detail, 'data-route-view="map" aria-pressed="true"')
+        self.assertContains(detail, 'data-route-view="globe" aria-pressed="false"')
+        self.assertContains(detail, 'data-map-card-height')
+        self.assertContains(detail, 'id="route-map-distance"', count=1)
+        self.assertContains(detail, 'id="route-mileage-value"', count=1)
         header = detail.content.decode().split('<header', 1)[1].split('</header>', 1)[0]
         number = re.search(r'data-flight-index>(.*?)</div>', header, re.S)
         self.assertEqual(strip_tags(number.group(1)).strip(), str(self.flight.logbook_number))

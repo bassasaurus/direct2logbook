@@ -3,10 +3,14 @@
 {% load static %}
 
 
-<div class="row">
-  <div class="col-12">
-    <h4><span data-preserve-case>{{ aircraft.aircraft_type }}</span></h4>
-    <ul class="aircraft-detail-summary" aria-label="Aircraft characteristics">
+{% url 'aircraft_update' aircraft.pk as update_url %}
+<div class="aircraft-detail-page">
+<section class="card mb-3" aria-labelledby="aircraft-detail-heading"><div class="card-body">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h4 class="h5 mb-0" id="aircraft-detail-heading" data-aircraft-type data-preserve-case>{{ aircraft.aircraft_type }}</h4>
+    {% include 'blocks/record_actions.html' with delete_url='' %}
+  </div>
+    <ul class="aircraft-detail-summary text-muted mt-1" aria-label="Aircraft characteristics">
       {% if aircraft.aircraft_category == 'A' or aircraft.aircraft_category == 'R' %}
       <li>{{ aircraft.aircraft_category }}{{ aircraft.aircraft_class }}{% if not aircraft.aircraft_class %} — Class: Not recorded{% endif %}</li>
       {% else %}
@@ -32,29 +36,27 @@
       {% if aircraft.large %}<li>Large</li>{% endif %}
       {% if aircraft.small %}<li>Small</li>{% endif %}
     </ul>
-  </div>
-</div>
-<hr>
-<section aria-labelledby="aircraft-tailnumbers-heading" class="mb-3">
+</div></section>
+<div class="row g-3 aircraft-detail-columns">
+  <div class="col-12 aircraft-detail-info">
+<section aria-labelledby="aircraft-tailnumbers-heading" class="card"><div class="card-body">
   <div class="d-flex align-items-baseline gap-2 mb-2">
-    <h5 id="aircraft-tailnumbers-heading" class="mb-0">Tailnumbers</h5>
+    <h5 id="aircraft-tailnumbers-heading" class="h6 mb-0">Tailnumbers</h5>
     <span class="text-muted">{{ tailnumbers|length }}</span>
   </div>
-  {% include 'tailnumbers/tailnumber_grid.html' %}
-</section>
-<hr>
-
-
-<div class="row">
-  <div class="col-12">
-    {% if is_imported %}
-    <h4>No map data available for this aircraft</h4>
-    {% else %}
-    <div style="margin-top: 10px;" id="mapid" class="col image-shadow custom-popup">
-      {% include 'leaflet.html' %}
-    </div>
-    {% endif %}
+  {% include 'tailnumbers/tailnumber_grid.html' with highlight_routes=True %}
+</div></section>
   </div>
+  <div class="col-12 aircraft-detail-map">
+    <section class="card" aria-label="Aircraft routes"><div class="card-body">
+    {% if is_imported %}
+    <p class="text-muted mb-0">No map data available for this aircraft</p>
+    {% else %}
+    {% include 'blocks/route_map.html' with below_content=True %}
+    {% endif %}
+    </div></section>
+  </div>
+</div>
 </div>
 
 

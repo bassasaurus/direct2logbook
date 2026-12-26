@@ -8,7 +8,9 @@ function sizeRouteMap() {
   if (!routeMapElement || !routeMapElement.hasAttribute('data-map-fit-window')) return;
   var documentTop = routeMapElement.getBoundingClientRect().top + window.scrollY;
   var preferred = Math.min(1000, window.innerHeight * .7);
-  var available = window.innerHeight - documentTop - 24;
+  // A long tailnumber list must not squeeze an intentionally scrollable map.
+  var available = routeMapElement.hasAttribute('data-map-below-content')
+    ? preferred : window.innerHeight - documentTop - 24;
   routeMapElement.style.height = Math.max(180, Math.min(preferred, available)) + 'px';
 }
 sizeRouteMap();

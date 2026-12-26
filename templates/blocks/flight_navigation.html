@@ -1,0 +1,8 @@
+  <span class="detail-record-actions">
+    <a href="{% url 'flight_detail' previous_flight.pk %}" class="text-primary d-inline-flex align-items-center gap-1">
+      <span class="material-icons fs-6" aria-hidden="true">chevron_left</span>Previous</a>
+    <span aria-hidden="true">|</span>
+    <a href="{% url 'flight_detail' next_flight.pk %}" class="text-primary d-inline-flex align-items-center gap-1">
+      Next<span class="material-icons fs-6" aria-hidden="true">chevron_right</span>
+    </a>
+  </span>

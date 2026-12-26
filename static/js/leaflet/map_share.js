@@ -334,7 +334,7 @@
 
     var actions = document.createElement('div'); actions.id = 'route-map-actions'; actions.className = 'map-actions leaflet-control';
     var mileage = document.getElementById('route-mileage');
-    if (mileage) actions.appendChild(mileage);
+    if (mileage && !mileage.classList.contains('route-mileage-inline')) actions.appendChild(mileage);
     var bar = root.L.DomUtil.create('div', 'leaflet-bar map-share-control');
     var button = document.createElement('button'); button.type = 'button';
     button.title = 'Share Map Image'; button.setAttribute('aria-label', button.title);

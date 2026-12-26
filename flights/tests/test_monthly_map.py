@@ -124,6 +124,8 @@ class MonthlyMapOwnershipTests(TestCase):
         other_flight = self.flight(self.user, date(2025, 2, 15))
         Flight.objects.filter(pk=other_flight.pk).update(registration=other_tail, aircraft_type=other_aircraft)
         response = self.client.get(reverse('tailnumber_detail', args=[current.registration_id]))
+        self.assertContains(response, 'data-route-view="map" aria-pressed="true"')
+        self.assertContains(response, 'data-route-view="globe" aria-pressed="false"')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(set(response.context['flight_map']['routes']), {str(current.pk)})
         self.assertContains(response, f'data-flight-id="{current.pk}"')

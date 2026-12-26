@@ -13,6 +13,21 @@ from profile.models import Reminder
 
 @override_settings(SECURE_SSL_REDIRECT=False)
 class AircraftRenameReminderTests(TestCase):
+    def test_home_excludes_orphan_totals_and_links_only_the_current_accounts_aircraft(self):
+        user = with_part_91_default(get_user_model().objects.create_user('totals-pilot'))
+        user.profile.free_access = True
+        user.profile.save(update_fields=['free_access'])
+        aircraft = Aircraft.objects.create(user=user, aircraft_type='B737')
+        other = with_part_91_default(get_user_model().objects.create_user('totals-other'))
+        foreign = Aircraft.objects.create(user=other, aircraft_type='737')
+        AircraftTotal.objects.create(user=user, aircraft_type='B737', total_time=Decimal('293.8'))
+        AircraftTotal.objects.create(user=user, aircraft_type='737', total_time=Decimal('279.6'))
+        self.client.force_login(user)
+        response = self.client.get(reverse('home'))
+        self.assertEqual([row.aircraft_type for row in response.context['stats']], ['B737'])
+        self.assertContains(response, f'<a href="{reverse("aircraft_detail", args=[aircraft.pk])}" data-preserve-case>B737</a>', html=True)
+        self.assertNotContains(response, reverse('aircraft_detail', args=[foreign.pk]) + '"')
+
     def test_aircraft_update_preserves_milestones_and_refreshes_web_and_mobile_labels(self):
         user = with_part_91_default(get_user_model().objects.create_user('rename-pilot'))
         user.profile.active = True
@@ -49,6 +64,8 @@ class AircraftRenameReminderTests(TestCase):
             page = self.client.get(url)
             self.assertContains(page, 'B737')
             self.assertNotContains(page, 'Original 737 title')
+            if url == reverse('home'):
+                self.assertContains(page, f'<a href="{reverse("aircraft_detail", args=[aircraft.pk])}" data-preserve-case>B737</a>', html=True)
 
         mobile = APIClient()
         mobile.force_authenticate(user)

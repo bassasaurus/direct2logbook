@@ -1,5 +1,5 @@
 {% load static %}
-<div class="d-flex justify-content-start mb-2">
+<div class="route-map-toolbar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
   <div class="btn-group btn-group-sm" role="group" aria-label="Route map view" id="route-map-view"
        data-map-share-range="{% if day %}{{ day|date:'F jS, Y' }}{% elif month %}{{ month|date:'F, Y' }}{% elif year %}January – December {{ year|date:'Y' }}{% elif years %}{% with first=years|first last=years|dictsort:'year'|last %}January {{ first|date:'Y' }} – December {{ last|date:'Y' }}{% endwith %}{% endif %}"
        data-globe-script="{% static 'vendor/maplibre/maplibre-gl.js' %}"
@@ -7,13 +7,14 @@
     <button type="button" class="btn btn-secondary" data-route-view="map" aria-pressed="true">Map</button>
     <button type="button" class="btn btn-outline-secondary" data-route-view="globe" aria-pressed="false">Globe</button>
   </div>
+  <div id="route-map-distance" class="ms-auto"></div>
 </div>
-<div class="route-map-stage">
-  <div id="mapid" data-map-fit-window class="image-shadow custom-popup">
+<div class="route-map-stage{% if detail_map %} flight-detail-map-stage{% endif %}">
+  <div id="mapid" {% if detail_map %}data-map-card-height{% else %}data-map-fit-window{% endif %}{% if below_content %} data-map-below-content{% endif %} class="image-shadow custom-popup{% if detail_map %} flight-detail-map{% endif %}">
     {% include 'leaflet.html' %}
   </div>
   <div id="route-globe" hidden role="region" aria-label="Interactive route globe"></div>
 </div>
 <p id="route-globe-status" class="small text-muted mt-2 mb-0" role="status" hidden></p>
 <link rel="stylesheet" href="{% static 'css/route_globe.css' %}?v=route-distance-2">
-<script src="{% static 'js/route_globe.js' %}?v=route-distance-2" defer></script>
+<script src="{% static 'js/route_globe.js' %}?v=detail-map-globe-4" defer></script>
