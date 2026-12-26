@@ -196,3 +196,11 @@ requests and unresolved delivery uncertainty in a combined operator email digest
 The reconciliation command itself still does not send alerts or replay jobs.
 See [background-job monitoring](../docs/BACKGROUND_JOB_MONITORING.md) for the
 recipient, five-minute cron entry, hourly cooldown, and production verification.
+
+## Logbook markers
+
+Markers are optional export preferences, stored per account and copied into each PDF request so retries use the same choices. Private, Instrument, Commercial, Multi Engine, and CFI markers are assigned directly to owned flights by the user; neither a DPE signature nor a recorded test result is required. Custom Flight Markers let the user label any owned flight. Existing saved checkride markers retain their labels and filters; remarks are never used to infer a checkride. Marker previews are vertical, follow the page theme, and appear beside their own criteria with automatically resolved flight matches. Time rules use Decimal arithmetic, exclude simulator sessions, and include Previous Aircraft Totals. Thresholds already reached in previous totals have no invented flight association. The first-aircraft option means the first dated flight and warns if previous totals exist.
+
+Preview endpoints are account-scoped and do not queue jobs or save preferences. Generate PDF saves preferences only when requested. Samples retain their existing flight limit; markers outside the selected records are omitted with a note. Both layouts render unwrapped, vertical callouts in the page margin, with solid black triangles attached to each label box and positioned from the actual rendered row center. Labels never contribute to row heights. Each printed label has an upright circled number below and outside its box, matching the marker list; grouped labels retain a circle for every individual number. Circle space is reserved during label packing. The index and PDF bookmarks use the actual rendered page and row position; signed records and flight data are unchanged.
+
+Certificate markers use the shared flight-form date picker. Date lookups return only the signed-in account's aircraft flights on that day, including older records outside the recent-flight list. A single match is selected automatically; multiple matches require a flight choice. Dates are display/search aids; saved preferences retain the validated flight ID.

@@ -32,6 +32,8 @@ class TraditionalPageTable(Table):
     def draw(self):
         self.canv._d2l_traditional_page_side = self.traditional_side
         super().draw()
+        from .marker_rendering import record_table_markers
+        record_table_markers(self, self.canv)
 
 
 def number(value):
@@ -93,7 +95,7 @@ def split_content(content, width, height=240):
     return chunks
 
 
-def flight_rows(flights, categories, remarks_width, *, lessons, include_remarks):
+def flight_rows(flights, categories, remarks_width, *, lessons, include_remarks, marker_navigation=None):
     from flights.approach_locations import approach_label
     from .training_rows import signed_record_content
     rows = []
@@ -126,7 +128,8 @@ def flight_rows(flights, categories, remarks_width, *, lessons, include_remarks)
             rows.append((left if index == 0 else [paragraph('Continued')] + [''] * (len(left)-1),
                          (right if index == 0 else [''] * len(right)) + [part],
                          left_numbers if index == 0 else [ZERO] * len(left_numbers),
-                         right_numbers if index == 0 else [ZERO] * len(right_numbers)))
+                         right_numbers if index == 0 else [ZERO] * len(right_numbers),
+                         flight.pk if index == 0 else None))
     return rows
 
 
@@ -154,7 +157,7 @@ def make_table(data, widths, heights=None, *, side, category_count=0):
     return table
 
 
-def traditional_logbook(flights, width, height, *, lessons=None, include_remarks=True, opening_balances=()):
+def traditional_logbook(flights, width, height, *, lessons=None, include_remarks=True, opening_balances=(), marker_navigation=None):
     """Return left/right spreads, including matching page and carried totals."""
     flights = list(flights)
     if not flights:
@@ -185,7 +188,7 @@ def traditional_logbook(flights, width, height, *, lessons=None, include_remarks
             right_totals[index] += number(getattr(item, field, 0))
         for index, field in enumerate(('cross_country', 'solo', 'pilot_in_command', 'second_in_command', 'dual', 'instructor'), 4):
             right_totals[index] += number(getattr(item, field, 0))
-    rows = flight_rows(flights, categories, right_widths[-1], lessons=lessons or {}, include_remarks=include_remarks)
+    rows = flight_rows(flights, categories, right_widths[-1], lessons=lessons or {}, include_remarks=include_remarks, marker_navigation=marker_navigation)
     # Both table headers use the taller height, so rows share identical baselines.
     headers = []
     for data, widths, side in (([left_header,left_labels],left_widths,'left'),([right_header,right_labels],right_widths,'right')):
@@ -235,6 +238,9 @@ def traditional_logbook(flights, width, height, *, lessons=None, include_remarks
             heights+=footer_heights
             if story:story.append(PageBreak())
             table=make_table(data,widths,heights,side=side,category_count=len(categories))
+            if side == 'right' and marker_navigation:
+                table.marker_navigation = marker_navigation
+                table.marker_rows = [(index + 2, row[4]) for index, (row, _) in enumerate(group) if row[4] is not None]
             if side=='left':
                 table.setStyle(TableStyle([('SPAN',(0,index),(3,index)) for index in range(len(data)-3,len(data))]))
             story.append(table)

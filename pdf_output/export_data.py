@@ -116,6 +116,8 @@ class ExportData:
     ground: tuple = ()
     endorsements: tuple = ()
     signature_bytes: object = None
+    markers: tuple = ()
+    marker_warnings: tuple = ()
 
 
 def aircraft_data(aircraft):
@@ -214,11 +216,11 @@ def ground_training_records(user):
             'invalidation', 'replacement').order_by('completed_date', 'pk')
 
 
-def prepare_export(user, *, sample=False, include_training=False, sections=None, layout='standard'):
+def prepare_export(user, *, sample=False, include_training=False, sections=None, layout='standard', markers=None):
     chosen = frozenset(validate_sections(sections)) if sections is not None else frozenset(DEFAULT_SECTIONS)
     if layout not in ('standard', 'traditional'):
         raise ValueError('Choose a valid logbook format.')
-    include_training = include_training or sections is not None or layout == 'traditional'
+    include_training = include_training or sections is not None or layout == 'traditional' or bool(markers)
     selected = select_flights(user, sample=sample, include_training=include_training, sections=chosen, layout=layout)
     lessons, simulators, ground, endorsements, balances = {}, (), (), (), ()
     if include_training:
@@ -238,6 +240,15 @@ def prepare_export(user, *, sample=False, include_training=False, sections=None,
             snapshot = scalar_data(record)
             snapshot.aircraft_type = aircraft_data(record.aircraft_type)
             balances.append(snapshot)
+    visible_markers, marker_warnings = (), []
+    if markers:
+        from .markers import resolve_markers
+        plan = resolve_markers(user, markers)
+        included_ids = {row.pk for row in selected}
+        visible_markers = tuple(item for item in plan.entries if item['included'] and item['flight_id'] in included_ids)
+        marker_warnings = list(plan.warnings)
+        if any(item['included'] and item['flight_id'] not in included_ids for item in plan.entries):
+            marker_warnings.append('Some markers are outside the flights included in this export and have been omitted.')
     return ExportData(
         user=SimpleNamespace(pk=user.pk, first_name=user.first_name, last_name=user.last_name),
         as_of=datetime.date.today(), sections=chosen, include_training=include_training, sample=sample, layout=layout,
@@ -249,4 +260,4 @@ def prepare_export(user, *, sample=False, include_training=False, sections=None,
         attributes=tuple(scalar_data(row) for row in AircraftAttributeTotal.objects.filter(user=user)),
         flights=tuple(flight_data(row) for row in selected), simulators=tuple(flight_data(row) for row in simulators),
         lessons=lessons, opening_balances=tuple(balances), ground=ground, endorsements=endorsements,
-        signature_bytes=signature_data(user))
+        signature_bytes=signature_data(user), markers=visible_markers, marker_warnings=tuple(marker_warnings))

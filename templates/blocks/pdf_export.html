@@ -1,9 +1,9 @@
-{% load pdf_export %}
+{% load pdf_export static %}
 {% pdf_export_form as export_form %}
 <div class="modal fade" id="pdf-export-modal" tabindex="-1" aria-labelledby="pdf-export-title" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
     <div class="modal-content">
-      <form id="pdf-request-form" method="post" action="{% url 'pdf' user.pk %}">
+      <form id="pdf-request-form" class="d-flex flex-column" style="min-height:0;max-height:100%" method="post" action="{% url 'pdf' user.pk %}">
         {% csrf_token %}
         <input type="hidden" name="sections_present" value="1">
         <div class="modal-header">
@@ -21,6 +21,30 @@
               <div class="form-check mb-2">{{ option.tag }}<label class="form-check-label" for="{{ option.id_for_label }}">{{ option.choice_label }}</label></div>
             {% endfor %}
           </fieldset>
+          <div id="logbook-markers" class="mb-3" data-choices-url="{% url 'pdf_marker_choices' %}" data-preview-url="{% url 'pdf_marker_preview' %}">
+            {{ export_form.markers }}
+            <div class="form-check mb-2">
+              <input id="markers-enabled" class="form-check-input" type="checkbox" aria-controls="marker-options" aria-expanded="false">
+              <label class="form-check-label" for="markers-enabled">Markers</label>
+            </div>
+            <div id="marker-options" hidden>
+              <p class="small text-muted">Choose the flights you want to mark. Time milestones include Previous Aircraft Totals. Page numbers are assigned when the PDF is generated.</p>
+              <fieldset class="mb-3">
+                <legend class="fs-6">Certificate and Rating Markers</legend>
+                <div id="marker-certificates"></div>
+              </fieldset>
+              <fieldset class="mb-3">
+                <legend class="fs-6">Custom Flight Markers</legend>
+                <div id="marker-checkrides"></div>
+                <button class="btn btn-outline-primary btn-sm" type="button" id="marker-add-checkride">Add Custom Marker</button>
+              </fieldset>
+              <div id="marker-total-criteria" class="mb-3"><div><label class="form-label" for="marker-total-hours">Total Time Milestones (Hours)</label><input id="marker-total-hours" class="form-control" placeholder="1,000; 5,000; 10,000"><div class="form-text">Separate milestones with semicolons. Example: 1,000; 5,000.</div></div></div>
+              <fieldset class="mb-3"><legend class="fs-6">Custom Milestones</legend><p class="small text-muted">Combine a time measure, engine type, aircraft, and command role. Example: 1,000 hours of turbine PIC time.</p><div id="marker-rules"></div><button type="button" class="btn btn-outline-primary btn-sm" id="marker-add-rule">Add Another Milestone</button></fieldset>
+              <fieldset class="mb-3"><legend class="fs-6">First Logged Flight in Selected Aircraft</legend><div id="marker-aircraft" class="row row-cols-1 row-cols-sm-2 g-2"></div></fieldset>
+              <div class="form-check mb-3"><input class="form-check-input" id="id_remember_markers" name="remember_markers" type="checkbox" checked><label class="form-check-label" for="id_remember_markers">Remember My Marker Preferences</label></div>
+            </div>
+            <p id="marker-status" class="small text-muted my-2" role="status" aria-live="polite"></p>
+          </div>
           <p class="small text-muted mb-2">Signed Lesson Details Appear With Their Flight or Simulator Entry.</p>
           <p class="small text-muted mb-0">The PDF Will Be Emailed to {{ user.email }}.</p>
           <p id="pdf-export-error" class="text-danger small mt-2 mb-0" role="alert" hidden></p>
@@ -164,6 +188,7 @@
     form.on('submit', function (event) {
       event.preventDefault();
       if (pending) return;
+      if (form[0].prepareLogbookMarkers && !form[0].prepareLogbookMarkers()) return;
       exportDialog().hide();
       pending = true;
       showPDFStatus('Submitting Lobook request…', 'processing');
@@ -202,3 +227,10 @@
     });
   })();
 </script>
+
+<link rel="stylesheet" href="{% static 'vendor/flatpickr/flatpickr.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/endorsement_calendar.css' %}?v=year-selector-1">
+<script src="{% static 'vendor/flatpickr/flatpickr.min.js' %}" defer></script>
+<script src="{% static 'js/endorsement_calendar.js' %}?v=year-selector-1" defer></script>
+<script src="{% static 'js/logbook_marker_preview.js' %}?v=6" defer></script>
+<script src="{% static 'js/logbook_markers.js' %}?v=12" defer></script>

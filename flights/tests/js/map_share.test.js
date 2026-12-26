@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {watermark, payload, ignored} = require('../../../static/js/leaflet/map_share.js');
+const {watermark, payload, ignored, drawDistanceLabels} = require('../../../static/js/leaflet/map_share.js');
 
 test('watermark is drawn in output pixels at bottom left, without quotation marks', () => {
   const calls = [];
@@ -109,7 +109,7 @@ test('app icon sits to the left of the watermark text at the same subtle opacity
   const context = {save() {}, restore() {}, setTransform() {}, measureText:()=>({width:210}),
     drawImage(...args) {calls.push({kind:'icon',args,alpha:this.globalAlpha});},
     fillText(...args) {calls.push({kind:'text',args,alpha:this.globalAlpha});}};
-  watermark({width:800,height:400,getContext:()=>context},1,icon);
+  watermark({width:1000,height:400,getContext:()=>context},1,icon);
   assert.deepEqual(calls[0],{kind:'icon',args:[icon,8,328,64,64],alpha:0.5});
   assert.deepEqual(calls[1],{kind:'text',args:['www.direct2logbook.com',84,392],alpha:0.5});
   assert.equal(context.font,'500 22px sans-serif');
@@ -119,7 +119,7 @@ const {captureGlobe} = require('../../../static/js/leaflet/map_share.js');
 function globeCapture(fail) {
   const nodes = [];
   const environment = {document: {body: {appendChild() {}}, createElement(kind) {
-    const node = {kind, style: {setProperty(name, value) { this[name] = value; }}, children: [], setAttribute() {}, appendChild(child) {this.children.push(child);},
+    const node = {kind, getContext: () => labelContext(), style: {setProperty(name, value) { this[name] = value; }}, children: [], setAttribute() {}, appendChild(child) {this.children.push(child);},
       remove() {this.removed = true;}};
     if (kind === 'img') Object.defineProperty(node, 'src', {set(value) {this.imageSource = value; queueMicrotask(() => this.onload());}});
     nodes.push(node); return node;
@@ -184,4 +184,67 @@ test('globe export preserves pointed labels from the frozen view in both themes'
     assert.equal(label.style['--route-label-fill'], dark ? '#191f29' : '#fff');
     assert.equal(label.style.color, dark ? '#edf1f7' : '#212529');
   }
+});
+
+test('watermark logo, text, and edge spacing scale together with exported image width', () => {
+  for (const width of [400, 800, 1600]) {
+    const scale = width / 1000, icon = {}, calls = [];
+    const context = {save() {}, restore() {}, setTransform() {}, measureText:()=>({width:100}),
+      drawImage(...args) { calls.push(args); }, fillText(...args) { calls.push(args); }};
+    // Changing capture DPI alone must not change proportions within the same output.
+    watermark({width,height:width/2,getContext:()=>context},3,icon);
+    assert.equal(context.font, `500 ${22 * scale}px sans-serif`);
+    assert.equal(calls[0][0], icon);
+    [8 * scale, width/2 - 72 * scale, 64 * scale, 64 * scale].forEach((value, i) =>
+      assert.ok(Math.abs(calls[0][i + 1] - value) < 1e-9));
+    assert.equal(calls[1][0], 'www.direct2logbook.com');
+    assert.ok(Math.abs(calls[1][1] - 84 * scale) < 1e-9);
+    assert.ok(Math.abs(calls[1][2] - (width/2 - 8 * scale)) < 1e-9);
+    assert.equal(context.globalAlpha, .5);
+  }
+});
+
+function labelContext() {
+  const calls = [];
+  const context = {calls, measureText: () => ({width: 40})};
+  for (const name of ['save','restore','setTransform','translate','rotate','beginPath','moveTo','lineTo','closePath','fill','stroke','fillText']) {
+    context[name] = (...args) => calls.push({name, args, stroke: context.strokeStyle, fill: context.fillStyle});
+  }
+  return context;
+}
+
+test('export paints outlines around the full distance silhouette in both themes and at capture scale', () => {
+  for (const dark of [false, true]) for (const direction of ['left', 'right', 'both']) {
+    const context = labelContext(), canvas = {getContext: () => context};
+    assert.equal(drawDistanceLabels(canvas, [{text:'125 NM', x:100, y:80, angle:30, direction}], 2, dark), canvas);
+    assert.deepEqual(context.calls.find(c => c.name === 'setTransform').args, [2,0,0,2,0,0]);
+    assert.deepEqual(context.calls.find(c => c.name === 'translate').args, [100,80]);
+    assert.equal(context.calls.find(c => c.name === 'stroke').stroke, dark ? '#fff' : '#000');
+    assert.equal(context.calls.find(c => c.name === 'fill').fill, dark ? '#191f29' : '#fff');
+    const tips = context.calls.filter(c => c.name === 'lineTo' && c.args[1] === 0);
+    assert.equal(tips.length, direction === 'both' ? 2 : 1);
+    assert.equal(tips.some(c => c.args[0] < 0), direction !== 'right');
+    assert.equal(tips.some(c => c.args[0] > 0), direction !== 'left');
+    assert.deepEqual(context.calls.find(c => c.name === 'fillText').args, ['125 NM',0,0]);
+  }
+});
+
+test('flat-map export captures label positions and paints the outline after rendering the map', async () => {
+  const s = mapCapture(1000,500,4.5), context = labelContext();
+  const label = {textContent:'125 NM', offsetWidth:48, offsetHeight:18,
+    getBoundingClientRect: () => ({left:-19900, top:71, width:48, height:18}),
+    classList:{contains: name => name === 'route-leg-distance--left'}};
+  s.host.getBoundingClientRect = () => ({left:-20000,top:0});
+  s.host.querySelectorAll = () => [label];
+  s.environment.getComputedStyle = () => ({transform:'matrix(1, 0, 0, 1, 0, 0)',font:'600 12px Arial'});
+  const canvas = {getContext: () => context};
+  await captureMap(s.map, async (host, options) => {
+    const style = {setProperty() {}};
+    options.onclone({getElementById: () => ({style:{},querySelectorAll: () => [{style}]})});
+    assert.equal(style.visibility,'hidden');
+    return canvas;
+  }, {environment:s.environment});
+  assert.deepEqual(context.calls.find(c => c.name === 'translate').args,[124,80]);
+  assert.equal(context.calls.find(c => c.name === 'stroke').stroke,'#000');
+  assert.equal(s.hostRemoved,true);
 });

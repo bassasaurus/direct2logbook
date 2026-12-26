@@ -53,11 +53,11 @@ def _celery_env_report():
 
 
 
-def _build_pdf(user, *, sample=False, include_training=False, sections=None, layout='standard'):
+def _build_pdf(user, *, sample=False, include_training=False, sections=None, layout='standard', markers=None):
     logger.info('pdf_generate: START user=%s env=%s fp=%s',
                 user.pk, _celery_env_report(), _func_fingerprint(render_pdf))
     return render_pdf(prepare_export(user, sample=sample, include_training=include_training,
-                                     sections=sections, layout=layout))
+                                     sections=sections, layout=layout, markers=markers))
 
 
 def _retryable_render_error(exc):
@@ -91,6 +91,8 @@ def pdf_generate(self, user_pk, request_id=None):
     try:
         user = User.objects.get(pk=user_pk)
         render_options = {'sections': job.sections} if job.sections is not None else {}
+        if job.markers:
+            render_options['markers'] = job.markers
         if job.layout != 'standard':
             render_options['layout'] = job.layout
         pdf_bytes = _build_pdf(user, **render_options)

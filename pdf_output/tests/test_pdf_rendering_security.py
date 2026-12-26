@@ -55,7 +55,9 @@ class PDFRenderingSecurityTests(SimpleTestCase):
                 self.assertIn(b'%%EOF', result[-30:])
 
     def test_normal_names_and_logbook_rows_still_build(self):
-        result = render_sample('Alex', 'Pilot')
+        with patch('pdf_output.markers.resolve_markers') as markers:
+            result = render_sample('Alex', 'Pilot')
+        markers.assert_not_called()
         self.assertTrue(result.startswith(b'%PDF-'))
         self.assertGreater(len(result), 2000)
 

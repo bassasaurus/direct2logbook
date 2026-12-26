@@ -171,6 +171,10 @@
     background: #191f29 !important;
     color: #edf1f7;
   }
+  html:not([data-bs-theme="dark"]) :is(#mapid,.route-map-stage) .route-leg-distance {
+    filter: drop-shadow(.5px 0 0 #000) drop-shadow(-.5px 0 0 #000)
+      drop-shadow(0 .5px 0 #000) drop-shadow(0 -.5px 0 #000);
+  }
   html[data-bs-theme="dark"] :is(#mapid,.route-map-stage) .route-leg-distance {
     filter: drop-shadow(.5px 0 0 #fff) drop-shadow(-.5px 0 0 #fff)
       drop-shadow(0 .5px 0 #fff) drop-shadow(0 -.5px 0 #fff);
