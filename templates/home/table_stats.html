@@ -30,7 +30,7 @@
   </thead>
   {% for stat in stats %}
   <tr>
-    <td>{{ stat.aircraft_type }}</td>
+    <td>{% if stat.detail_aircraft_id %}<a href="{% url 'aircraft_detail' stat.detail_aircraft_id %}" data-preserve-case>{{ stat.aircraft_type }}</a>{% else %}{{ stat.aircraft_type }}{% endif %}</td>
     <td class="text-end">{{ stat.total_time|zero_dash }}</td>
     <td class="text-end">{{ stat.pilot_in_command|zero_dash }}</td>
     <td class="text-end">{{ stat.second_in_command|zero_dash }}</td>

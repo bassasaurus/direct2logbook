@@ -6,14 +6,17 @@
 
 <div class="row">
   <div class="col-12">
-    <h4>{{ tailnumber.registration }} | {{ tailnumber.aircraft }}
-    </h4>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <h4 class="mb-0">{{ tailnumber.registration }} | {{ tailnumber.aircraft }}</h4>
+      {% url 'tailnumber_update' tailnumber.pk as update_url %}
+      {% include 'blocks/record_actions.html' with delete_url='' %}
+    </div>
   </div>
 </div>
 <hr>
 
-<div class="row">
-  <div class="col-12 col-lg-4 mb-3 mb-lg-0">
+<div class="row g-4 tailnumber-detail-columns">
+  <div class="col-12 tailnumber-detail-routes">
     <h4>Routes</h4>
     <div class="tailnumber-flight-list pe-lg-2" role="region" aria-label="Flights for this tailnumber" tabindex="0">
       {% for flight in flights %}
@@ -25,10 +28,8 @@
       {% endfor %}
     </div>
   </div>
-  <div class="col-12 col-lg-8">
-    <div id="mapid" class="image-shadow custom-popup">
-      {% include 'leaflet.html' %}
-    </div>
+  <div class="col-12 tailnumber-detail-map">
+    {% include 'blocks/route_map.html' with below_content=True %}
   </div>
 </div>
 

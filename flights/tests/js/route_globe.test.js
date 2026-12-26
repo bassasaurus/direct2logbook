@@ -25,19 +25,21 @@ test('empty, repeated, local, and antipodal points stay finite', () => {
 
 const fs = require('node:fs');
 const vm = require('node:vm');
-function harness({unsupported = false, points = [], routes = {'7': [[30, -95], [40, -74]]}} = {}) {
+function harness({unsupported = false, belowContent = false, points = [], routes = {'7': [[30, -95], [40, -74]]}} = {}) {
   function element() {
     return {hidden: false, style: {}, dataset: {}, handlers: {}, attributes: {},
       children: [], classList: {toggle() {}, add() {}, remove() {}},
       insertBefore(child, before) { this.children.splice(this.children.indexOf(before), 0, child); },
       querySelector() { return this.children.at(-1); },
       setAttribute(k, v) { this.attributes[k] = v; },
+      hasAttribute(k) { return Object.hasOwn(this.attributes, k); },
       addEventListener(k, v) { this.handlers[k] = v; },
       appendChild(child) { child.parentElement = this; this.children.push(child); },
       getBoundingClientRect() { return {height: this.hidden ? 0 : 420, top: 250}; }};
   }
   const stage = element(), flat = element(), globe = element(), status = element(), mileage = element();
   flat.parentElement = stage; mileage.parentElement = element(); globe.hidden = true;
+  if (belowContent) flat.setAttribute('data-map-below-content', '');
   const mapButton = element(), globeButton = element(), toolbar = element();
   mapButton.dataset.routeView = 'map'; globeButton.dataset.routeView = 'globe';
   toolbar.querySelectorAll = () => [mapButton, globeButton];
@@ -76,7 +78,8 @@ function harness({unsupported = false, points = [], routes = {'7': [[30, -95], [
     remove() { this.removed = true; }
     getElement() { return this.element; }
   }
-  const root = {document: {createElement: element, getElementById: id => nodes[id], querySelectorAll: () => [link],
+  const windowHandlers = {};
+  const root = {innerHeight: 1000, scrollY: 0, document: {createElement: element, getElementById: id => nodes[id], querySelectorAll: () => [link],
     documentElement: {getAttribute: () => dark ? 'dark' : 'light'}},
     maplibregl: {Map: MapStub, Marker: MarkerStub, NavigationControl: class {
       onAdd() { const box = element(); box.children = [{title: 'Zoom in'}, {title: 'Zoom out'}]; return box; }
@@ -84,9 +87,10 @@ function harness({unsupported = false, points = [], routes = {'7': [[30, -95], [
     },
       LngLatBounds: class { constructor() { this.points = []; } extend(point) { this.points.push(point); } }},
     MutationObserver: class {constructor(callback) { observer = callback; } observe() {}},
-    mymap: {invalidateSize() { invalidated++; }}, addEventListener() {}};
+    mymap: {invalidateSize() { invalidated++; }}, addEventListener(name, callback) { windowHandlers[name] = callback; }};
   vm.runInNewContext(fs.readFileSync(require.resolve('../../../static/js/route_globe.js'), 'utf8'), {window: root});
   return {flat, globe, status, mileage, link, markers,
+    resize(height) { root.innerHeight = height; windowHandlers.resize(); },
     units(value) { nodes['distance-unit'].value = value; nodes['distance-unit-form'].handlers.distanceunitchange(); }, get map() { return map; },
     get constructed() { return constructed; }, get invalidated() { return invalidated; },
     click(mode) { const button = mode === 'map' ? mapButton : globeButton;
@@ -94,6 +98,13 @@ function harness({unsupported = false, points = [], routes = {'7': [[30, -95], [
     dark() { dark = true; observer(); }};
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
+test('resizing keeps detail globes tall while route archives still fit the remaining window', async () => {
+  for (const [belowContent, height] of [[true, '420px'], [false, '326px']]) {
+    const h = harness({belowContent}); h.click('globe'); await settle();
+    h.resize(600);
+    assert.equal(h.globe.style.height, height);
+  }
+});
 test('globe uses only current payload, highlights groups, and restores the flat map', async () => {
   const h = harness();
   assert.equal(h.constructed, 0);

@@ -14,7 +14,7 @@ def _coordinates(airport):
 
 def map_queryset(queryset, *, with_registration=False):
     """Read only map fields; monthly/day lists also render the registration."""
-    fields = ['id', 'user_id', 'date', 'route', 'route_data', 'simulator']
+    fields = ['id', 'user_id', 'registration_id', 'date', 'route', 'route_data', 'simulator']
     if with_registration:
         fields.append('registration__registration')
         queryset = queryset.select_related('registration')

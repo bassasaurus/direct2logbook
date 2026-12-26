@@ -135,7 +135,12 @@ class HomeView(LoginRequiredMixin, ProfileNotActiveMixin, TemplateView):  # Prof
         for total in context['totals']:
             total.display_name = SUMMARY_LABELS.get(total.total, total.total)
             total.launch_counts = next((row for row in pilot_time['launches'] if row['code'] == total.total == 'GL'), None)
-        context['stats'] = AircraftTotal.objects.filter(user=user)
+        aircraft_ids = {name.casefold(): pk for name, pk in Aircraft.objects.filter(
+            user=user).values_list('aircraft_type', 'pk')}
+        context['stats'] = [stat for stat in AircraftTotal.objects.filter(user=user)
+                            if stat.aircraft_type.casefold() in aircraft_ids]
+        for stat in context['stats']:
+            stat.detail_aircraft_id = aircraft_ids.get(stat.aircraft_type.casefold())
         context['regs'] = Regs.objects.filter(user=user)
         context['weights'] = Weight.objects.filter(
             user=user).exclude(total__lte=.1)

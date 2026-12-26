@@ -428,6 +428,8 @@ body.app-layout {
 .tailnumber-flight-list a { overflow-wrap: anywhere; }
 @media (min-width: 992px) {
   .tailnumber-flight-list { max-height: 500px; }
+  .tailnumber-detail-columns > .tailnumber-detail-routes { width: 40%; }
+  .tailnumber-detail-columns > .tailnumber-detail-map { width: 60%; }
 }
 
 .logbook-flight-row { cursor: pointer; }
@@ -1109,6 +1111,19 @@ table.table tr.endorsement-rescinded td, table.table tr.endorsement-rescinded a,
   white-space: nowrap;
   overflow-wrap: normal;
   text-align: left;
+}
+
+.aircraft-detail-columns .aircraft-tailnumber-grid {
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  align-content: start;
+}
+@media (min-width: 992px) {
+  .aircraft-detail-columns > .aircraft-detail-info { width: 40%; }
+  .aircraft-detail-columns > .aircraft-detail-map { width: 60%; }
+  .aircraft-detail-columns .aircraft-tailnumber-grid {
+    max-height: max(180px, calc(min(70vh, 1000px) - 7rem));
+    overflow-y: auto;
+  }
 }
 
 /* Flight details keep the route alongside the summary on larger displays. */

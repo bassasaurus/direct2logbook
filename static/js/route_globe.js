@@ -280,7 +280,8 @@
     if (mode !== 'globe' || !globe) return;
     // Reuse the flat map's viewport-aware sizing without making it visible.
     var top = globeElement.getBoundingClientRect().top + root.scrollY;
-    globeElement.style.height = Math.max(180, Math.min(1000, root.innerHeight * 0.7, root.innerHeight - top - 24)) + 'px';
+    var available = flat.hasAttribute('data-map-below-content') ? root.innerHeight * 0.7 : root.innerHeight - top - 24;
+    globeElement.style.height = Math.max(180, Math.min(1000, root.innerHeight * 0.7, available)) + 'px';
     globe.resize();
   });
 }(typeof window !== 'undefined' ? window : globalThis));

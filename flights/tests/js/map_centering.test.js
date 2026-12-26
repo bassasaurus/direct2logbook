@@ -5,9 +5,9 @@ const test = require('node:test');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../../../static/js/leaflet/leaflet_config.js'), 'utf8');
 
-function center({yearsHeight = 40, navbarBottom = 80, mapTop = 400, fitWindow = true, viewportHeight = 1000, scrollY = 200} = {}) {
+function center({yearsHeight = 40, navbarBottom = 80, mapTop = 400, fitWindow = true, belowContent = false, viewportHeight = 1000, scrollY = 200} = {}) {
   const handlers = {}, offsets = [], scrolls = [], observers = [];
-  const mapElement = {style: {}, hasAttribute: () => fitWindow, getBoundingClientRect: () => ({top: mapTop, height: 700})};
+  const mapElement = {style: {}, hasAttribute: name => name === 'data-map-below-content' ? belowContent : fitWindow, getBoundingClientRect: () => ({top: mapTop, height: 700})};
   const navbar = {getBoundingClientRect: () => ({bottom: navbarBottom})};
   const years = yearsHeight === null ? null : {style: {setProperty: (_name, value) => offsets.push(value)},
     getBoundingClientRect: () => ({height: yearsHeight})};
@@ -58,6 +58,13 @@ test('route map height fits beneath navigation before the first Leaflet fit', ()
 
 test('detail maps without the viewport-fit marker retain their stylesheet height', () => {
   assert.equal(center({fitWindow: false}).mapElement.style.height, undefined);
+});
+
+test('aircraft maps below a long tailnumber list keep the Routes preferred height', () => {
+  const page = center({belowContent: true, mapTop: 1500, scrollY: 0});
+  assert.equal(page.mapElement.style.height, '700px');
+  assert.equal(center({belowContent: true, viewportHeight: 600, mapTop: 1500}).mapElement.style.height, '420px');
+  assert.deepEqual(page.scrolls, []);
 });
 
 
