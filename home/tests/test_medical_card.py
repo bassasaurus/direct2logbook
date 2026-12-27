@@ -31,8 +31,9 @@ class MedicalCardTests(TestCase):
             card = self.mobile.get(reverse('mobile_reminders')).data['medical_card']
             self.assertEqual(card['severity'], severity)
             self.assertEqual(web.context['medical_card_visible'], visible)
-            self.assertContains(web, 'Show Medical Certificate')
-            self.assertContains(web, 'First Class')
+            self.assertContains(web, 'Medical Due')
+            self.assertNotContains(web, 'First Class')
+            self.assertContains(web, 'Nov 30, 2026')
             self.user.profile.refresh_from_db()
             self.assertEqual(self.user.profile.web_reminder_preferences, {})
             self.assertContains(self.client.get(reverse('manage_reminders')), 'medical-certificate-card')
@@ -44,7 +45,7 @@ class MedicalCardTests(TestCase):
         web = self.client.get(reverse('home'))
         self.assertFalse(web.context['medical_card_visible'])
         self.assertContains(self.client.get(reverse('manage_reminders')), 'Hidden until red')
-        self.assertContains(web, 'Show Medical Certificate')
+        self.assertContains(web, 'Medical Due')
         with patch('django.utils.timezone.localdate', return_value=date(2026, 11, 1)):
             self.assertTrue(self.client.get(reverse('home')).context['medical_card_visible'])
         self.mobile.put(self.url, {}, format='json')
@@ -52,8 +53,9 @@ class MedicalCardTests(TestCase):
 
     @patch('django.utils.timezone.localdate', return_value=date(2026, 10, 20))
     def test_web_snooze_is_available_to_phone_and_ends_at_0000z(self, today):
-        web = self.client.get(reverse('home'))
-        token = web.context['medical_card_notice']['web_action_token']
+        page = self.client.get(reverse('manage_reminders'))
+        token = page.context['medical_status']['web_action_token']
+        self.assertContains(page, token)
         self.client.post(reverse('web_reminder_action'), {'key': token, 'action': 'snooze', 'days': '7'})
         self.assertEqual(self.mobile.get(self.url).data['preference']['until'], '2026-10-27')
         self.assertFalse(self.client.get(reverse('home')).context['medical_card_visible'])

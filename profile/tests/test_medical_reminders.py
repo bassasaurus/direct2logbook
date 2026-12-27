@@ -23,12 +23,13 @@ class MedicalRemindersTests(TestCase):
         reminders = self.client.get(reverse('manage_reminders'))
         self.assertContains(reminders, 'Medical Certificate')
         home = self.client.get(reverse('home'))
-        self.assertContains(home, 'First Class')
-        card = home.content.decode().split('data-medical-reminder', 1)[1].split('</li>', 1)[0]
+        self.assertContains(home, 'Medical Due')
+        self.assertNotContains(home, 'First Class')
+        card = reminders.content.decode().split('data-medical-reminder', 1)[1].split('</section>', 1)[0]
         self.assertLess(card.index('First Class'), card.index('40 or older'))
         self.assertLess(card.index('40 or older'), card.index('Issued'))
         self.assertLess(card.index('Issued'), card.index('Due by') if 'Due by' in card else card.index('Was due by'))
-        self.assertContains(home, '40 or older')
+        self.assertNotContains(home, '40 or older')
         self.assertNotContains(home, '40 or older at examination')
         self.assertContains(reminders, 'Nov 30, 2026')
         self.assertContains(reminders, reverse('medical_update'))

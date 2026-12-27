@@ -56,6 +56,8 @@ def manage_reminders(request, pk=None, reminder_kind=None):
         saved_reminder.severity = presentation['severity']
         saved_reminder.presentation = presentation
     medical_status = medical_expiration_alert(medical_expiry_date(request.user.profile))
+    from .reminders import web_reminder_token
+    medical_status['web_action_token'] = web_reminder_token(request.user, {**medical_status, 'medical': True})
     cards = [{'id': reminder.pk, 'reminder': reminder, 'plain': not reminder.presentation['banner'], **reminder.presentation} for reminder in saved_reminders]
     hidden_items = hidden_web_reminders(request.user)
     hidden_by_key = {item['preference_key']: item for item in hidden_items}

@@ -78,7 +78,10 @@ class RegulatoryDateTests(TestCase):
         rows = ordered_reminders([{'severity': 'danger', 'days_remaining': -100}, {**alert, 'medical': True}])
         self.assertTrue(rows[0]['medical'])
         response = self.client.get(reverse('home'))
-        self.assertContains(response, 'Medical expiration date not recorded.')
+        self.assertContains(response, 'Add Medical Reminder')
+        medical_row = response.content.decode().split('data-medical-reminder', 1)[1].split('</li>', 1)[0]
+        self.assertIn('reminder-due-neutral', medical_row)
+        self.assertNotIn('reminder-due-danger', medical_row)
         self.assertTrue(response.context['medical_card_visible'])
         self.assertEqual(response.context['medical_card_notice']['severity'], 'danger')
         self.assertTrue(self.mobile.get('/api/mobile/profile/').data['medical_missing'])

@@ -25,12 +25,9 @@
       </div>
       <hr class="mt-1 mb-2">
       {% if group.key == 'regulatory' %}
-      <details class="medical-reveal mb-2" {% if medical_card_visible %}open{% endif %}>
-        <summary class="medical-show-link d-flex align-items-baseline justify-content-between gap-2"><span><span class="medical-show">Show Medical Certificate</span><span class="medical-hide">Hide Medical Certificate</span></span><a href="{% url 'medical_update' %}">Update</a></summary>
-        <div class="medical-full-card mt-1">
-          {% include 'home/medical_card.html' with medical_profile=user.profile medical_status=medical_card_notice medical_due_date=expiry_date medical_actions=True medical_compact=True %}
-        </div>
-      </details>
+      <ul class="list-unstyled mb-1 reminder-banners">
+        {% include 'home/dashboard_medical_due.html' %}
+      </ul>
       {% endif %}
       <div id="{{ group.key }}-content" class="overview-content">
         <ul class="list-unstyled mb-0 reminder-banners">

@@ -160,7 +160,7 @@ class ReminderBannerTests(TestCase):
                                     due_date=self.today + timedelta(days=number + 1))
         for page in ('home', 'manage_reminders'):
             sections = Sections(self.client.get(reverse(page)).content).sections
-            self.assertEqual(sections['Reminders'], {'visible': 3, 'expanders': 2 if page == 'home' else 1})
+            self.assertEqual(sections['Reminders'], {'visible': 4 if page == 'home' else 3, 'expanders': 1})
             if page == 'home':
                 self.assertEqual(sections['Milestones']['expanders'], 0)
             else:
@@ -168,7 +168,7 @@ class ReminderBannerTests(TestCase):
                 self.assertEqual(milestone_sections['Milestones']['expanders'], 0)
         Reminder.objects.filter(user=self.user).delete()
         sections = Sections(self.client.get(reverse('home')).content).sections
-        self.assertEqual(sections['Reminders']['expanders'], 1)
+        self.assertEqual(sections['Reminders']['expanders'], 0)
 
     def test_milestone_delta_sign_and_decimal_precision(self):
         reminder = Reminder(kind='flight_time', target_hours=Decimal('11393.5'))
