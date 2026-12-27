@@ -1,0 +1,10 @@
+<li class="card reminder-banner reminder-banner-plain" data-medical-reminder>
+  <div class="reminder-due-line {% if not expiry_date %}reminder-due-neutral{% elif medical_card_notice.severity == 'success' or medical_card_visible %}reminder-due-{{ medical_card_notice.severity }}{% else %}reminder-due-neutral{% endif %} d-flex align-items-baseline justify-content-between gap-3">
+    {% if expiry_date %}
+      <strong>Medical Due</strong>
+      <span class="text-end ms-auto">{{ expiry_date|date:"M j, Y" }}</span>
+    {% else %}
+      <strong><a href="{% url 'medical_update' %}">Add Medical Reminder</a></strong>
+    {% endif %}
+  </div>
+</li>

@@ -48,9 +48,10 @@ class ReminderTests(TestCase):
                     self.assertIsNone(alert)
                 else:
                     self.assertEqual(alert['severity'], severity)
-                    self.assertContains(web, f'reminder-banner-{severity}')
+                    self.assertContains(web, f'reminder-due-{severity}')
                     self.assertEqual(alert['message'], f'{"Was due by" if days < 0 else "Due by"} Nov 30, 2026.')
-                    self.assertContains(web, reverse('medical_update'))
+                    self.assertContains(web, 'Medical Due')
+                    self.assertContains(web, 'Nov 30, 2026')
 
         localdate.return_value = expiry - timedelta(days=45)
         key = self.mobile.get(reverse('mobile_reminders')).json()['medical_alert']['key']
@@ -65,7 +66,8 @@ class ReminderTests(TestCase):
         red = self.mobile.post(dismiss_url, {'key': key}, format='json').json()['medical_alert']
         self.assertEqual(red['severity'], 'danger')
         self.assertNotIn('key', red)
-        self.assertContains(self.client.get(reverse('home')), 'Due by</span>')
+        self.assertContains(self.client.get(reverse('home')), 'Medical Due')
+        self.assertContains(self.client.get(reverse('manage_reminders')), reverse('medical_update'))
 
         profile.medical_issue_date = date(2026, 6, 10)
         profile.save(update_fields=['medical_issue_date'])

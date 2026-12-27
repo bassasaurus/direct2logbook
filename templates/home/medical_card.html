@@ -8,12 +8,16 @@
     <div class="reminder-banner reminder-banner-{{ medical_status.severity }} medical-due-row reminder-due-line reminder-due-{{ medical_status.severity }} mt-1 d-flex justify-content-between gap-2"><span>{% if medical_status.days_remaining < 0 %}Was due by{% else %}Due by{% endif %}</span><span>{{ medical_due_date|date:"M j, Y"|default:"Not recorded" }}</span></div>
     {% if medical_hidden_status %}<div class="text-muted mt-1">{% if medical_hidden_status.caution_due %}Hidden until red{% else %}Hidden until {{ medical_hidden_status.until|display_date }}{% endif %}</div>{% endif %}
     {% if medical_status.missing %}<div>Medical expiration date not recorded.</div>{% endif %}
-    {% if medical_actions and medical_status.severity != 'success' %}
+    {% if medical_actions and not medical_status.missing and medical_status.severity != 'success' %}
     <form method="post" action="{% url 'web_reminder_action' %}" class="d-flex align-items-center gap-1 mt-1">
       {% csrf_token %}<input type="hidden" name="key" value="{{ medical_status.web_action_token }}">
+      {% if medical_hidden_status %}
+      <button class="btn btn-link p-0" type="submit" name="action" value="restore">Restore</button>
+      {% else %}
       <button class="btn btn-link p-0 text-center" type="submit" name="action" value="snooze">Snooze</button>
       <select name="days" class="form-select form-select-sm w-auto" aria-label="Medical snooze duration"><option>1</option><option>3</option><option selected>7</option><option>14</option><option>30</option></select>
       {% if medical_status.severity == 'warning' %}<button class="btn btn-link p-0 ms-auto" name="action" value="dismiss_caution">Dismiss</button>{% endif %}
+      {% endif %}
     </form>
     {% endif %}
   </div>

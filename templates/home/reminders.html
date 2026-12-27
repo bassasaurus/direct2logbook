@@ -4,7 +4,7 @@
 <div class="row">
   <div class="col-lg-6">
 {% if form_group == 'regulatory' %}
-{% include 'home/medical_card.html' %}
+{% include 'home/medical_card.html' with medical_actions=True %}
 {% endif %}
 
     <section class="card mb-3"><div class="card-body">
