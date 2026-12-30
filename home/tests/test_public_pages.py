@@ -54,7 +54,7 @@ class PublicProductPageTests(TestCase):
         self.assertContains(response, 'data-tour-expanded-image')
         self.assertNotRegex(response.content.decode(), r'<a[^>]*(?:data-tour-full-size|data-tour-native-link)[^>]*target=')
 
-    def test_tour_has_real_paired_screenshots_and_beta_availability(self):
+    def test_tour_has_real_paired_screenshots_and_mobile_availability(self):
         response = self.client.get(reverse('public_tour'))
         self.assertContains(response, 'Tailnumbers Are Blurred for Privacy in These Images.')
         self.assertContains(response, 'data-tour-theme="day"')
@@ -75,7 +75,26 @@ class PublicProductPageTests(TestCase):
             self.assertContains(response, f'data-tour-view="{view}"')
         for platform in ('ios', 'android'):
             self.assertContains(response, f'data-tour-native="{platform}"')
-        self.assertContains(response, 'currently in beta testing')
+        self.assertContains(response, 'Now Available for Android! iOS is coming soon.')
+        self.assertNotContains(response, 'Always Synced')
+
+    def test_simulated_endorsement_screens(self):
+        from PIL import Image
+        response = self.client.get(reverse('public_tour'))
+        self.assertNotContains(response, 'Orville Wright')
+        self.assertNotContains(response, 'Glenn Curtiss')
+        self.assertNotContains(response, 'Android · Simulated example')
+        self.assertContains(response, 'href="#endorsement-flows">Mobile Endorsements!</a>')
+        self.assertContains(response, '<h2 id="endorsement-heading">Mobile Endorsements!</h2>')
+        for label in ('A student can request a signature from an Instructor by email.', 'No request was sent or signed.'):
+            self.assertContains(response, label)
+        for step in ('student', 'form', 'sign'):
+            self.assertContains(response, f'data-endorsement-step="{step}"', count=1)
+            for theme in ('day', 'night'):
+                path = Path(settings.BASE_DIR) / 'static' / 'img' / 'tour' / f'endorsement-{step}-{theme}.png'
+                with Image.open(path) as image:
+                    self.assertEqual(image.size, (1080, 1920))
+                    image.verify()
 
     def test_endorsement_demo_has_paired_wide_animations(self):
         from PIL import Image

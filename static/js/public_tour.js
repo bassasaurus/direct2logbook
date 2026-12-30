@@ -44,6 +44,11 @@
   function renderMobile() {
     const appearance = mobileTheme === 'day' ? 'Light' : 'Dark';
     setSelected(mobileThemeButtons, mobileTheme, 'tourMobileTheme');
+    document.querySelectorAll('[data-endorsement-step]').forEach(link => {
+      const src = `${image.dataset.tourBase}endorsement-${link.dataset.endorsementStep}-${mobileTheme}.png`;
+      link.href = src;
+      link.querySelector('img').src = src;
+    });
     document.querySelectorAll('[data-tour-native]').forEach(native => {
       const platform = native.dataset.tourNative;
       const src = `${image.dataset.tourBase}${platform}-flight-detail-${mobileTheme}.webp`;
@@ -62,14 +67,15 @@
     const expanded = viewer.querySelector('[data-tour-expanded-image]');
     const heading = viewer.querySelector('#tour-image-title');
     let sourceLink = null;
-    document.querySelectorAll('[data-tour-full-size], [data-tour-native-link]').forEach(link => {
+    document.querySelectorAll('[data-tour-full-size], [data-tour-native-link], [data-endorsement-step]').forEach(link => {
       link.addEventListener('click', event => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         sourceLink = link;
         expanded.src = link.href;
         expanded.alt = link.querySelector('img').alt;
-        heading.textContent = link.hasAttribute('data-tour-full-size') ? caption.textContent :
+        const step = link.dataset.endorsementStep && link.closest('figure').querySelector('figcaption');
+        heading.textContent = step ? step.textContent : link.hasAttribute('data-tour-full-size') ? caption.textContent :
           `${link.dataset.tourNativeLink === 'ios' ? 'iOS' : 'Android'} · ${mobileTheme === 'day' ? 'Light' : 'Dark'}`;
         bootstrap.Modal.getOrCreateInstance(viewer).show(link);
       });

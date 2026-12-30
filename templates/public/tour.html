@@ -20,6 +20,7 @@
       <button type="button" class="btn btn-sm btn-outline-secondary" data-tour-view="tailnumber-detail" aria-pressed="false">Tailnumber Detail</button>
       <button type="button" class="btn btn-sm btn-outline-secondary" data-tour-view="flight-detail" aria-pressed="false">Flight Detail</button>
       <button type="button" class="btn btn-sm btn-outline-secondary" data-tour-view="endorsements" aria-pressed="false">Endorsements</button>
+      <a class="btn btn-sm btn-outline-secondary" href="#endorsement-flows">Mobile Endorsements!</a>
     </div>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-tour-motion aria-pressed="false" hidden>Play Animation</button>
     <div class="btn-group" role="group" aria-label="Screenshot Appearance">
@@ -37,9 +38,21 @@
 <p class="small text-muted mt-2 mb-0">Tailnumbers Are Blurred for Privacy in These Images.</p>
 <section class="public-section public-tour-features"><div class="row g-3"><article class="col-md-4"><h2>Bring Your Logbook</h2><p class="mb-0">Import CSV, Excel, or Numbers files. Confirm aircraft and review missing values and potential duplicates before saving.</p></article><article class="col-md-4"><h2>Keep Training Together</h2><p class="mb-0">Link signed lessons to flights. Request instructor signatures and export selected records to PDF.</p></article><article class="col-md-4"><h2>See Your Progress</h2><p class="mb-0">Explore route maps, aircraft totals, currency, and certificate progress using your logged experience.</p></article></div></section>
 <section class="public-section public-native-section">
-  <div class="public-native-copy"><p class="public-kicker">Between Flights</p><h2>Always Synced.</h2><p>See your flight details and route together. Save flight drafts and lesson requests offline, then sync when connected.</p><p class="small text-muted">The iOS and Android apps are currently in beta testing. Compare Light and Dark appearances below.</p><a href="{% url 'public_faq' %}#records">Read About Offline Use</a><div class="mt-3"><div class="btn-group" role="group" aria-label="Mobile Screenshot Appearance"><button type="button" class="btn btn-sm btn-outline-secondary" data-tour-mobile-theme="day" aria-pressed="false">Light</button><button type="button" class="btn btn-sm btn-primary" data-tour-mobile-theme="night" aria-pressed="true">Dark</button></div></div></div>
+  <div class="public-native-copy"><p class="public-kicker">Between Flights</p><h2>Your Logbook on the Go</h2><p>See your flight details and route together. Save flight drafts and lesson requests offline, then sync when connected.</p><p class="small text-muted">Now Available for Android! iOS is coming soon.</p><a href="{% url 'public_faq' %}#records">Read About Offline Use</a><div class="mt-3"><div class="btn-group" role="group" aria-label="Mobile Screenshot Appearance"><button type="button" class="btn btn-sm btn-outline-secondary" data-tour-mobile-theme="day" aria-pressed="false">Light</button><button type="button" class="btn btn-sm btn-primary" data-tour-mobile-theme="night" aria-pressed="true">Dark</button></div></div></div>
   <figure class="public-phone-figure"><a data-tour-native-link="ios" href="{% static 'img/tour/ios-flight-detail-night.webp' %}" aria-label="Open iOS Screenshot at Full Size"><img data-tour-native="ios" src="{% static 'img/tour/ios-flight-detail-night.webp' %}" width="600" height="1304" loading="lazy" alt="iOS flight details in Dark mode; registration blurred."></a><figcaption>iOS</figcaption></figure>
   <figure class="public-phone-figure"><a data-tour-native-link="android" href="{% static 'img/tour/android-flight-detail-night.webp' %}" aria-label="Open Android Screenshot at Full Size"><img data-tour-native="android" src="{% static 'img/tour/android-flight-detail-night.webp' %}" width="600" height="1347" loading="lazy" alt="Android flight details in Dark mode; registration blurred."></a><figcaption>Android</figcaption></figure>
+</section>
+<section class="public-section" id="endorsement-flows" aria-labelledby="endorsement-heading">
+  <h2 id="endorsement-heading">Mobile Endorsements!</h2>
+  <p>A student can request a signature from an Instructor by email.</p>
+  <p class="small text-muted">These sample screens show a Private Pilot practical test endorsement. No request was sent or signed.</p>
+  {% static 'img/tour/' as tour_base %}
+  <div class="btn-group mb-3" role="group" aria-label="Endorsement Screenshot Appearance"><button type="button" class="btn btn-sm btn-outline-secondary" data-tour-mobile-theme="day" aria-pressed="false">Light</button><button type="button" class="btn btn-sm btn-primary" data-tour-mobile-theme="night" aria-pressed="true">Dark</button></div>
+  <div class="row row-cols-1 row-cols-md-3 gy-3">
+    {% include 'public/endorsement_step.html' with step='student' title='Student request' description='A student prepares a signature request.' %}
+    {% include 'public/endorsement_step.html' with step='form' title='Instructor review' description='An Instructor reviews the student and instructor details.' %}
+    {% include 'public/endorsement_step.html' with step='sign' title='Instructor signature' description='An Instructor reviews the endorsement above a blank signature pad.' %}
+  </div>
 </section>
 {% include 'public/trial_cta.html' %}
 <div class="modal fade" id="tour-image-viewer" tabindex="-1" aria-labelledby="tour-image-title" aria-hidden="true">
@@ -48,5 +61,5 @@
     <div class="modal-body text-center"><img data-tour-expanded-image class="img-fluid" style="max-height: 78vh; object-fit: contain;" alt=""></div>
   </div></div>
 </div>
-<script src="{% static 'js/public_tour.js' %}?v=20261221-globe-2026" defer></script>
+<script src="{% static 'js/public_tour.js' %}?v=20261230-endorsements" defer></script>
 {% endblock %}
