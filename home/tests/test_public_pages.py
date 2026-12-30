@@ -84,7 +84,7 @@ class PublicProductPageTests(TestCase):
         self.assertNotContains(response, 'Orville Wright')
         self.assertNotContains(response, 'Glenn Curtiss')
         self.assertNotContains(response, 'Android · Simulated example')
-        self.assertContains(response, 'href="#endorsement-flows">Mobile Endorsements!</a>')
+        self.assertNotContains(response, 'href="#endorsement-flows">Mobile Endorsements!</a>')
         self.assertContains(response, '<h2 id="endorsement-heading">Mobile Endorsements!</h2>')
         for label in ('A student can request a signature from an Instructor by email.', 'No request was sent or signed.'):
             self.assertContains(response, label)
