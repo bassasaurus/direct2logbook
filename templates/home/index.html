@@ -30,6 +30,8 @@
     .index-store-header .index-store-actions { position: absolute; left: 5%; bottom: clamp(18px, 3vw, 44px); padding-block: 0; text-align: center; }
     .index-store-actions p { text-shadow: 0 1px 4px #000; }
     @media (max-width: 767.98px) { .index-app-hero.index-store-header { margin-top: 60px; } .index-store-header .index-store-actions { position: relative; left: auto; bottom: auto; padding-block: 1rem 1.5rem; } }
+    .index-app-news .index-app-store-link { display: inline-block; margin: 0; }
+    .index-app-store-link img { display: block; }
     .index-app-devices { padding-block: 2rem; }
     @media (max-width: 767.98px) { .landing-product-preview { grid-template-columns: 1fr; gap: 1rem; } }
     body > .footer > .container-fluid { width: 90%; margin-inline: auto; padding-inline: 0 !important; }
@@ -60,9 +62,13 @@
     </div>
   </div>
 
-    <div class="index-app-news">
+  <div class="index-app-news">
     <div class="container">
-      <span>iOS and Android Apps Are in Beta Testing.</span>
+      <p class="mb-0">Now Available for Android!</p>
+      <a class="index-app-store-link" href="https://play.google.com/store/apps/details?id=com.direct2lobook.mobile">
+        <img src="{% static 'img/google-play-badge.png' %}" width="194" height="75" alt="Get Direct2Logbook on Google Play">
+      </a>
+      <p class="mb-0">iOS is coming soon.</p>
     </div>
   </div>
 
