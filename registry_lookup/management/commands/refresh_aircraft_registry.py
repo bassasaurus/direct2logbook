@@ -5,7 +5,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from registry_lookup.models import AircraftRegistryEntry
-from registry_lookup.services import last_checked, record_checked, refresh_lock, refresh_registry, report_registry_warning, scheduled_due
+from registry_lookup.services import RegistrySourcesUnavailable, last_checked, record_checked, refresh_lock, refresh_registry, report_registry_warning, scheduled_due
 
 
 class Command(BaseCommand):
@@ -28,8 +28,13 @@ class Command(BaseCommand):
             try:
                 counts = refresh_registry(options['file'], now, type_file=options['types_file'])
             except Exception as error:
-                report_registry_warning('refresh', error)
-                logging.getLogger('django.operations.registry').exception('Registry refresh failed; previous snapshot retained.')
+                logger = logging.getLogger('django.operations.registry')
+                if isinstance(error, RegistrySourcesUnavailable):
+                    report_registry_warning(error.__cause__)
+                    # ERROR logs also create Sentry events. Keep the traceback local.
+                    logger.warning('Both registry sources failed; previous snapshot retained.', exc_info=True)
+                else:
+                    logger.exception('Registry refresh failed; previous snapshot retained.')
                 raise CommandError(f'Registry refresh failed; previous snapshot retained: {error}') from error
             try:
                 record_checked(now, catalog_checked=counts.get('catalog_checked', False))

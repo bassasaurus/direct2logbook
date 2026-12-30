@@ -36,16 +36,18 @@ class RegistryError(ValueError):
     pass
 
 
-def report_registry_warning(stage, error):
+class RegistrySourcesUnavailable(RegistryError):
+    """Both online registration sources failed validation or retrieval."""
+
+
+def report_registry_warning(error):
     """Report a stable warning without session cookies or response bodies."""
     try:
         with sentry_sdk.new_scope() as scope:
-            scope.set_tag('registry.stage', stage)
+            scope.set_tag('registry.stage', 'refresh')
             scope.set_tag('registry.error_type', type(error).__name__)
             sentry_sdk.capture_message(
-                {'faa': 'FAA registry download failed; checking OpenAirDocs fallback.',
-                 'openairdocs': 'OpenAirDocs registry download failed; checking FAA fallback.'}.get(stage,
-                     'Aircraft registry refresh failed; previous snapshot retained.'),
+                'Both aircraft registry sources failed. Previous snapshot retained.',
                 level='warning')
         # This runs in a short-lived management command, not a web request.
         sentry_sdk.flush(timeout=10)
@@ -402,7 +404,6 @@ def refresh_registration_data(path=None, now=None):
                 return replace_registry(faa_rows(archive_path), 'faa', modified, digest, now)
             except (requests.RequestException, BrowserRequestException, ValueError, KeyError, TypeError, OSError, BadZipFile) as error:
                 if index == len(sources) - 1:
-                    raise
+                    raise RegistrySourcesUnavailable(str(error)) from error
                 import logging
                 logging.getLogger('django.operations.registry').warning('%s registry unavailable (%s); checking fallback.', source, error)
-                report_registry_warning(source, error)

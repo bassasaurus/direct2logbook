@@ -38,8 +38,10 @@ python manage.py refresh_aircraft_registry --file /path/ReleasableAircraft.zip \
 ```
 
 Downloads use isolated `curl_cffi` Chrome-compatible sessions for FAA resources.
-Cookies are not persisted or sent to Sentry. HTTP/ZIP/PDF failures generate Sentry
-warnings. Monitoring failures do not interrupt the data-protection safeguards.
+Cookies are not persisted or sent to Sentry. A failed primary registration source is logged locally.
+Only failure of both OpenAirDocs and the FAA triggers a registration-source
+warning in Sentry. The 14-day freshness limit applies to both sources.
+Separate job errors, including type-designator failures, remain reportable. Monitoring failures do not interrupt the data-protection safeguards.
 
 SHA-256 hashes avoid re-parsing an unchanged designator PDF and avoid replacing
 an unchanged registry. PDF parsing runs in the refresh command only, never during

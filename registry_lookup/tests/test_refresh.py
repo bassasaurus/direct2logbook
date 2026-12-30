@@ -69,11 +69,11 @@ class SchedulingTests(SimpleTestCase):
     def test_sentry_warning_is_sanitized_and_monitoring_failure_is_nonfatal(self):
         with patch('registry_lookup.services.sentry_sdk.capture_message') as capture, \
                 patch('registry_lookup.services.sentry_sdk.flush') as flush:
-            report_registry_warning('faa', RegistryError('private cookie value'))
-            capture.assert_called_once_with('FAA registry download failed; checking OpenAirDocs fallback.', level='warning')
+            report_registry_warning(RegistryError('private cookie value'))
+            capture.assert_called_once_with('Both aircraft registry sources failed. Previous snapshot retained.', level='warning')
             flush.assert_called_once_with(timeout=10)
         with patch('registry_lookup.services.sentry_sdk.capture_message', side_effect=RuntimeError('monitor unavailable')):
-            report_registry_warning('faa', RegistryError('HTTP 403'))
+            report_registry_warning(RegistryError('HTTP 403'))
 
     def test_central_schedule_in_winter_summer_and_repeated_dst_hour(self):
         self.assertTrue(scheduled_due(NOW))
@@ -146,24 +146,50 @@ class RegistryRefreshTests(TestCase):
         self.assertTrue(AircraftRegistryEntry.objects.filter(pk=self.previous.pk).exists())
 
     @override_settings(REGISTRY_LOOKUP_PRIMARY='faa')
-    def test_faa_failure_warns_in_sentry_and_uses_mirror(self):
+    def test_faa_failure_uses_mirror_without_sentry_alert(self):
         with patch('registry_lookup.services.download_faa', side_effect=RegistryError('HTTP 403')) as download, \
                 patch('registry_lookup.catalog.prepare_catalog', return_value=None), \
-                patch('registry_lookup.services.report_registry_warning') as warning, \
+                patch('registry_lookup.services.sentry_sdk.capture_message') as capture, \
                 patch('registry_lookup.services.mirror_rows', return_value=([entry(), entry('N67890', 'deregistered')], NOW, 'b' * 64)):
             counts = refresh_registry(now=NOW)
-        self.assertEqual(warning.call_args.args[0], 'faa')
+        capture.assert_not_called()
         self.assertEqual(counts['current'], 1)
         self.assertTrue(all(value == 'openairdocs' for value in AircraftRegistryEntry.objects.values_list('source', flat=True)))
         self.assertEqual(download.call_count, 1)
 
     def test_total_failure_reports_warning_and_preserves_existing_snapshot(self):
-        with patch('registry_lookup.management.commands.refresh_aircraft_registry.refresh_registry', side_effect=RegistryError('sources unavailable')), \
-                patch('registry_lookup.management.commands.refresh_aircraft_registry.report_registry_warning') as warning:
-            with self.assertRaises(CommandError):
-                call_command('refresh_aircraft_registry', stdout=io.StringIO())
-        self.assertEqual(warning.call_args.args[0], 'refresh')
-        self.assertEqual(list(AircraftRegistryEntry.objects.values_list('pk', flat=True)), [self.previous.pk])
+        for primary in ('openairdocs', 'faa'):
+            with self.subTest(primary=primary), override_settings(REGISTRY_LOOKUP_PRIMARY=primary), \
+                    patch('registry_lookup.catalog.prepare_catalog', return_value=None), \
+                    patch('registry_lookup.services.mirror_rows', side_effect=RegistryError('mirror unavailable')) as mirror, \
+                    patch('registry_lookup.services.download_faa', side_effect=RegistryError('FAA unavailable')) as faa, \
+                    patch('registry_lookup.services.sentry_sdk.capture_message') as capture, \
+                    patch('registry_lookup.services.sentry_sdk.flush'), \
+                    self.assertLogs('django.operations.registry', level='WARNING') as logs:
+                with self.assertRaises(CommandError):
+                    call_command('refresh_aircraft_registry', stdout=io.StringIO())
+                mirror.assert_called_once()
+                faa.assert_called_once()
+                capture.assert_called_once_with('Both aircraft registry sources failed. Previous snapshot retained.', level='warning')
+                self.assertFalse(any(record.levelname == 'ERROR' for record in logs.records))
+                self.assertEqual(list(AircraftRegistryEntry.objects.values_list('pk', flat=True)), [self.previous.pk])
+
+    @override_settings(REGISTRY_LOOKUP_PRIMARY='openairdocs')
+    def test_stale_mirror_and_unchanged_faa_only_log_locally(self):
+        def fetch(url, path, maximum):
+            published = NOW - timedelta(days=14, seconds=1)
+            path.write_text(json.dumps({'release': '2026-11-15', 'sources': [
+                {'source': 'faa_registry', 'published_at': published.isoformat()}]}))
+
+        with patch('registry_lookup.catalog.prepare_catalog', return_value=None), \
+                patch('registry_lookup.services.download', side_effect=fetch), \
+                patch('registry_lookup.services.download_faa', return_value=('a' * 64, self.previous.source_updated_at)), \
+                patch('registry_lookup.services.sentry_sdk.capture_message') as capture, \
+                self.assertLogs('django.operations.registry', level='WARNING') as logs:
+            result = refresh_registry(now=NOW)
+        self.assertTrue(result['unchanged'])
+        self.assertIn('Mirror FAA snapshot is stale', logs.output[0])
+        capture.assert_not_called()
 
     @override_settings(REGISTRY_LOOKUP_PRIMARY='openairdocs')
     def test_mirror_is_primary_and_faa_is_only_called_if_it_fails(self):
@@ -171,11 +197,11 @@ class RegistryRefreshTests(TestCase):
                 patch('registry_lookup.services.mirror_rows', side_effect=RegistryError('mirror unavailable')), \
                 patch('registry_lookup.services.download_faa', return_value=('b' * 64, NOW)) as faa, \
                 patch('registry_lookup.services.faa_rows', return_value=[entry(), entry('N67890', 'deregistered')]), \
-                patch('registry_lookup.services.report_registry_warning') as warning:
+                patch('registry_lookup.services.sentry_sdk.capture_message') as capture:
             result = refresh_registry(now=NOW)
         self.assertEqual(result['current'], 1)
         faa.assert_called_once()
-        self.assertEqual(warning.call_args.args[0], 'openairdocs')
+        capture.assert_not_called()
         self.assertEqual(set(AircraftRegistryEntry.objects.values_list('source',flat=True)), {'faa'})
 
     def test_older_but_valid_mirror_never_overwrites_newer_cache_or_downloads_tables(self):
