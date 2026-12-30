@@ -8,7 +8,7 @@
   var routeLabels = Object.create(null);
   var labelLegs = Object.create(null);
   var activeLabels = null;
-  var mapHover = null;
+  var mapHover = [];
   var routeIds = Object.keys(data.routes);
   var singleRoute = routeIds.length === 1;
   // Eight extra pixels on each side improve hover without widening the painted path.
@@ -133,7 +133,7 @@
       var options = {color: '#496b8a', weight: 1.5, opacity: .85, interactive: false, renderer: routeRenderer};
       geometry = {ids: [], legs: []};
       if (points.length >= 2) {
-        options.interactive = !singleRoute;
+        options.interactive = true;
         var legs = [];
         for (var i = 1; i < points.length; i += 1) {
           var start = points[i - 1], end = points[i];
@@ -142,12 +142,13 @@
           geometry.legs.push({line: line, start: start, end: end});
         }
         geometry.layer = L.featureGroup(legs);
-        geometry.layer.on('mouseover', function () { mapHover = geometry.ids[geometry.ids.length - 1]; updateHighlight(); });
-        geometry.layer.on('mouseout', function () { mapHover = null; updateHighlight(); });
       } else {
+        options.interactive = true;
         options.radius = localFlightRadiusMeters;
         geometry.layer = L.circle(points[0], options);
       }
+      geometry.layer.on('mouseover', function () { mapHover = geometry.ids; updateHighlight(); });
+      geometry.layer.on('mouseout', function () { mapHover = []; updateHighlight(); });
       geometry.layer.addTo(mymap);
       geometries[key] = geometry;
       bounds.extend(geometry.layer.getBounds());
@@ -167,9 +168,10 @@
   function updateHighlight() {
     var active = hovered || focused;
     var selectedIds = active && active.indexOf('group:') === 0
-      ? (data.groups || {})[active.slice(6)] || [] : (Object.prototype.hasOwnProperty.call(data.routes, active) ? [active] : []);
-    updateMileage(selectedIds.length ? selectedIds : mapHover ? [mapHover] : null);
+      ? (data.groups || {})[active.slice(6)] || [] : (Object.prototype.hasOwnProperty.call(data.routes, active) ? [active] : mapHover);
+    updateMileage(selectedIds.length ? selectedIds : null);
     if (!selectedIds.some(function (id) { return !!layers[id]; })) active = null;
+    var highlighting = !!active || mapHover.length > 0;
     var selectedSet = new Set(selectedIds);
     Object.keys(geometries).forEach(function (key) {
       var geometry = geometries[key];
@@ -177,15 +179,15 @@
       geometry.layer.setStyle({
         color: selected ? '#007bff' : '#496b8a',
         weight: selected ? 4 : 1.5,
-        opacity: active && !selected ? .2 : (selected ? 1 : .85)
+        opacity: highlighting && !selected ? .2 : (selected ? 1 : .85)
       });
     });
     selectedIds.forEach(function (id) { if (layers[id]) layers[id].bringToFront(); });
-    if (!singleRoute) showLabels(active ? (selectedIds.length === 1 ? selectedIds[0] : null) : mapHover);
+    if (!singleRoute) showLabels(active ? (selectedIds.length === 1 ? selectedIds[0] : null) : mapHover[mapHover.length - 1]);
     airports.bringToFront();
     Array.prototype.forEach.call(links, function (link) {
-      var selected = !!active && (link.dataset.routeGroup
-        ? 'group:' + link.dataset.routeGroup === active
+      var selected = highlighting && (link.dataset.routeGroup
+        ? ((data.groups || {})[link.dataset.routeGroup] || []).some(function (id) { return selectedSet.has(id); })
         : selectedIds.includes(link.dataset.flightId));
       link.classList.toggle('map-route-active', selected);
     });

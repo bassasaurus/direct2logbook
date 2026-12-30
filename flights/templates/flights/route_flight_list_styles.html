@@ -1,0 +1,16 @@
+<style>
+  .monthly-flight-list {
+    max-height: 18rem;
+    overflow-y: auto;
+  }
+  .monthly-flight-list .route-flight-group-divider + .route-flight-group-divider { display: none; }
+  .monthly-flight-list a { overflow-wrap: anywhere; }
+  .monthly-flight-list a.map-route-active {
+    color: #0056b3;
+    background: rgba(0, 123, 255, .1);
+    border-radius: .25rem;
+  }
+  @media (min-width: 992px) {
+    .monthly-flight-list { max-height: 500px; }
+  }
+</style>

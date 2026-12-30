@@ -4,6 +4,7 @@
 
 <div class="row route-years" data-route-years role="navigation" aria-label="Flight years">
   <div class="col">
+    <a href="{% url 'flight_routes' %}" class="me-2 fw-bold text-body" aria-current="page">All</a>
     {% if not years %}
       <h1 class="text-center">No Data</h1>
     {% else %}

@@ -48,13 +48,14 @@ class FlightArchiveYear(LoginRequiredMixin, ProfileNotActiveMixin, YearArchiveVi
     allow_future = False
 
     def get_queryset(self):
-        queryset = map_queryset(Flight.objects.filter(user=self.request.user).exclude(simulator=True))
+        queryset = map_queryset(Flight.objects.filter(user=self.request.user).exclude(simulator=True), with_registration=True)
         return queryset
 
     def get_context_data(self, **kwargs):
         context = super(FlightArchiveYear, self).get_context_data(**kwargs)
         user = self.request.user
         object_list = self.object_list
+        context['year_flights'] = sorted(object_list, key=lambda flight: (flight.date, flight.pk))
         context['flight_map'] = flight_map_data(object_list, user=self.request.user)
         groups = {}
         for flight in object_list:

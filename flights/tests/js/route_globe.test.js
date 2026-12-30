@@ -27,8 +27,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 function harness({unsupported = false, belowContent = false, cardHeight = false, points = [], routes = {'7': [[30, -95], [40, -74]]}} = {}) {
   function element() {
-    return {hidden: false, style: {}, dataset: {}, handlers: {}, attributes: {},
-      children: [], classList: {toggle() {}, add() {}, remove() {}},
+    const node = {hidden: false, style: {}, dataset: {}, handlers: {}, attributes: {},
+      children: [], selected: false, classList: {toggle(name, value) { if (name === 'map-route-active') this.owner.selected = value; }, add() {}, remove() {}},
       insertBefore(child, before) { this.children.splice(this.children.indexOf(before), 0, child); },
       querySelector() { return this.children.at(-1); },
       setAttribute(k, v) { this.attributes[k] = v; },
@@ -36,6 +36,7 @@ function harness({unsupported = false, belowContent = false, cardHeight = false,
       addEventListener(k, v) { this.handlers[k] = v; },
       appendChild(child) { child.parentElement = this; this.children.push(child); },
       getBoundingClientRect() { return {height: this.hidden ? 0 : 420, top: 250}; }};
+    node.classList.owner = node; return node;
   }
   const stage = element(), flat = element(), globe = element(), status = element(), mileage = element();
   flat.parentElement = stage; mileage.parentElement = element(); globe.hidden = true;
@@ -45,6 +46,7 @@ function harness({unsupported = false, belowContent = false, cardHeight = false,
   mapButton.dataset.routeView = 'map'; globeButton.dataset.routeView = 'globe';
   toolbar.querySelectorAll = () => [mapButton, globeButton];
   const link = element(); link.dataset.routeGroup = '2026';
+  const flightLinks = Object.keys(routes).map(id => { const item = element(); item.dataset.flightId = id; return item; });
   let dark = false, observer, map, constructed = 0, invalidated = 0;
   const payload = {routes: routes, groups: {'2026': ['7']}, airports: {type: 'FeatureCollection', features: points.map(coordinates => ({geometry: {coordinates}}))}};
   const nodes = {'route-map-view': toolbar, mapid: flat, 'route-globe': globe, 'route-globe-status': status,
@@ -80,7 +82,7 @@ function harness({unsupported = false, belowContent = false, cardHeight = false,
     getElement() { return this.element; }
   }
   const windowHandlers = {};
-  const root = {innerHeight: 1000, scrollY: 0, document: {createElement: element, getElementById: id => nodes[id], querySelectorAll: () => [link],
+  const root = {innerHeight: 1000, scrollY: 0, document: {createElement: element, getElementById: id => nodes[id], querySelectorAll: () => [link, ...flightLinks],
     documentElement: {getAttribute: () => dark ? 'dark' : 'light'}},
     maplibregl: {Map: MapStub, Marker: MarkerStub, NavigationControl: class {
       onAdd() { const box = element(); box.children = [{title: 'Zoom in'}, {title: 'Zoom out'}]; return box; }
@@ -90,7 +92,7 @@ function harness({unsupported = false, belowContent = false, cardHeight = false,
     MutationObserver: class {constructor(callback) { observer = callback; } observe() {}},
     mymap: {invalidateSize() { invalidated++; }}, addEventListener(name, callback) { windowHandlers[name] = callback; }};
   vm.runInNewContext(fs.readFileSync(require.resolve('../../../static/js/route_globe.js'), 'utf8'), {window: root});
-  return {flat, globe, status, mileage, link, markers,
+  return {flat, globe, status, mileage, link, flightLinks, markers,
     resize(height) { root.innerHeight = height; windowHandlers.resize(); },
     units(value) { nodes['distance-unit'].value = value; nodes['distance-unit-form'].handlers.distanceunitchange(); }, get map() { return map; },
     get constructed() { return constructed; }, get invalidated() { return invalidated; },
@@ -217,4 +219,19 @@ test('globe overview creates distance markers only for the hovered route and cle
   assert.equal(h.markers.length, 1);
   h.map.handlers['mouseleave:route-hit']();
   assert.equal(h.markers[0].removed, true);
+});
+
+
+test('globe map hover selects matching records and groups, clearing on leave and view changes', async () => {
+  const h = harness({routes:{'7':[[0,0],[0,10]],'8':[[0,0],[0,10]],'9':[[5,0],[5,10]]}});
+  h.click('globe'); await settle(); h.map.handlers['style.load']();
+  h.map.handlers['mousemove:route-hit']({features:[{properties:{flight:'7'}},{properties:{flight:'8'}}]});
+  assert.deepEqual(h.flightLinks.map(item => item.selected), [true, true, false]);
+  assert.equal(h.link.selected, true);
+  h.map.handlers['mouseleave:route-hit']();
+  assert.ok(h.flightLinks.every(item => !item.selected));
+  h.map.handlers['mousemove:route-hit']({features:[{properties:{flight:'7'}}]});
+  h.click('map');
+  assert.ok(h.flightLinks.every(item => !item.selected));
+  assert.equal(h.link.selected, false);
 });
