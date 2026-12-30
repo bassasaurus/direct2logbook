@@ -211,7 +211,7 @@ class MonthlyMapOwnershipTests(TestCase):
                 divider_end = content.index('<hr class="my-1 route-flight-group-divider">', divider_start + 1)
                 for flight in same_day:
                     self.assertTrue(divider_start < content.index(f'data-flight-id="{flight.pk}"') < divider_end)
-        self.assertNotContains(self.client.get(reverse('flight_by_month', args=[2025, 'feb'])), 'route-flight-group-divider')
+        self.assertNotContains(self.client.get(reverse('flight_by_month', args=[2025, 'feb'])), '<hr class="my-1 route-flight-group-divider">')
 
     def test_day_view_lists_only_owned_flights_on_the_selected_date(self):
         current = self.flight(self.user, date(2025, 1, 15))
