@@ -43,13 +43,13 @@ function render(routes, groups, mileage, unit = 'nm') {
   const airports = {addTo: function () { return this; }, getBounds: () => airportBounds, bringToFront: function () {}};
   function layer(kind, points, options) {
     const item = {
-      kind: kind, points: points, options: options,
+      kind: kind, points: points, options: options, handlers: {},
       addTo: function () { paths.push(this); return this; },
       getBounds: function () {
         if (kind === 'circle' && !ready) throw new Error('Circle projection used before map initialization');
         return {valid: true};
       },
-      on: function () { return this; },
+      on: function (name, handler) { this.handlers[name] = handler; return this; },
       getLatLngs: () => points,
       setLatLngs: function (value) { this.points = value; this.refinements = (this.refinements || 0) + 1; },
       setStyle: function (style) { Object.assign(this.options, style); },
@@ -300,4 +300,26 @@ test('opposite-direction flights keep their own directional labels when selected
   assert.match(firstLabel(result), /route-leg-distance--right/);
   result.links[1].handlers.focus();
   assert.match(firstLabel(result), /route-leg-distance--left/);
+});
+
+
+test('map hover highlights every matching flight and its date group, then clears on leave', () => {
+  const result = render({'10': [[0, 0], [0, 10]], '11': [[0, 0], [0, 10]], '12': [[1, 0], [1, 10]]}, {'2026-12-01': ['10', '11']});
+  result.paths[0].handlers.mouseover();
+  assert.deepEqual(result.links.map(link => link.selected), [true, true, false, true]);
+  assert.equal(result.paths[1].options.opacity, 0.2);
+  result.paths[0].handlers.mouseout();
+  assert.ok(result.links.every(link => !link.selected));
+  assert.equal(result.paths[1].options.opacity, 0.85);
+});
+
+test('local routes and single-flight maps also highlight the matching record', () => {
+  for (const points of [[[0, 0]], [[0, 0], [0, 10]]]) {
+    const result = render({'10': points});
+    assert.equal(result.paths[0].options.interactive, true);
+    result.paths[0].handlers.mouseover();
+    assert.equal(result.links[0].selected, true);
+    result.paths[0].handlers.mouseout();
+    assert.equal(result.links[0].selected, false);
+  }
 });

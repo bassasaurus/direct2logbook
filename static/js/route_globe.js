@@ -66,7 +66,7 @@
   var stage = flat.parentElement, status = document.getElementById('route-globe-status');
   var data = JSON.parse(document.getElementById('flight-map-data').textContent);
   var globe, loading, initialViewSet = false, mode = 'map';
-  var hovered = null, focused = null, mapFlight = null;
+  var hovered = null, focused = null, mapFlights = [];
   var labelFlight = null, distanceMarkers = [], routeIds = Object.keys(data.routes);
   function isDark() { return document.documentElement.getAttribute('data-bs-theme') === 'dark'; }
   function styleURL() { return 'https://tiles.openfreemap.org/styles/' + (isDark() ? 'dark' : 'positron'); }
@@ -132,12 +132,16 @@
   function highlight() {
     if (!globe || !globe.getLayer('route-lines')) return;
     var link = hovered || focused;
-    var ids = link ? (link.dataset.routeGroup ? (data.groups || {})[link.dataset.routeGroup] || [] : [link.dataset.flightId]) : mapFlight ? [mapFlight] : [];
+    var ids = link ? (link.dataset.routeGroup ? (data.groups || {})[link.dataset.routeGroup] || [] : [link.dataset.flightId]) : mapFlights;
+    if (mode === 'globe') document.querySelectorAll('[data-flight-id], [data-route-group]').forEach(function (item) {
+      var itemIds = item.dataset.routeGroup ? (data.groups || {})[item.dataset.routeGroup] || [] : [item.dataset.flightId];
+      item.classList.toggle('map-route-active', itemIds.some(function (id) { return ids.includes(id); }));
+    });
     var match = ['in', ['get', 'flight'], ['literal', ids]];
     globe.setPaintProperty('route-lines', 'line-color', ids.length ? ['case', match, '#007bff', '#496b8a'] : '#496b8a');
     globe.setPaintProperty('route-lines', 'line-width', ids.length ? ['case', match, 3, 1] : 1.5);
     globe.setPaintProperty('route-lines', 'line-opacity', ids.length ? ['case', match, 1, 0.2] : 0.85);
-    showDistanceLabels(ids.length === 1 ? ids[0] : mapFlight || (routeIds.length === 1 ? routeIds[0] : null));
+    showDistanceLabels(ids.length === 1 ? ids[0] : mapFlights[0] || (routeIds.length === 1 ? routeIds[0] : null));
   }
   function home() {
     var points = data.airports.features.map(function (f) { return f.geometry.coordinates; });
@@ -203,10 +207,10 @@
     });
     globe.on('move', refreshDistanceLabels);
     globe.on('mousemove', 'route-hit', function (event) {
-      var id = event.features[0] && String(event.features[0].properties.flight);
-      if (id !== mapFlight) { mapFlight = id || null; highlight(); }
+      var ids = Array.from(new Set(event.features.map(function (feature) { return String(feature.properties.flight); })));
+      if (ids.join('|') !== mapFlights.join('|')) { mapFlights = ids; highlight(); }
     });
-    globe.on('mouseleave', 'route-hit', function () { mapFlight = null; highlight(); });
+    globe.on('mouseleave', 'route-hit', function () { mapFlights = []; highlight(); });
     globe.on('click', 'airport-points', function (event) {
       var feature = event.features[0], p = feature.properties, content = document.createElement('div');
       var title = document.createElement('strong'); title.textContent = (p.iata || p.icao || '') + ' — ' + (p.name || '');
@@ -218,6 +222,8 @@
   }
   function selectMode(next) {
     mode = next;
+    mapFlights = [];
+    document.querySelectorAll('[data-flight-id], [data-route-group]').forEach(function (item) { item.classList.toggle('map-route-active', false); });
     toolbar.querySelectorAll('button').forEach(function (button) {
       var active = button.dataset.routeView === next;
       button.setAttribute('aria-pressed', String(active));
@@ -228,7 +234,7 @@
       if (!flat.hidden && !flat.hasAttribute('data-map-card-height')) globeElement.style.height = flat.getBoundingClientRect().height + 'px';
       flat.hidden = true; globeElement.hidden = false; stage.classList.add('globe-visible');
       if (actions) stage.appendChild(actions);
-      if (globe) globe.resize();
+      if (globe) { globe.resize(); highlight(); }
     } else {
       globeElement.hidden = true; flat.hidden = false; stage.classList.remove('globe-visible');
       if (actions) flat.appendChild(actions);

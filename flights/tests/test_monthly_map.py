@@ -58,6 +58,23 @@ class MonthlyMapOwnershipTests(TestCase):
         return Flight.objects.create(user=user, date=day, aircraft_type=aircraft,
                                       registration=registration, route='KAAA-KBBB', duration=1)
 
+    def test_all_routes_link_precedes_latest_year_on_every_archive(self):
+        newest = self.flight(self.user, date(2025, 1, 15))
+        older = self.flight(self.user, date(2024, 1, 15))
+        all_url = reverse('flight_routes')
+        year_url = reverse('flight_by_year', args=[2025])
+        for url in [all_url, year_url, reverse('flight_by_month', args=[2025, 'jan']),
+                    reverse('flight_by_day', args=[2025, 'jan', 15])]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                nav = response.content.decode().split('aria-label="Flight years"', 1)[1].split('<hr>', 1)[0]
+                self.assertIn('>All</a>', nav)
+                self.assertLess(nav.index('>All</a>'), nav.index('>2025</a>'))
+                self.assertIn(f'href="{all_url}"', nav)
+                if url == all_url:
+                    self.assertIn('aria-current="page">All</a>', nav)
+                    self.assertEqual(set(response.context['flight_map']['routes']), {str(newest.pk), str(older.pk)})
+
     def test_simulators_are_excluded_from_every_route_archive(self):
         real = self.flight(self.user, date(2025, 1, 15))
         sim = self.flight(self.user, date(2025, 1, 15))
@@ -162,6 +179,40 @@ class MonthlyMapOwnershipTests(TestCase):
         self.assertContains(response, 'data-route-group="02"')
         self.assertContains(response, 'flight_route_highlight.js')
 
+    def test_year_flight_list_groups_owned_flights_chronologically_without_deferred_registrations(self):
+        february = self.flight(self.user, date(2025, 2, 15))
+        january = self.flight(self.user, date(2025, 1, 15))
+        foreign = self.flight(self.other, date(2025, 1, 15))
+        other_year = self.flight(self.user, date(2024, 1, 15))
+        response = self.client.get(reverse('flight_by_year', args=[2025]))
+        self.assertContains(response, 'aria-label="Flights this year"')
+        self.assertContains(response, 'aria-label="January 2025 flights"')
+        self.assertContains(response, 'aria-label="February 2025 flights"')
+        self.assertEqual(response.context['year_flights'], [january, february])
+        content = response.content.decode()
+        self.assertLess(content.index(f'data-flight-id="{january.pk}"'), content.index(f'data-flight-id="{february.pk}"'))
+        for flight in (foreign, other_year):
+            self.assertNotContains(response, f'data-flight-id="{flight.pk}"')
+        with self.assertNumQueries(0):
+            self.assertEqual([str(f.registration) for f in response.context['year_flights']], ['N726T', 'N726T'])
+
+    def test_dividers_surround_same_day_groups_without_separating_their_flights(self):
+        same_day = [self.flight(self.user, date(2025, 1, 15)) for _ in range(3)]
+        self.flight(self.user, date(2025, 1, 16))
+        self.flight(self.user, date(2025, 2, 1))
+        for url in [reverse('flight_by_year', args=[2025]),
+                    reverse('flight_by_month', args=[2025, 'jan']),
+                    reverse('flight_by_day', args=[2025, 'jan', 15])]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, '<hr class="my-1 route-flight-group-divider">', count=2)
+                content = response.content.decode()
+                divider_start = content.index('<hr class="my-1 route-flight-group-divider">')
+                divider_end = content.index('<hr class="my-1 route-flight-group-divider">', divider_start + 1)
+                for flight in same_day:
+                    self.assertTrue(divider_start < content.index(f'data-flight-id="{flight.pk}"') < divider_end)
+        self.assertNotContains(self.client.get(reverse('flight_by_month', args=[2025, 'feb'])), '<hr class="my-1 route-flight-group-divider">')
+
     def test_day_view_lists_only_owned_flights_on_the_selected_date(self):
         current = self.flight(self.user, date(2025, 1, 15))
         later = self.flight(self.user, date(2025, 1, 17))
@@ -169,7 +220,9 @@ class MonthlyMapOwnershipTests(TestCase):
         month_url = reverse('flight_by_month', args=[2025, 'jan'])
         day_url = reverse('flight_by_day', args=[2025, 'jan', 15])
         month_response = self.client.get(month_url)
-        self.assertContains(month_response, f'data-route-group="2025-01-15" href="{day_url}"', count=1)
+        self.assertNotContains(month_response, 'aria-label="Flight days"')
+        self.assertContains(month_response, f'data-flight-id="{current.pk}"')
+        self.assertContains(month_response, f'data-flight-id="{later.pk}"')
         self.assertEqual(month_response.context['flight_map']['groups'], {
             '2025-01-15': [str(current.pk)],
             '2025-01-17': [str(later.pk)],

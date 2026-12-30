@@ -1,9 +1,11 @@
 {% extends 'layouts/card_page.html' %}
 {% load static %}
 {% block card_content %}
+{% include 'flights/route_flight_list_styles.html' %}
 
 <div class="row route-years" data-route-years role="navigation" aria-label="Flight years">
   <div class="col">
+    <a href="{% url 'flight_routes' %}" class="me-2">All</a>
     {% for navigation_year in years reversed %}
       <a href="{% url 'flight_by_year' year=navigation_year|date:'Y' %}"{% if navigation_year.year == year.year %} class="fw-bold text-dark" aria-current="page"{% endif %}>{{ navigation_year|date:"Y" }}</a>
     {% endfor %}
@@ -23,7 +25,25 @@
 
 <hr>
 <div class="row">
-  <div class="col">
+  <div class="col-12 col-lg-4 mb-3 mb-lg-0">
+    <div class="monthly-flight-list pe-lg-2" role="region" aria-label="Flights this year" tabindex="0">
+      {% regroup year_flights by date.month as flight_months %}
+      {% for group in flight_months %}
+        <section class="mb-3" aria-label="{{ group.list.0.date|date:'F Y' }} flights">
+          <h5 class="h6 mb-1"><a data-route-group="{{ group.list.0.date|date:'m' }}" href="{% url 'flight_by_month' year=year|date:'Y' month=group.list.0.date|date:'b' %}">{{ group.list.0.date|date:"F" }}</a></h5>
+          {% regroup group.list by date as flight_days %}
+          {% for day_group in flight_days %}
+            {% if day_group.list|length > 1 %}<hr class="my-1 route-flight-group-divider">{% endif %}
+            {% for flight in day_group.list %}
+              <a class="d-block py-2" data-flight-id="{{ flight.pk }}" href="{% url 'flight_detail' flight.pk %}">{{ flight.date|date:"M j, Y" }} {{ flight.registration }} | {{ flight.route }}</a>
+            {% endfor %}
+            {% if day_group.list|length > 1 %}<hr class="my-1 route-flight-group-divider">{% endif %}
+          {% endfor %}
+        </section>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="col-12 col-lg-8">
     {% include 'blocks/route_map.html' %}
   </div>
 </div>
