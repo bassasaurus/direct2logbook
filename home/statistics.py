@@ -13,7 +13,7 @@ from flights.airport_identifiers import ROUTABLE_CODE_KINDS, identifier_pairs
 from flights.airport_resolution import matching_airports, resolve_route, route_segments
 from flights.airport_visits import aggregate_visits, airport_key
 from flights.models import Flight
-from flights.mileage import route_distance_nm, format_distance
+from flights.mileage import format_distance, longer_single_leg, route_distance_nm
 
 
 def one_decimal(value):
@@ -159,7 +159,10 @@ def flight_statistics(user, requested_year=None, today=None):
     distance_nm, distance_flights, missing_distance, local_distance_flights = Decimal('0.0'), 0, 0, 0
     lifetime_nm = Decimal('0.0')
 
+    longest_leg = None
+
     def routes():
+        nonlocal longest_leg
         nonlocal unresolved, distance_nm, distance_flights, missing_distance, local_distance_flights, lifetime_nm
         for flight_pk, day, resolved, miles, local in history:
             if day.year == year and (not resolved or any(airport is None for airport in resolved)):
@@ -173,6 +176,9 @@ def flight_statistics(user, requested_year=None, today=None):
                     distance_nm += Decimal(str(miles))
                     distance_flights += 1
                     local_distance_flights += int(local)
+                    codes = codes_by_flight[flight_pk]
+                    if not local and longer_single_leg(codes, miles, longest_leg['nm'] if longest_leg else 0):
+                        longest_leg = {'pk': flight_pk, 'date': day, 'route': ' → '.join(codes), 'nm': miles}
             for code, airport in zip(codes_by_flight[flight_pk], resolved):
                 if airport is not None:
                     key = airport_key(airport)
@@ -217,7 +223,10 @@ def flight_statistics(user, requested_year=None, today=None):
         'average_bananas': int((distance_km * 1000 / Decimal('0.1905') / distance_flights).to_integral_value(rounding=ROUND_HALF_UP)) if distance_flights else 0,
         'bananas': int((distance_km * 1000 / Decimal('0.1905')).to_integral_value(rounding=ROUND_HALF_UP))}
 
-    return {'distance': distance, 'comparison': comparison, 'career': career, 'year': year, 'years': years, 'summary': summary, 'longest': longest, 'shortest': shortest, 'months': months, 'aircraft': aircraft,
+    if longest_leg:
+        longest_leg['values'] = {unit: format_distance(longest_leg['nm'], unit) for unit in ('nm', 'mi', 'km')}
+        longest_leg['formatted'] = format_distance(longest_leg['nm'], distance['unit'])
+    return {'longest_leg': longest_leg, 'distance': distance, 'comparison': comparison, 'career': career, 'year': year, 'years': years, 'summary': summary, 'longest': longest, 'shortest': shortest, 'months': months, 'aircraft': aircraft,
             'airport_count': len(ranking), 'new_airports': sum(row['new'] for row in ranking),
             'new_airport_list': sorted((row for row in ranking if row['new']), key=lambda row: (row['code'], row['id'])),
             'top_airports': ranking[:10], 'all_time_top_airports': all_time_ranking[:10], 'unresolved_routes': unresolved,

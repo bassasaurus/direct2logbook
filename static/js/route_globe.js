@@ -241,7 +241,7 @@
       if (root.mymap) root.mymap.invalidateSize();
     }
   }
-  root.snapshotRouteGlobe = function () {
+  root.snapshotRouteGlobe = async function (exportScale) {
     if (mode !== 'globe') return null;
     if (!globe || !globe.loaded()) throw new Error('Globe is still loading');
     var canvas = globe.getCanvas(), box = globeElement.getBoundingClientRect();
@@ -250,9 +250,19 @@
       var point = globe.project(entry.leg.center);
       return {text: entry.label.textContent, x: point.x, y: point.y, angle: entry.angle, direction: entry.direction};
     }).filter(function (label) { return label.x >= 0 && label.x <= box.width && label.y >= 0 && label.y <= box.height; });
+    var scale = exportScale(box.width, box.height);
+    var target = globe, ratio = target.getPixelRatio(), image;
+    try {
+      if (scale > ratio) {
+        target.setPixelRatio(scale);
+        await target.once('render');
+      }
+      image = canvas.toDataURL('image/png');
+    } finally {
+      if (scale > ratio && globe === target) target.setPixelRatio(ratio);
+    }
     return {width: box.width, height: box.height, labels: labels,
-      scale: Math.max(1, Math.min(2, 1600 / Math.max(box.width, box.height))),
-      image: canvas.toDataURL('image/png'), dark: isDark(),
+      scale: scale, image: image, dark: isDark(),
       attribution: attribution ? attribution.textContent : 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors'};
   };
   function failure() {

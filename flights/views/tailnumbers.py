@@ -109,7 +109,7 @@ class TailNumberDetail(LoginRequiredMixin, OwnObjectMixin, ProfileNotActiveMixin
         tailnumber = self.object
         user = self.request.user
         flights = Flight.objects.filter(
-            user=user).filter(registration=self.object)
+            user=user).filter(registration=self.object).select_related("aircraft_type")
 
         context = super(TailNumberDetail, self).get_context_data(**kwargs)
         context['can_delete'] = tailnumber.can_delete()

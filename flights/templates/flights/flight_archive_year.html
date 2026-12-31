@@ -11,26 +11,17 @@
     {% endfor %}
   </div>
 </div>
-<hr>
-<div class="row">
-  <div class="col">
-    <div style="display: inline;" class="align-center">
-			{% for date in date_list %}
-          <a href="{% url 'flight_by_month' year=year|date:'Y' month=date|date:'b' %}" data-route-group="{{ date|date:'m' }}">{{ date|date:"F" }}</a> |
-      {% endfor %}
-      </div>
-
-    </div>
-</div>
-
-<hr>
-<div class="row">
+<div class="row mt-2">
   <div class="col-12 col-lg-4 mb-3 mb-lg-0">
     <div class="monthly-flight-list pe-lg-2" role="region" aria-label="Flights this year" tabindex="0">
       {% regroup year_flights by date.month as flight_months %}
       {% for group in flight_months %}
-        <section class="mb-3" aria-label="{{ group.list.0.date|date:'F Y' }} flights">
-          <h5 class="h6 mb-1"><a data-route-group="{{ group.list.0.date|date:'m' }}" href="{% url 'flight_by_month' year=year|date:'Y' month=group.list.0.date|date:'b' %}">{{ group.list.0.date|date:"F" }}</a></h5>
+        <details class="route-month border-bottom" aria-label="{{ group.list.0.date|date:'F Y' }} flights">
+          <summary class="py-2 px-1 fw-semibold" data-route-group="{{ group.list.0.date|date:'m' }}">
+            {{ group.list.0.date|date:"F" }}
+            <span class="float-end small fw-normal text-body-secondary">{{ group.list|length }} flight{{ group.list|length|pluralize }}</span>
+          </summary>
+          <a class="d-block py-2" href="{% url 'flight_by_month' year=year|date:'Y' month=group.list.0.date|date:'b' %}">View {{ group.list.0.date|date:"F" }} map</a>
           {% regroup group.list by date as flight_days %}
           {% for day_group in flight_days %}
             {% if day_group.list|length > 1 %}<hr class="my-1 route-flight-group-divider">{% endif %}
@@ -39,7 +30,7 @@
             {% endfor %}
             {% if day_group.list|length > 1 %}<hr class="my-1 route-flight-group-divider">{% endif %}
           {% endfor %}
-        </section>
+        </details>
       {% endfor %}
     </div>
   </div>

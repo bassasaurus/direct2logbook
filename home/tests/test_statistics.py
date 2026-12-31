@@ -253,6 +253,27 @@ class FlightStatisticsTests(TestCase):
         self.assertContains(response, 'Year-over-Year Flying')
         self.assertContains(response, '-100.0%')
 
+    def test_longest_leg_ranks_by_distance_for_selected_year_only(self):
+        for airport, longitude in [(self.a, 0), (self.b, 1), (self.c, 4)]:
+            airport.latitude, airport.longitude = 0, longitude
+            airport.save()
+        self.flight(date(2025, 1, 1), 'AAA-CCC')
+        self.flight(date(2026, 1, 1), 'AAA-BBB', '5.0')
+        self.flight(date(2026, 1, 2), 'AAA-CCC-AAA', '8.0')
+        leg = self.flight(date(2026, 1, 3), 'BBB-CCC', '2.0')
+        self.flight(date(2026, 1, 4), 'CCC-BBB', '3.0')
+        result = self.report()
+        self.assertEqual(result['longest_leg']['pk'], leg.pk)
+        self.assertEqual(result['longest_leg']['formatted'], '180.1 NM')
+        self.assertEqual(result['longest']['duration'], Decimal('8.0'))
+        self.client.force_login(self.user)
+        with patch('django.utils.timezone.localdate', return_value=self.today):
+            response = self.client.get(reverse('home_statistics'))
+        self.assertContains(response, 'Longest Leg')
+        self.assertContains(response, 'BBB → CCC')
+        self.assertContains(response, reverse('flight_detail', args=[leg.pk]))
+        self.assertContains(response, 'data-km="333.5 km"')
+
     def test_distance_and_banana_equivalents_use_resolved_selected_year_routes(self):
         from flights.mileage import route_distance_nm
         from types import SimpleNamespace

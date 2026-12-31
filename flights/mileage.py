@@ -13,6 +13,11 @@ def format_distance(distance, unit='nm'):
     return f'{distance * factor:,.1f} {label}'
 
 
+def longer_single_leg(codes, nm, best_nm):
+    """Rows arrive in date/PK order. Keep the earliest flight on a distance tie."""
+    return len(codes) == 2 and codes[0] != codes[1] and nm is not None and nm > best_nm
+
+
 def route_distance_nm(flight):
     from flights.airport_resolution import route_segments
 

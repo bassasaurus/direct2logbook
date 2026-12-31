@@ -76,6 +76,8 @@
     var distances = JSON.parse(values.textContent);
     if (!Object.prototype.hasOwnProperty.call(distances, unit)) return;
     panel.distanceUnit = unit; value.textContent = distances[unit] + ' ' + ({nm:'NM',mi:'mi',km:'km'}[unit]);
+    var leg = panel.querySelector('[data-leg-distance]');
+    if (leg) leg.textContent = leg.dataset[unit];
     var annual = panel.querySelector('[data-distance-value]');
     var annualValues = panel.querySelector('#statistics-distance-values');
     if (annual && annualValues) annual.textContent = JSON.parse(annualValues.textContent)[unit];

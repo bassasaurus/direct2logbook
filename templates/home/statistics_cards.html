@@ -76,6 +76,14 @@
     <div class="statistics-value" data-distance-value aria-live="polite">{{ report.distance.formatted }}</div>
     <p class="small text-muted">Across {{ report.distance.flights }} Flight{{ report.distance.flights|pluralize }} in {{ report.year }}.</p>
     <dl class="statistics-distance-comparisons mb-0">
+      {% if report.longest_leg %}
+      <div>
+        <dt>Longest Leg</dt>
+        <dd><a href="{% url 'flight_detail' report.longest_leg.pk %}">{{ report.longest_leg.route }}</a>
+          · <span data-leg-distance data-nm="{{ report.longest_leg.values.nm }}" data-mi="{{ report.longest_leg.values.mi }}" data-km="{{ report.longest_leg.values.km }}">{{ report.longest_leg.formatted }}</span>
+          · {{ report.longest_leg.date|date:'M j, Y' }}</dd>
+      </div>
+      {% endif %}
       <div><dt>Around Earth</dt><dd>{{ report.distance.earth_laps }} Times</dd></div>
       <div><dt>To the Moon</dt><dd>{{ report.distance.moon_percent }}%</dd></div>
       <div><dt>To the Sun</dt><dd>{{ report.distance.sun_percent }}%</dd></div>
