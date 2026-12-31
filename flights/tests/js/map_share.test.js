@@ -248,3 +248,20 @@ test('flat-map export captures label positions and paints the outline after rend
   assert.equal(context.calls.find(c => c.name === 'stroke').stroke,'#000');
   assert.equal(s.hostRemoved,true);
 });
+
+test('export doubles the previous desktop ceiling while bounding report memory', () => {
+  const {exportScale} = require('../../../static/js/leaflet/map_share.js');
+  assert.equal(exportScale(1200, 600) * 1200, 3200);
+  assert.equal(exportScale(400, 700), 4);
+  for (const [w, h] of [[3000, 3000], [3840, 2160], [450, 900]]) {
+    const scale = exportScale(w, h);
+    assert.ok(w * (h + w * .464) * scale * scale <= 11000000);
+  }
+});
+
+test('report respects the selected units and missing distances', () => {
+  const {distance} = require('../../../static/js/leaflet/map_report.js');
+  assert.deepEqual(distance(1000, 'km'), ['1,852.0', 'km']);
+  assert.deepEqual(distance(1000, 'mi'), ['1,150.8', 'mi']);
+  assert.deepEqual(distance(null, 'nm'), ['—', 'NM']);
+});

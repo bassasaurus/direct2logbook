@@ -10,6 +10,42 @@ from flights.models import Flight, Aircraft, TailNumber, MapData
 
 
 class FlightMapDataTests(SimpleTestCase):
+    def test_export_stats_only_count_selected_flights_and_merge_connected_visits(self):
+        a = SimpleNamespace(pk=1, latitude=10, longitude=20, country='US')
+        b = SimpleNamespace(pk=2, latitude=30, longitude=40, country='CA')
+        plane = SimpleNamespace(aircraft_type='C172')
+        def flight(pk, route, airports, duration, sim=False):
+            return SimpleNamespace(pk=pk, date=date(2026, 1, pk), route=route, route_data=airports,
+                                   duration=duration, aircraft_type=plane, simulator=sim)
+        stats = flight_map_data([flight(2, 'BBB-AAA', [b, a], 3), flight(1, 'AAA-BBB', [a, b], 2),
+                                 flight(3, 'AAA', [a], 8, True)])['export_stats']
+        self.assertEqual(stats['top'], [('AAA', 1), ('BBB', 1)])
+        self.assertEqual(stats['fleet'], [('C172', 5.0)])
+        self.assertEqual(stats['countries'], 2)
+        self.assertEqual(stats['average'], 2.5)
+        self.assertEqual(stats['longest']['route'], ['AAA', 'BBB'])  # Earlier of two equal distances.
+        self.assertEqual(stats['flights'], 2)
+
+    def test_longest_single_leg_excludes_local_and_multi_stop_records_only_from_highlight(self):
+        a = SimpleNamespace(pk=1, latitude=10, longitude=20)
+        b = SimpleNamespace(pk=2, latitude=30, longitude=40)
+        plane = SimpleNamespace(aircraft_type='C172')
+
+        def flight(pk, route, airports, hours):
+            return SimpleNamespace(pk=pk, date=date(2026, 1, pk), route=route, route_data=airports,
+                                   duration=hours, aircraft_type=plane)
+
+        rows = [flight(1, 'AAA-BBB-AAA', [a, b, a], 8), flight(2, 'AAA-AAA', [a, a], 7),
+                flight(3, 'AAA', [a], 6)]
+        self.assertIsNone(flight_map_data(rows)['export_stats']['longest'])
+        c = SimpleNamespace(pk=3, latitude=11, longitude=21)
+        rows.extend([flight(4, 'AAA-CCC', [a, c], 4), flight(5, 'BBB-AAA', [b, a], 2)])
+        stats = flight_map_data(rows)['export_stats']
+        self.assertEqual(stats['longest']['route'], ['BBB', 'AAA'])
+        self.assertEqual(stats['longest']['hours'], 2)
+        self.assertEqual(stats['flights'], 5)
+        self.assertEqual(stats['hours'], 27)
+
     def test_keeps_independent_routes_and_deduplicates_only_consecutive_points(self):
         a = SimpleNamespace(pk=1, latitude=10, longitude=20)
         b = SimpleNamespace(pk=2, latitude=30, longitude=40)

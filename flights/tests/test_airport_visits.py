@@ -76,6 +76,16 @@ class AirportVisitHistoryTests(TestCase):
         return Flight.objects.create(user=user, aircraft_type=aircraft, registration=tail, date=day,
                                      duration=1, route=route, pilot_in_command=True)
 
+    def test_export_counts_only_first_visits_in_selection_once(self):
+        self.flight(date(2025, 1, 1), route='KAAA-KAAA')
+        self.flight(date(2024, 1, 1), user=self.other)
+        first = self.flight(date(2026, 1, 1))
+        repeat = self.flight(date(2026, 2, 1))
+        stats = flight_map_data([repeat, first], user=self.user)['export_stats']
+        self.assertEqual(stats['airports'], 2)
+        self.assertEqual(stats['new_airports'], 1)
+        self.assertEqual(flight_map_data([repeat], user=self.user)['export_stats']['new_airports'], 0)
+
     def test_history_uses_full_owner_logbook_excludes_simulators_and_future_and_streams_one_query(self):
         self.flight(date(2020,1,1))
         latest = self.flight(date(2026,1,15))

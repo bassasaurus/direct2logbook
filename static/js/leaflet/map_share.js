@@ -98,17 +98,22 @@
 
   var renderer, brandIconPromise, imageUrl, file, generation = 0, renderSequence = 0;
   if (typeof module !== 'undefined' && module.exports) module.exports = {
-    drawDistanceLabels: drawDistanceLabels, watermark: watermark, dateHeading: dateHeading, payload: payload, ignored: ignored, snapshotView: snapshotView, captureMap: captureMap, captureGlobe: captureGlobe,
+    exportScale: exportScale, drawDistanceLabels: drawDistanceLabels, watermark: watermark, dateHeading: dateHeading, payload: payload, ignored: ignored, snapshotView: snapshotView, captureMap: captureMap, captureGlobe: captureGlobe,
   };
   if (!root.document) return;
   var document = root.document, source = document.currentScript.getAttribute('data-map-renderer');
   var brandIconSource = document.currentScript.getAttribute('data-map-brand-icon');
+  // Bound both the long edge and the area including the optional report.
+  function exportScale(width, height) {
+    return Math.min(4, 3200 / Math.max(width, height), Math.sqrt(11000000 / (width * (height + .51 * width))));
+  }
+
   function snapshotView(map, environment) {
     environment = environment || root;
     var size = map.getSize(), center = map.getCenter();
     if (!(size.x > 0 && size.y > 0)) throw new Error('Map is not visible');
     return {width: size.x, height: size.y, center: {lat: center.lat, lng: center.lng}, zoom: map.getZoom(),
-      scale: Math.max(1, Math.min(2, 1600 / Math.max(size.x, size.y))),
+      scale: exportScale(size.x, size.y),
       windowWidth: environment.innerWidth || size.x, windowHeight: environment.innerHeight || size.y};
   }
 
@@ -133,6 +138,12 @@
         var options = Object.assign({}, layer.options, {interactive: false});
         delete options.renderer;
         if (layer instanceof L.TileLayer) {
+          // Use the next native tile level at half CSS size without changing bounds.
+          if (view.scale >= 1.8 && Math.round(view.zoom) < map.getMaxZoom()
+              && (options.tileSize || 256) === 256 && !options.zoomOffset) {
+            options.tileSize = 128;
+            options.zoomOffset = 1;
+          }
           var tile = L.tileLayer(layer._url, Object.assign(options, {crossOrigin: true}));
           ready.push(new Promise(function (resolve, reject) {
             var failed = false, timer = setTimeout(function () { reject(new Error('tiles')); }, 15000);
@@ -260,6 +271,8 @@
   function setup() {
     var map = root.mymap;
     if (!map || !root.bootstrap) return;
+    var node = document.getElementById('flight-map-data');
+    var data = node && JSON.parse(node.textContent);
     var panel = document.createElement('div');
     panel.className = 'modal fade'; panel.tabIndex = -1;
     panel.setAttribute('aria-labelledby', 'map-share-title');
@@ -267,6 +280,7 @@
       + '<div class="modal-header"><h5 class="modal-title" id="map-share-title">Share Map</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>'
       + '<div class="modal-body"><p data-map-share-status role="status" aria-live="polite"></p><img class="map-share-preview" alt="Map image with a Direct2Logbook watermark" hidden>'
       + '<p class="small text-muted mt-2 mb-0" data-map-share-help hidden></p></div>'
+      + '<label class="px-3 pb-2" hidden><input type="checkbox" data-report checked> Include flight stats</label>'
       + '<div class="modal-footer map-share-actions"><button type="button" class="btn btn-primary" data-map-share-send hidden>Share Image</button>'
       + '<button type="button" class="btn btn-outline-primary" data-map-share-copy hidden>Copy Image</button>'
       + '<a class="btn btn-outline-primary" data-map-share-download download="Direct2Logbook-Map.png" hidden>Download Image</a>'
@@ -275,6 +289,11 @@
     var modal = new root.bootstrap.Modal(panel), preview = panel.querySelector('img');
     var status = panel.querySelector('[data-map-share-status]'), help = panel.querySelector('[data-map-share-help]');
     var share = panel.querySelector('[data-map-share-send]'), download = panel.querySelector('[data-map-share-download]'), copy = panel.querySelector('[data-map-share-copy]');
+
+    var toggle = panel.querySelector('[data-report]');
+    var canReport = Boolean(data && data.export_stats && root.routeMapReport);
+    var snapshot;
+    toggle.addEventListener('change', function () { prepare(true); });
 
     copy.addEventListener('click', async function () {
       if (!file) return;
@@ -294,28 +313,49 @@
       finally { share.disabled = false; }
     });
     panel.addEventListener('hidden.bs.modal', function () {
-      generation += 1; file = null; preview.removeAttribute('src'); download.removeAttribute('href');
+      generation += 1; snapshot = null; file = null; preview.removeAttribute('src'); download.removeAttribute('href');
       if (imageUrl) { root.URL.revokeObjectURL(imageUrl); imageUrl = null; }
     });
 
-    async function prepare() {
+    async function prepare(reuse) {
       var current = ++generation;
       file = null; preview.hidden = true; share.hidden = true; download.hidden = true; copy.hidden = true; help.hidden = true;
+      toggle.parentElement.hidden = true;
       status.textContent = 'Preparing Map Image…';
       try {
-        var globeView = root.snapshotRouteGlobe ? root.snapshotRouteGlobe() : null;
-        var view = globeView || snapshotView(map);
-        var range = document.querySelector('[data-map-share-range]');
-        var dateRange = range ? range.getAttribute('data-map-share-range').replace(/\s+/g, ' ').trim() : '';
-        var distance = document.getElementById('route-mileage-value');
-        var selectedDistance = distance ? distance.textContent.trim() : '';
-        modal.show();
-        var assets = await Promise.all([loadRenderer(), loadBrandIcon()]);
-        var canvas = globeView ? await captureGlobe(globeView, assets[0]) : await captureMap(map, assets[0], {view: view});
-        watermark(canvas, canvas.width / view.width, assets[1], globeView && globeView.dark);
-        var imageScale = canvas.width / view.width, headingWidth = (canvas.width - 24 * imageScale) / 2;
-        dateHeading(canvas, dateRange, imageScale, globeView && globeView.dark, 'left', selectedDistance ? headingWidth : null);
-        dateHeading(canvas, selectedDistance, imageScale, globeView && globeView.dark, 'right', dateRange ? headingWidth : null);
+        if (reuse !== true || !snapshot) {
+          snapshot = null;
+          var globeView = root.snapshotRouteGlobe ? await root.snapshotRouteGlobe(exportScale) : null;
+          var view = globeView || snapshotView(map);
+          var range = document.querySelector('[data-map-share-range]');
+          var dateRange = range ? range.getAttribute('data-map-share-range').replace(/\s+/g, ' ').trim() : '';
+          var distance = document.getElementById('route-mileage-value');
+          var units = document.getElementById('distance-unit');
+          var selectedDistance = distance ? distance.textContent.trim() : '';
+          var unit = units ? units.value : 'nm';
+          modal.show();
+          var assets = await Promise.all([loadRenderer(), loadBrandIcon()]);
+          var base = globeView ? await captureGlobe(globeView, assets[0]) : await captureMap(map, assets[0], {view: view});
+          if (current !== generation) return;
+          var dark = Boolean(globeView && globeView.dark);
+          snapshot = {base: base, dark: dark, unit: unit, range: dateRange, distance: selectedDistance,
+            icon: assets[1], scale: base.width / view.width};
+        }
+        var canvas;
+        if (canReport && toggle.checked) {
+          canvas = root.routeMapReport(snapshot.base, data.export_stats, data.mileage, snapshot.unit,
+            snapshot.dark, snapshot.range, snapshot.icon);
+        } else {
+          // Keep the source clean when switching between plain and illustrated exports.
+          canvas = document.createElement('canvas');
+          canvas.width = snapshot.base.width;
+          canvas.height = snapshot.base.height;
+          canvas.getContext('2d').drawImage(snapshot.base, 0, 0);
+          watermark(canvas, snapshot.scale, snapshot.icon, snapshot.dark);
+          var half = (canvas.width - 24 * snapshot.scale) / 2;
+          dateHeading(canvas, snapshot.range, snapshot.scale, snapshot.dark, 'left', snapshot.distance ? half : null);
+          dateHeading(canvas, snapshot.distance, snapshot.scale, snapshot.dark, 'right', snapshot.range ? half : null);
+        }
         var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
         if (!blob) throw new Error('image');
         if (current !== generation) return;
@@ -326,7 +366,8 @@
         share.hidden = !(root.navigator.share && root.navigator.canShare && root.navigator.canShare({files: [file]}));
         copy.hidden = !(root.ClipboardItem && root.navigator.clipboard && root.navigator.clipboard.write);
         help.textContent = 'Share to an Available App, or Copy or Download the Image.';
-        help.hidden = false; status.textContent = 'Map Image Ready.';
+        toggle.parentElement.hidden = !canReport;
+        help.hidden = false; status.textContent = 'Map Image Ready · ' + canvas.width + ' × ' + canvas.height + ' px';
       } catch (_) {
         if (current === generation) { modal.show(); status.textContent = 'Could Not Prepare the Map. Wait for It to Finish Loading, Then Try Again.'; }
       }
