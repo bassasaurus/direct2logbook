@@ -11,8 +11,7 @@
     {% endfor %}
   </div>
 </div>
-<hr>
-<div class="row">
+<div class="row mt-2">
   <div class="col-12 col-lg-4 mb-3 mb-lg-0">
     <div class="monthly-flight-list pe-lg-2" role="region" aria-label="Flights this year" tabindex="0">
       {% regroup year_flights by date.month as flight_months %}

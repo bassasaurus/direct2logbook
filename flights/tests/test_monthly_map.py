@@ -223,7 +223,7 @@ class MonthlyMapOwnershipTests(TestCase):
         response = self.client.get(reverse('flight_by_year', args=[2025]))
         self.assertContains(response, 'aria-label="Flights this year"')
         self.assertContains(response, 'data-route-group="01"', count=1)
-        self.assertContains(response, '<hr>', count=1)
+        self.assertNotContains(response, '<hr>')
         self.assertContains(response, '<details class="route-month border-bottom" aria-label="January 2025 flights">')
         self.assertContains(response, '<details class="route-month border-bottom" aria-label="February 2025 flights">')
         self.assertContains(response, reverse('flight_by_month', args=[2025, 'jan']))
