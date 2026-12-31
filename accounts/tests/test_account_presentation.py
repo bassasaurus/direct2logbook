@@ -80,14 +80,14 @@ class AccountPresentationTests(TestCase):
             response, _ = self.page(name)
             self.assertContains(response, 'account-cover-layout', count=1)
             self.assertContains(response, 'data-account-cover', count=1)
-            self.assertContains(response, 'account_cover.js')
+            self.assertContains(response, 'account_cover.js?v=10-photos')
             self.assertContains(response, 'account_cover.css?v=20261220-password-controls')
             self.assertContains(response, f'data-cover-page="{name}"')
             self.assertNotContains(response, 'cover-31.webp')
         cover_dir = Path(settings.BASE_DIR) / 'static/img/account-covers'
         self.assertEqual({path.name for path in cover_dir.glob('*.webp')},
-                         {f'cover-{number}.webp' for number in range(32, 39)})
-        for number in range(32, 39):
+                         {f'cover-{number}.webp' for number in range(32, 42)})
+        for number in range(32, 42):
             with Image.open(Path(settings.BASE_DIR) / f'static/img/account-covers/cover-{number}.webp') as image:
                 self.assertFalse(image.getexif())
 
