@@ -8,6 +8,9 @@
     'Sunlight across cloud tops', 'Twilight horizon above city lights',
     'Coastline and clouds at sunset',
     'Snow-covered mountain ridges beneath a winter sky',
+    'Snowy peaks beyond a yellow aircraft nose',
+    'Rows of scattered clouds over farmland and the coast',
+    'A towering cloud spreading into an anvil beneath a deep blue sky',
   ];
   const key = 'd2lb.account.cover';
   let index = Math.floor(Math.random() * descriptions.length);
