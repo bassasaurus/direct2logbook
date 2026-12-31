@@ -22,7 +22,7 @@
     const navy = '#0b2139', mint = '#62ead2', white = '#ffffff', mist = '#b6cddd';
     const ink = dark ? white : navy, muted = dark ? mist : '#485f73';
     const accent = dark ? mint : '#00796e', line = dark ? '#355068' : '#d1dfe7';
-    const colors = [accent, dark ? '#87b6ff' : '#3f70d5', '#e79c35'];
+    const fleetBlues = dark ? ['#539cff', '#afd7ff', '#2965be'] : ['#164c91', '#62adff', '#2c78d6'];
     ctx.fillStyle = navy;
     ctx.fillRect(0, 0, output.width, output.height);
     ctx.drawImage(map, 0, top);
@@ -108,14 +108,14 @@
     stats.fleet.forEach(([name, hours], i) => {
       const arc = stats.hours ? 2 * Math.PI * hours / stats.hours : 0;
       const gap = stats.fleet.length > 1 ? Math.min(.035, arc / 4) : 0;
-      ctx.strokeStyle = colors[i];
+      ctx.strokeStyle = fleetBlues[i];
       ctx.lineWidth = 13;
       ctx.beginPath();
       ctx.arc(729, 100, 36, angle + gap, angle + arc - gap);
       ctx.stroke();
       angle += arc;
       const y = 100 + (i - (stats.fleet.length - 1) / 2) * 30;
-      rect(793, y - 5, 10, 10, colors[i]);
+      rect(793, y - 5, 10, 10, fleetBlues[i]);
       text(name, 814, y, 18, ink, 78, 700);
       text(number(hours, 1), 964, y, 18, muted, 68, 600, 'right');
     });
