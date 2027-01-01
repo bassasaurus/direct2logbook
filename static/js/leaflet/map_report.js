@@ -56,7 +56,6 @@
     text('Direct2Logbook', icon ? 94 : 36, 39, 27, white, 315, 750);
     text(range || 'Flight summary', 964, 39, 22, white, 520, 550, 'right');
     rect(36, 70, 928, 1, '#39516a');
-    rect(36, 69, 54, 3, mint);
     const [value, label] = distance(mileage.total_nm, unit);
     const laps = mileage.total_nm == null ? 'Distance unavailable'
       : number(mileage.total_nm * 1.852 / 40075, 1) + '× around Earth';

@@ -41,20 +41,22 @@ test('capture omits share/zoom controls and popups while retaining attribution a
 
 const {snapshotView, captureMap} = require('../../../static/js/leaflet/map_share.js');
 function mapCapture(width, height, zoom, fail=false) {
-  let setView, removed=false, hostRemoved=false, rendered;
+  let prefix, setView, removed=false, hostRemoved=false, rendered;
   const host = {style:{}, setAttribute() {}, remove() {hostRemoved=true;}};
   class TileLayer {}
   const handlers = {};
   const environment = {innerWidth:1800, innerHeight:1000,
     document: {createElement:()=>host, body:{appendChild() {}}},
     requestAnimationFrame(fn) {fn();},
-    L: {TileLayer, map:()=>({setView(...args) {setView=args;}, remove() {removed=true;}}),
+    L: {TileLayer, map:()=>({
+      attributionControl: {setPrefix(value) {prefix=value;}},
+      setView(...args) {setView=args;}, remove() {removed=true;}}),
       tileLayer:()=>({on(name, fn) {handlers[name]=fn;}, addTo() {handlers.load();}})},
   };
   const layer = new TileLayer();layer._url='https://tiles.invalid/{z}/{x}/{y}.png';layer.options={};
   const map = {getSize:()=>({x:width,y:height}), getCenter:()=>({lat:31,lng:-92}), getZoom:()=>zoom,
     getMinZoom:()=>1,getMaxZoom:()=>18,eachLayer(fn) {fn(layer);}};
-  return {map, environment, host,
+  return {map, environment, host, get prefix() {return prefix;},
     capture:async(_host,options)=>{rendered=options;if(fail)throw Error('capture failed');return {width:options.width*options.scale,height:options.height*options.scale};},
     get view() {return setView;},get rendered() {return rendered;},get removed() {return removed;},get hostRemoved() {return hostRemoved;}};
 }
@@ -63,6 +65,7 @@ test('export preserves the actual map viewport, center, fractional zoom and aspe
   for(const [width,height,zoom] of [[1000,500,4.5],[420,700,6.25],[2000,550,3.75]]) {
     const s=mapCapture(width,height,zoom);
     const image=await captureMap(s.map,s.capture,{environment:s.environment});
+    assert.equal(s.prefix,false);
     assert.equal(s.host.style.width,width+'px');assert.equal(s.host.style.height,height+'px');
     assert.deepEqual(s.view,[{lat:31,lng:-92},zoom,{animate:false}]);
     assert.equal(s.rendered.width,width);assert.equal(s.rendered.height,height);

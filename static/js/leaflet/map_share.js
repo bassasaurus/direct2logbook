@@ -132,6 +132,8 @@
       minZoom: map.getMinZoom(), maxZoom: map.getMaxZoom(), attributionControl: true,
       dragging: false, scrollWheelZoom: false, fadeAnimation: false, zoomAnimation: false});
     try {
+      // Keep tile provider credits without the Leaflet prefix on shared images.
+      exported.attributionControl.setPrefix(false);
       exported.setView(view.center, view.zoom, {animate: false});
       var ready = [];
       map.eachLayer(function (layer) {
